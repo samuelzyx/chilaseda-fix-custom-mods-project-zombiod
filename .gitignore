@@ -23,6 +23,16 @@
 /*.jar
 /*.tmp.*
 /*.png
+/\.tmp_*.cjs
+/\.tmp_*.txt
+/\.temp_*.txt
+/hs_err_pid*.log
+/replay_pid*.log
+/action-flow-diagnostics-contract.test.mjs
+/food-delete-selected-batch-contract.test.mjs
+/ChilaSeda_VanillaWeightFix.lua
+/zzzzzzz_ChilaSeda_ViewpointCampfireMenus.lua
+/release-artifacts/
 /docs/codemie/
 /docs/coleccion/
 /docs/PesoCatalogo_Jill_Auditoria.csv
@@ -60,3 +70,7 @@
 /to-do list.txt
 /to-do list.archived-*.txt
 /.tools/
+
+# Historical Viewpoint Java build artifacts are local; keep only the archive selected by mod.info.
+/ChilaSeda_Fix_Viewpoint_B42/42/media/java/client/ChilaSedaViewpointHalo-*.jar
+!/ChilaSeda_Fix_Viewpoint_B42/42/media/java/client/ChilaSedaViewpointHalo-2.0.168.jar
