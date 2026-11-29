@@ -24,7 +24,7 @@ test("Animal Remaster is optional while required local dependencies remain", () 
   ]);
   assert.ok(orderedAfter.includes("AnimalRemasterApproved"), "keep optional load order when RRAR is present");
   assert.equal(required.includes("AnimalRemasterApproved"), false, "RRAR must not be a hard requirement");
-  assert.match(info, /^modversion=2\.3\.8$/m);
+  assert.match(info, /^modversion=\d+\.\d+\.\d+$/m);
 });
 
 test("Animal Balance skips missing animal definitions and documents the optional integration", () => {

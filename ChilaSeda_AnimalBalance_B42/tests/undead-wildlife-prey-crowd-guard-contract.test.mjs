@@ -44,7 +44,7 @@ test("local override stays pinned to installed Undead Wildlife 1.1.0", () => {
   assert.match(upstreamInfo, /id=UndeadWildlife/);
   assert.match(upstreamInfo, /modversion=1\.1\.0/);
   assert.match(localInfo, /loadModAfter=[^\r\n]*UndeadWildlife/);
-  assert.match(localInfo, /modversion=2\.3\.8/);
+  assert.match(localInfo, /modversion=2\.3\.9/);
   assert.notEqual(local, upstream, "local override must contain the crowd guard");
 });
 
@@ -66,7 +66,7 @@ test("Build 42 Mod Options exposes and persists the three tuning controls", () =
   assert.match(local, /stallTimeoutMs = readIntegerSetting\(SETTING_LIMITS\.stallTimeoutSeconds\) \* 1000/);
   assert.match(local, /unreachablePreyMs = readIntegerSetting\(SETTING_LIMITS\.unreachablePreySeconds\) \* 1000/);
   assert.match(local, /read result=fallback setting=/);
-  assert.match(localInfo, /modversion=2\.3\.8/);
+  assert.match(localInfo, /modversion=2\.3\.9/);
   assert.match(readme, /Opciones > Mods > Interaccion zombies vs animales/);
 });
 
@@ -117,6 +117,8 @@ test("shoreline movement does not reset route-stall detection", () => {
   assert.match(update, /distance <= \(state\.bestDistance or distance\) - DISTANCE_PROGRESS_MIN/);
   assert.match(update, /now - \(state\.lastProgressAt or now\) >= activeSettings\.stallTimeoutMs/);
   assert.doesNotMatch(update, /lastMovedAt|movedX|movedY/);
+  assert.match(update, /^\s*if discardInvalidState\(zombie, state, "update"\) then return end/m);
+  assert.match(update, /discardInvalidState\(zombie, state, "update"\)[\s\S]*?local animal = state\.animal/);
   const collision = section(local, "local function onCollide(", "local function onZombieUpdate(");
   assert.match(collision, /state\.lastProgressAt = now/);
   assert.match(collision, /state\.bestDistance = zombie:DistTo\(animal\)/);
@@ -127,7 +129,7 @@ test("a stalled prey releases all hunters and resumes if it escapes", () => {
   const block = section(local, "local function blockUnreachablePrey(", "local function updateZombie(");
   assert.match(block, /blockedAnimals\[animal\] = \{[\s\S]*?blockedAt = now/);
   assert.match(block, /cooldownMs=" \..*activeSettings\.unreachablePreyMs/);
-  assert.match(block, /if hunterState\.animal == animal then[\s\S]*?release\(hunter, "prey-route-stalled", STALL_COOLDOWN_MS\)/);
+  assert.match(block, /type\(hunterState\) == "table" and hunterState\.animal == animal[\s\S]*?release\(hunter, "prey-route-stalled", STALL_COOLDOWN_MS\)/);
   const blocked = section(local, "local function isPreyTemporarilyBlocked(", "local function eligible(");
   assert.match(blocked, /now >= entry\.blockedAt \+ activeSettings\.unreachablePreyMs or moved/);
   assert.match(blocked, /dx \* dx \+ dy \* dy >= 4/);

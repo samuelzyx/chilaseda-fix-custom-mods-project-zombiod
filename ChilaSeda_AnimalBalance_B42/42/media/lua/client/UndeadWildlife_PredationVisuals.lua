@@ -22,6 +22,7 @@ local activeSettings = {
 local scanTicks = 0
 local scanReports = 0
 local settingsTraceLines = 0
+local invalidStateTraceLines = 0
 local settingsLoaded = false
 local states = setmetatable({}, { __mode = "k" })
 local blockedUntil = setmetatable({}, { __mode = "k" })
@@ -244,11 +245,24 @@ local function clearTarget(zombie)
     end
 end
 
+local function discardInvalidState(zombie, state, context)
+    if type(state) == "table" then return false end
+    if states[zombie] == state then states[zombie] = nil end
+    pcall(clearTarget, zombie)
+    if invalidStateTraceLines < 8 then
+        invalidStateTraceLines = invalidStateTraceLines + 1
+        debugLog("state-invalid context=" .. tostring(context)
+            .. " type=" .. type(state) .. " result=discarded")
+    end
+    return true
+end
+
 local function release(zombie, reason, cooldown)
     local state = states[zombie]
     if not state then
         return
     end
+    if discardInvalidState(zombie, state, "release") then return end
     pcall(clearTarget, zombie)
     pcall(restoreSpeed, zombie, state)
     debugLog("release target=" .. tostring(state.animal and state.animal:getAnimalType()) .. " reason=" .. tostring(reason))
@@ -319,7 +333,7 @@ local function blockUnreachablePrey(animal, zombie, state, now, distance)
 
     local affected = {}
     for hunter, hunterState in pairs(states) do
-        if hunterState.animal == animal then
+        if type(hunterState) == "table" and hunterState.animal == animal then
             affected[#affected + 1] = hunter
         end
     end
@@ -332,6 +346,7 @@ local function blockUnreachablePrey(animal, zombie, state, now, distance)
 end
 
 local function updateZombie(zombie, state, now, range)
+    if discardInvalidState(zombie, state, "update") then return end
     local animal = state.animal
     if not owned(zombie) or not eligible(animal) or zombie:DistTo(animal) > range * 2 then
         release(zombie, "invalid-or-distant")
@@ -381,7 +396,9 @@ end
 local function countActiveTargets()
     local counts = {}
     for zombie, state in pairs(states) do
-        if alive(zombie) and eligible(state.animal) then
+        if type(state) ~= "table" then
+            discardInvalidState(zombie, state, "count-active-targets")
+        elseif alive(zombie) and eligible(state.animal) then
             counts[state.animal] = (counts[state.animal] or 0) + 1
         end
     end
@@ -391,10 +408,14 @@ end
 local function enforceHunterLimit(targetCounts)
     local huntersByAnimal = {}
     for zombie, state in pairs(states) do
-        local animal = state.animal
-        if alive(zombie) and eligible(animal) then
-            huntersByAnimal[animal] = huntersByAnimal[animal] or {}
-            table.insert(huntersByAnimal[animal], { zombie = zombie, distance = zombie:DistTo(animal) })
+        if type(state) ~= "table" then
+            discardInvalidState(zombie, state, "enforce-hunter-limit")
+        else
+            local animal = state.animal
+            if alive(zombie) and eligible(animal) then
+                huntersByAnimal[animal] = huntersByAnimal[animal] or {}
+                table.insert(huntersByAnimal[animal], { zombie = zombie, distance = zombie:DistTo(animal) })
+            end
         end
     end
 
@@ -520,7 +541,11 @@ local function onCollide(first, second)
         return
     end
     local state = states[zombie]
-    if not state or state.animal ~= animal or not owned(zombie) or not eligible(animal) then
+    if type(state) ~= "table" then
+        if state ~= nil then discardInvalidState(zombie, state, "collision") end
+        return
+    end
+    if state.animal ~= animal or not owned(zombie) or not eligible(animal) then
         return
     end
     local now = getTimestampMs()
@@ -549,7 +574,11 @@ end
 
 local function onZombieUpdate(zombie)
     local state = states[zombie]
-    if not state or not state.boostWalk then
+    if type(state) ~= "table" then
+        if state ~= nil then discardInvalidState(zombie, state, "zombie-update") end
+        return
+    end
+    if not state.boostWalk then
         return
     end
     local action = zombie:getActionStateName() or ""

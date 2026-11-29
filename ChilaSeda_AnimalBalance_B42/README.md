@@ -1,5 +1,9 @@
 # ChilaSeda - Animal Balance and Handling (B42)
 
+The local Undead Wildlife pursuit override discards invalid non-table state before
+reading its animal target. With `PredationDebug` enabled, it emits up to eight
+`state-invalid` markers per Lua load.
+
 <div align="center">
 
 [🏠 Repo](../README.md) · [🤝 Contribuir](../CONTRIBUTING.md) · [🚀 Releases](../docs/releases/README.md)
