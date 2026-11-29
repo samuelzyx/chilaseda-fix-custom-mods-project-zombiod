@@ -10,7 +10,7 @@
 
 ## Cambios en 1.5.11 (local; validacion Jill pendiente)
 
-- Completa las etiquetas y descripciones de Opciones > UI de Viewpoint 0.1.7: menu de botin, resaltado, puertas, pesca y tamanos; conserva los valores y nombres propios.
+- Completa las etiquetas y descripciones de Opciones > UI de Viewpoint 0.1.7: menu de botin, resaltado, puertas, pesca, HUD y barra lateral vanilla; conserva los valores y nombres propios.
 
 - Agrega traducciones seguras para las etiquetas de porcentaje de OldPoint; escribe `porcentaje` para que `%` no active el formateador de `Translator`.
 
