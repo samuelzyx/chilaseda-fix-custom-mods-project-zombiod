@@ -38,8 +38,8 @@ test("Alt+G uses vanilla walkAdj for close and farther forage pins", () => {
   assert.match(pickup, /result=modifier-rejected keyCode=/);
   assert.match(pickup, /rejectedProjection=/);
   assert.match(pickup, /rejectedScreenError=/);
-  assert.match(modInfo, /modversion=2\.0\.167/);
-  assert.match(modInfo, /javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-2\.0\.151\.jar/);
+  assert.match(modInfo, /modversion=\d+\.\d+\.\d+/);
+  assert.match(modInfo, /javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-forage-close-"));

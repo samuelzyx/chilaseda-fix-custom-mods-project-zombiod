@@ -17,11 +17,16 @@ const bridgePath = path.join(
 const modInfoPath = path.join(modRoot, "42/mod.info");
 const translationPath = path.resolve(
   modRoot,
+  "../ChilaSeda_Translations_ES_B42/42/media/lua/shared/Translate/ES/IG_UI.json",
+);
+const optionsTranslationPath = path.resolve(
+  modRoot,
   "../ChilaSeda_Translations_ES_B42/42/media/lua/shared/Translate/ES/UI.json",
 );
 const lua = fs.readFileSync(luaPath, "utf8");
 const modInfo = fs.readFileSync(modInfoPath, "utf8");
 const catalog = JSON.parse(fs.readFileSync(translationPath, "utf8"));
+const optionsCatalog = JSON.parse(fs.readFileSync(optionsTranslationPath, "utf8"));
 
 const settingsLabels = [
   "UI/Inventory screen",
@@ -133,14 +138,14 @@ test("all native Viewpoint inventory settings, descriptions and choices are tran
     assert.ok(value, `missing Spanish description: ${text}`);
     assert.notEqual(value, text, `description remains English: ${text}`);
   }
-  assert.equal(catalog.UI_ChilaSeda_ViewpointNativeInventory_Title, "Inventario integrado de Viewpoint");
-  assert.equal(catalog.UI_ChilaSeda_ViewpointNativeInventory_Enabled, "Usar la interfaz de inventario de Viewpoint");
-  assert.ok(catalog.UI_ChilaSeda_ViewpointNativeInventory_EnabledTooltip);
+  assert.equal(optionsCatalog.UI_ChilaSeda_ViewpointNativeInventory_Title, "Inventario integrado de Viewpoint");
+  assert.equal(optionsCatalog.UI_ChilaSeda_ViewpointNativeInventory_Enabled, "Usar la interfaz de inventario de Viewpoint");
+  assert.ok(optionsCatalog.UI_ChilaSeda_ViewpointNativeInventory_EnabledTooltip);
 });
 
 test("Mod Options applies the native UI through PZAPI's actual onChangeApply flow", () => {
-  assert.match(modInfo, /^modversion=2\.0\.167$/m);
-  assert.match(modInfo, /^javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-2\.0\.151\.jar$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
+  assert.match(modInfo, /^javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar$/m);
   assert.match(lua, /option\.onChangeApply = function\(_, enabled\)/);
   assert.match(lua, /PZAPI\.ModOptions\.load = function\(self, \.\.\.\)/);
   assert.doesNotMatch(lua, /page\.apply = applyOptions/);

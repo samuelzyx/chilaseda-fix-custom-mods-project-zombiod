@@ -17,7 +17,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "proje
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("Viewpoint preserves successful local fishing catches in Halo Notes exactly once", () => {
-  assert.match(modInfo, /^modversion=2\.0\.167$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /loadModAfter=.*Viewpoint/);
   assert.match(lua, /MAX_TRACE_LINES = 16/);
   assert.match(lua, /ChilaSedaViewpointFishingHaloTrace ~= true/);

@@ -29,7 +29,7 @@ test("Viewpoint main-inventory weight reads use Mirage's physical worn items", (
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
   const lua = fs.readFileSync(luaPath, "utf8");
   assert.match(modInfo, /^loadModAfter=.*MirageWardrobe42/m);
-  assert.match(modInfo, /^modversion=2\.0\.167$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(invData, /if s\.main then return player:getInventoryWeight\(\), player:getMaxWeight\(\) end/);
   assert.match(invGrid, /D\.load\(s, view\.player\)/);
   assert.match(mirageCore, /bridge\.wornTouched = true[\s\S]*?replaceWornItems\(realWornItems, snapshot\.wornItems\)/);

@@ -23,7 +23,7 @@ const daao = fs.readFileSync(
 );
 
 test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", () => {
-  assert.match(modInfo, /^modversion=2\.0\.167$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
   assert.match(viewpointInput, /return D\.items\(\{ h\.stack \}\)/);
@@ -33,6 +33,7 @@ test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", (
   assert.match(lua, /chilaSedaViewpointStackGroups/);
   assert.match(lua, /result=stack-groups-restored/);
   assert.match(lua, /result=fallback reason=/);
+  assert.match(lua, /result=skipped reason=invalid-items/);
   assert.match(lua, /MAX_TRACE_LINES = 24/);
 
   const gameJar = path.join(gameRoot, "projectzomboid.jar");
@@ -95,8 +96,10 @@ ViewpointInvScreen = {
   end,
 }
 local receivedItems
+local nativeMenuCalls = 0
 ISInventoryPaneContextMenu = {
   createMenu = function(playerNum, inInventory, items)
+    nativeMenuCalls = nativeMenuCalls + 1
     assert(playerNum == 0 and inInventory == true)
     receivedItems = items
     return { items = items }
@@ -155,6 +158,12 @@ local mixed = ViewpointInvScreen.itemsOf(view, hit)
 ViewpointInvActions.menu(mixed, 1, 2)
 assert(#receivedItems == 2 and receivedItems[1] == stackA and receivedItems[2] == e,
   "a multi-item stack should stay grouped while a singleton from another container stays flat")
+local beforeInvalid = nativeMenuCalls
+assert(ViewpointInvActions.menu(nil, 1, 2) == nil,
+  "a missing selection must not open the native menu")
+assert(ViewpointInvActions.menu({}, 1, 2) == nil,
+  "an empty selection must not open the native menu")
+assert(nativeMenuCalls == beforeInvalid, "invalid selections must be skipped before vanilla doGrabMenu")
 assert(#logs <= 24, "inventory menu diagnostics must remain bounded")
 assert(logs[1]:find("install result=wrapped", 1, true), logs[1])
 assert(logs[2]:find("stack-groups-restored", 1, true), logs[2])

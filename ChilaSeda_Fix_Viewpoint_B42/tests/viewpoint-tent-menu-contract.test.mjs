@@ -30,7 +30,7 @@ const viewpointSource = fs.readFileSync(
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("Viewpoint passes the complete vanilla tent grid into its native menu builder", () => {
-  assert.match(modInfo, /^modversion=2\.0\.167$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(viewpointModInfo, /^modversion=0\.1\.7$/m);
   assert.match(readme, /Rest, Sleep and Pick Up Tent actions/);

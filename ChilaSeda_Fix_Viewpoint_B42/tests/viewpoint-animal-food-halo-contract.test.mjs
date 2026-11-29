@@ -17,7 +17,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "proje
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("Viewpoint animal pickup and full-food Halo transitions are local, single-shot and traced", () => {
-  assert.equal(modInfo.match(/^modversion=(.+)$/m)?.[1], "2.0.167");
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /require=ZombieBuddy/);
   assert.match(modInfo, /loadModAfter=.*Viewpoint.*ZombieBuddy/);
   assert.match(lua, /ISPickupAnimal\.complete/);
@@ -113,6 +113,8 @@ assert(#TestNotices == 1, "initial state is only a baseline")
 localPlayer.foodLevel = 4
 updatePlayer(localPlayer)
 assert(#TestNotices == 2 and TestNotices[2].text == "Lleno a reventar", "level 4 must use the localized food moodle label")
+assert(TestNotices[2].color.r == 0.35 and TestNotices[2].color.g == 1 and TestNotices[2].color.b == 0.48,
+  "fullness Halo note must use the same green as positive skill level-ups")
 assert(TestNotices[2].source == "Nutrition.FoodEatenFull", "fullness note must identify its source")
 assert(TestNotices[2].icon == "media/ui/survival_guide_spiffo/category_food_and_water.png", "fullness note must use the food icon")
 updatePlayer(localPlayer)

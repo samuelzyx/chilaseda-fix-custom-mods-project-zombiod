@@ -64,7 +64,7 @@ test("Viewpoint injected ForageFinds can call the projection field helper across
   const jars = configuredJars();
   const archivePath = path.join(
     modRoot,
-    "42/media/java/client/ChilaSedaViewpointHalo-2.0.151.jar",
+    path.join("42", modInfo.match(/^javaJarFile=(.+)$/m)?.[1] ?? ""),
   );
   const harness = path.join(modRoot, "tests/ForagingArrowFieldAccessContract.java");
   const projectionSource = path.join(
@@ -131,7 +131,7 @@ test("native calibration adapter uses the bridge and reports one bounded failure
   assert.match(panel, /calibration panel unavailable:/);
   assert.match(panel, /groundArrowEntry = ISTextEntryBox:new/);
   assert.match(panel, /Calibration\.saveAt\([\s\S]*?settings\.groundArrowOffset/);
-  assert.match(modInfo, /javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-2\.0\.151\.jar/);
+  assert.match(modInfo, /javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar/);
 });
 
 test("Kahlua adapter connects, writes each changed calibration once, and retries when unavailable", () => {

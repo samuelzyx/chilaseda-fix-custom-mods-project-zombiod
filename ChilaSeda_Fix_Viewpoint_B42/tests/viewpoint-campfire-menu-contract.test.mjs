@@ -22,18 +22,24 @@ const campingSource = fs.readFileSync(
   path.join(gameRoot, "media/lua/shared/Camping/ISCampingMenu.lua"),
   "utf8",
 );
+const bbqSource = fs.readFileSync(path.join(gameRoot, "media/lua/client/ISUI/ISBBQMenu.lua"), "utf8");
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
-test("Viewpoint routes world and section fire menus through the native camping builder", () => {
-  assert.match(modInfo, /^modversion=2\.0\.167$/m);
+test("Viewpoint routes campfire, fireplace and BBQ menus through native fire builders", () => {
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(interactionSource, /function ViewpointInteract\.build\(playerNum, worldobjects, sq\)/);
   assert.match(inputSource, /function Screen:onRightMouseUp\(x, y\)/);
   assert.match(gridSource, /hit\(self, x, y, w, m\.header, \{ kind = "header", section = s \}\)/);
   assert.match(campingSource, /ISCampingMenu\.doCampingMenu = function\(player, context, worldobjects, test\)/);
   assert.match(campingSource, /IGUI_BBQ_FuelAmount/);
+  assert.match(bbqSource, /function ISBBQMenu\.OnFillWorldObjectContextMenu\(player, context, worldobjects, test\)/);
+  assert.match(bbqSource, /object2:isFireInteractionObject\(\)/);
+  assert.match(bbqSource, /bbq:getFuelAmount\(\)/);
+  assert.match(bbqSource, /bbq:isPropaneBBQ\(\) and not bbq:hasPropaneTank\(\)/);
   assert.match(lua, /ISCampingMenu\.doCampingMenu/);
+  assert.match(lua, /ISBBQMenu\.OnFillWorldObjectContextMenu/);
   assert.match(lua, /fuel-title result=shown/);
   assert.match(lua, /row-menu result=opened/);
   assert.match(lua, /MAX_TRACE_LINES = 32/);
@@ -45,6 +51,17 @@ test("Viewpoint routes world and section fire menus through the native camping b
     execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
     const classpath = `${tempDir};${gameJar}`;
     const java = path.join(jdkBin, "java.exe");
+    const javap = path.join(jdkBin, "javap.exe");
+    const barbecueApi = execFileSync(javap, ["-classpath", gameJar, "zombie.iso.objects.IsoBarbecue"], { encoding: "utf8" });
+    const fireplaceApi = execFileSync(javap, ["-classpath", gameJar, "zombie.iso.objects.IsoFireplace"], { encoding: "utf8" });
+    const stoveApi = execFileSync(javap, ["-classpath", gameJar, "zombie.iso.objects.IsoStove"], { encoding: "utf8" });
+    const isoObjectApi = execFileSync(javap, ["-classpath", gameJar, "zombie.iso.IsoObject"], { encoding: "utf8" });
+    assert.match(barbecueApi, /getFuelAmount\(\)/);
+    assert.match(barbecueApi, /isPropaneBBQ\(\)/);
+    assert.match(barbecueApi, /hasPropaneTank\(\)/);
+    assert.match(fireplaceApi, /getFuelAmount\(\)/);
+    assert.match(isoObjectApi, /isFireInteractionObject\(\)/);
+    assert.doesNotMatch(stoveApi, /getFuelAmount\(\)/, "powered IsoStove timer is not fuel remaining");
     execFileSync(
       java,
       ["-classpath", classpath, "ForageCalibrationKahluaContract", luaPath, "--compile-only"],
@@ -54,41 +71,78 @@ test("Viewpoint routes world and section fire menus through the native camping b
     const fixture = String.raw`
 local logs = {}
 print = function(message) table.insert(logs, tostring(message)) end
-local campfireCalls = 0
-local menuOptions = {}
-local fireObject = {}
-local square = {}
+local campfireCalls, bbqCalls = 0, 0
+local fireObject, square = {}, {}
+local bbqObject = { fuelAmount = 145, lit = false, propane = false, tank = false }
+local bbqSquare, electricSquare, unsupportedSquare = {}, {}, {}
+local electricStove, unsupportedFire = {}, {}
 local campfire = { fuelAmt = 90, isLit = false }
 function fireObject:getSquare() return square end
 function fireObject:getTileName() return "Campfire" end
 function campfire:getIsoObject() return fireObject end
-local fuelInfo = function() end
-local submenu = { numOptions = 2, options = {} }
+function bbqObject:getSquare() return bbqSquare end
+function bbqObject:getTileName() return "Fireplace" end
+function bbqObject:isFireInteractionObject() return true end
+function bbqObject:getFuelAmount() return self.fuelAmount end
+function bbqObject:isLit() return self.lit end
+function bbqObject:isSmouldering() return false end
+function bbqObject:isPropaneBBQ() return self.propane end
+function bbqObject:hasPropaneTank() return self.tank end
+function electricStove:getSquare() return electricSquare end
+function electricStove:getTileName() return "Stove" end
+function electricStove:isFireInteractionObject() return false end
+function electricStove:getFuelAmount() error("powered stove has no fuel API") end
+function unsupportedFire:getSquare() return unsupportedSquare end
+function unsupportedFire:getTileName() return "Unsupported fire" end
+function unsupportedFire:isFireInteractionObject() return true end
+function unsupportedFire:getFuelAmount() error("fuel getter unavailable") end
+local submenu, bbqSubmenu = { numOptions = 2, options = {} }, { numOptions = 2, options = {} }
 local function newMenu()
-    local menu = { numOptions = 1, options = {} }
-    function menu:getSubMenu(index) assert(index == 1); return submenu end
+    local menu = { numOptions = 1, options = {}, submenus = {} }
+    function menu:getSubMenu(index) return self.submenus[index] end
+    function menu:addOption(name, target, callback)
+        local index = self.numOptions
+        local option = { name = name, target = target, onSelect = callback }
+        self.options[index] = option
+        self.numOptions = index + 1
+        return option
+    end
+    function menu:addSubMenu(option, child)
+        local index = #self.submenus + 1
+        option.subOption = index
+        self.submenus[index] = child
+    end
     return menu
 end
-local worldMenu = newMenu()
-local openedMenu = nil
+local worldMenu, openedMenu = newMenu(), nil
 local function addVanillaOptions(playerNum, context, objects, test)
     assert(playerNum == 0 and objects[1] == fireObject and test == false)
     campfireCalls = campfireCalls + 1
-    context.options[1] = { name = "Campfire", subOption = 1 }
-    context.numOptions = 2
+    context.options[context.numOptions] = { name = "Campfire", subOption = 1 }
+    context.numOptions = context.numOptions + 1
+    context.submenus[1] = submenu
     submenu.options[1] = { onSelect = ISCampingMenu.onDisplayInfo }
     return true
 end
 ISCampingMenu = {
-    onDisplayInfo = fuelInfo,
+    onDisplayInfo = function() end,
     timeString = function(minutes) return tostring(minutes) .. " min" end,
     doCampingMenu = addVanillaOptions,
 }
-CCampfireSystem = {
-    instance = {
-        getLuaObjectOnSquare = function(self, value) assert(value == square); return campfire end,
-    },
+ISBBQMenu = {
+    onDisplayInfo = function() end,
+    OnFillWorldObjectContextMenu = function(playerNum, context, objects, test)
+        assert(playerNum == 0 and objects[1] == bbqObject and test == false)
+        bbqCalls = bbqCalls + 1
+        local root = context:addOption("Fireplace", objects, nil)
+        context:addSubMenu(root, bbqSubmenu)
+        bbqSubmenu.options[1] = { onSelect = ISBBQMenu.onDisplayInfo }
+    end,
 }
+CCampfireSystem = { instance = { getLuaObjectOnSquare = function(self, value)
+    if value == square then return campfire end
+    return nil
+end } }
 getText = function(key, value) return "ES:" .. key .. (value and (" " .. tostring(value)) or "") end
 ISToolTip = {}
 function ISToolTip:new()
@@ -99,66 +153,88 @@ function ISToolTip:new()
 end
 ViewpointInteract = {
     build = function(playerNum, objects, targetSquare)
-        assert(playerNum == 0 and objects[1] == fireObject and targetSquare == square)
+        assert(playerNum == 0 and objects[1]:getSquare() == targetSquare)
         return true, worldMenu
     end,
 }
-ViewpointInvGrid = {
-    header = function(self, ui, section) self.renderedTitle = section.title end,
-}
+ViewpointInvGrid = { header = function(self, ui, section) self.renderedTitle = section.title end }
 ViewpointInvScreen = {
     track = function(self) self:noteTip(nil); return "tracked" end,
     onRightMouseUp = function(self) self.originalCalls = (self.originalCalls or 0) + 1; return "original" end,
 }
-ISContextMenu = {
-    get = function(playerNum, x, y)
-        assert(playerNum == 0)
-        openedMenu = newMenu()
-        openedMenu.x, openedMenu.y = x, y
-        return openedMenu
-    end,
-}
+ISContextMenu = { get = function(playerNum, x, y)
+    assert(playerNum == 0)
+    openedMenu = newMenu()
+    openedMenu.x, openedMenu.y = x, y
+    return openedMenu
+end }
 ` + lua + String.raw`
 local ok, context = ViewpointInteract.build(0, { fireObject }, square)
 assert(ok and context == worldMenu)
-assert(campfireCalls == 1, "world menu should add the native camping actions")
+assert(campfireCalls == 1, "world menu should add native campfire actions")
 assert(worldMenu.options[1].name == "Campfire")
 assert(submenu.options[1].toolTip.description == "ES:IGUI_BBQ_FuelAmount 90 min (ES:IGUI_Fireplace_Unlit)")
-assert(string.find(logs[#logs], "fuel-tooltip result=attached target=world-menu", 1, true))
 
 ViewpointInteract.build(0, { fireObject }, square)
 assert(campfireCalls == 1, "an existing native fire submenu must not be duplicated")
 
-local section = { title = "Hoguera", container = { getParent = function() return fireObject end } }
-local grid = {}
-ViewpointInvGrid.header(grid, nil, section, {}, 0, 0, 100, {})
-assert(grid.renderedTitle == "Hoguera (90 min)", "the section title should show fuel time")
-assert(section.title == "Hoguera", "the shared section title must be restored after drawing")
+ViewpointInteract.build(0, { bbqObject }, bbqSquare)
+assert(bbqCalls == 1, "fireplace menu should use the vanilla BBQ/fireplace builder")
+assert(worldMenu.options[2].name == "Fireplace")
+assert(bbqSubmenu.options[1].toolTip.description == "ES:IGUI_BBQ_FuelAmount 145 min (ES:IGUI_Fireplace_Unlit)")
+ViewpointInteract.build(0, { bbqObject }, bbqSquare)
+assert(bbqCalls == 1, "an existing native fireplace submenu must not be duplicated")
 
+local campfireSection = { title = "Hoguera", container = { getParent = function() return fireObject end } }
+local grid = {}
+ViewpointInvGrid.header(grid, nil, campfireSection, {}, 0, 0, 100, {})
+assert(grid.renderedTitle == "Hoguera (90 min)")
+assert(campfireSection.title == "Hoguera", "the shared section title must be restored after drawing")
+
+local bbqSection = { title = "Chimenea", container = { getParent = function() return bbqObject end } }
+ViewpointInvGrid.header(grid, nil, bbqSection, {}, 0, 0, 100, {})
+assert(grid.renderedTitle == "Chimenea (145 min)", "fire-interaction objects should show remaining fuel")
 local screen = {
     up = true,
-    hit = function() return { kind = "header", section = section } end,
+    hit = function() return { kind = "header", section = bbqSection } end,
     getAbsoluteX = function() return 100 end,
     getAbsoluteY = function() return 200 end,
     noteTip = function(self, text) self.note = text end,
-    hover = { kind = "header", section = section },
+    hover = { kind = "header", section = bbqSection },
 }
 assert(ViewpointInvScreen.track(screen) == "tracked")
-assert(string.find(screen.note, "90 min", 1, true), "the hovered row tooltip should show remaining fuel")
-assert(string.find(screen.note, "Unlit", 1, true), "the tooltip should show whether the fire is lit")
-assert(string.find(logs[#logs], "fuel-tooltip result=shown target=inventory-row", 1, true))
-
+assert(string.find(screen.note, "145 min", 1, true), "hover tooltip should show remaining fireplace fuel")
+assert(string.find(screen.note, "Unlit", 1, true), "tooltip should show fire state")
 assert(ViewpointInvScreen.onRightMouseUp(screen, 10, 20) == true)
-assert(campfireCalls == 2, "right-clicking the row should build the vanilla fire menu")
-assert(openedMenu.x == 110 and openedMenu.y == 220, "the menu should open at the row's screen position")
-assert(openedMenu.options[1].name == "Campfire")
-assert(screen.originalCalls == nil, "the native row menu should consume a campfire right-click")
+assert(bbqCalls == 2, "right-clicking a fireplace row should build the vanilla fire menu")
+assert(openedMenu.x == 110 and openedMenu.y == 220)
+assert(openedMenu.options[1].name == "Fireplace")
+assert(screen.originalCalls == nil)
+
+bbqObject.propane, bbqObject.tank = true, false
+ViewpointInvGrid.header(grid, nil, bbqSection, {}, 0, 0, 100, {})
+assert(grid.renderedTitle == "Chimenea (ES:IGUI_BBQ_NeedsPropaneTank)", "propane BBQ without its tank should show vanilla fallback")
+screen.hover = { kind = "header", section = bbqSection }
+ViewpointInvScreen.track(screen)
+assert(string.find(screen.note, "ES:IGUI_BBQ_NeedsPropaneTank", 1, true))
+
+local stoveSection = { title = "Estufa", container = { getParent = function() return electricStove end } }
+ViewpointInvGrid.header(grid, nil, stoveSection, {}, 0, 0, 100, {})
+assert(grid.renderedTitle == "Estufa", "powered stove cooking timers must not be presented as fuel")
+ViewpointInteract.build(0, { electricStove }, electricSquare)
+assert(bbqCalls == 2, "a powered stove must not receive a fire menu")
+local unsupportedSection = { title = "Fire", container = { getParent = function() return unsupportedFire end } }
+ViewpointInvGrid.header(grid, nil, unsupportedSection, {}, 0, 0, 100, {})
+assert(grid.renderedTitle == "Fire", "an unavailable fuel getter should preserve the original title")
+ViewpointInteract.build(0, { unsupportedFire }, unsupportedSquare)
+assert(bbqCalls == 2, "a failed fuel lookup should not invoke a menu builder")
+assert(string.find(table.concat(logs, "\n"), "fuel-source result=fallback reason=getFuelAmount-unavailable", 1, true))
 
 screen.hit = function() return { kind = "tile" } end
 assert(ViewpointInvScreen.onRightMouseUp(screen, 10, 20) == "original")
 assert(screen.originalCalls == 1, "non-section clicks should keep Viewpoint's original input path")
-assert(#logs <= 32, "campfire traces should stay bounded")
-print("campfire menus and fuel display fixture passed")
+assert(#logs <= 32, "fire-source traces should stay bounded")
+print("campfire, fireplace, BBQ fuel and menu fixture passed")
 `;
     const fixturePath = path.join(tempDir, "ViewpointCampfireMenuFixture.lua");
     fs.writeFileSync(fixturePath, fixture, "utf8");

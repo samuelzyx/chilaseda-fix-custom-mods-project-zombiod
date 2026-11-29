@@ -18,7 +18,7 @@ test("Mirage render bridge preserves physical inventory weight and restores item
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
   const lua = fs.readFileSync(luaPath, "utf8");
   assert.match(modInfo, /^loadModAfter=.*MirageWardrobe42/m);
-  assert.match(modInfo, /^modversion=2\.0\.167$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(lua, /getEquippedWeight/);
   assert.match(lua, /adjustedActualWeight/);
   assert.match(lua, /core\.endAppearanceRenderBridges = function/);

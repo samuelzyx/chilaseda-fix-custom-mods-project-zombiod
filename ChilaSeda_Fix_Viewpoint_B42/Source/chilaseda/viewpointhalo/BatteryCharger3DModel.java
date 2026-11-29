@@ -7,14 +7,16 @@ import viewpoint.render.PackModel;
 import zombie.iso.IsoObject;
 import zombie.iso.objects.IsoCarBatteryCharger;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /** Supplies authored third-person models for empty and connected battery chargers. */
 @Patch(className = "viewpoint.packs.ModelPacks", methodName = "bind", warmUp = true, strictMatch = false)
 public final class BatteryCharger3DModel {
     private static final String MOD_ID = "ChilaSeda_Fix_Viewpoint_B42";
-    private static final String PACK_ID = "chilaseda-battery-charger";
-    private static final String MANIFEST = "media/models/battery_charger/package.properties";
-    private static volatile boolean registered;
-    private static volatile boolean warned;
+    private static final boolean TRACE_BIND_SUCCESS = true;
+    private static final AtomicBoolean WARNED = new AtomicBoolean();
+    private static final AtomicBoolean EMPTY_BIND_REPORTED = new AtomicBoolean();
+    private static final AtomicBoolean CONNECTED_BIND_REPORTED = new AtomicBoolean();
     private static volatile PackBind emptyBind;
     private static volatile PackBind connectedBind;
 
@@ -33,44 +35,40 @@ public final class BatteryCharger3DModel {
         }
     }
 
-    private static PackBind bindFor(IsoCarBatteryCharger charger) {
-        if (!registerPack()) return null;
-
+    // The patched ModelPacks.bind body calls this entry point from Viewpoint's package.
+    public static PackBind bindFor(IsoCarBatteryCharger charger) {
         boolean connected = charger.getBattery() != null;
         PackBind cached = connected ? connectedBind : emptyBind;
         if (cached != null) return cached;
 
         String modelId = connected ? "charger_connected" : "charger_empty";
-        PackModel model = ModelPacks.model(PACK_ID, modelId);
+        PackModel model = ModelPacks.model(MOD_ID, modelId);
         if (model == null) {
-            warnOnce("could not resolve model pack entry " + modelId);
+            warnOnce("event=bind result=fallback reason=resource-pack-missing-or-inactive pack="
+                    + MOD_ID + " model=" + modelId);
             return null;
         }
 
         cached = new PackBind(model, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
         if (connected) connectedBind = cached;
         else emptyBind = cached;
+        reportBind(connected);
         return cached;
     }
 
-    private static boolean registerPack() {
-        if (registered) return true;
-        synchronized (BatteryCharger3DModel.class) {
-            if (registered) return true;
-            try {
-                registered = ModelPacks.register(MOD_ID, MANIFEST);
-                if (!registered) warnOnce("ModelPacks.register returned false for " + MANIFEST);
-            } catch (RuntimeException exception) {
-                warnOnce("model pack registration failed: " + exception.getClass().getSimpleName());
-            }
+    private static void reportBind(boolean connected) {
+        if (!TRACE_BIND_SUCCESS) return;
+        AtomicBoolean reported = connected ? CONNECTED_BIND_REPORTED : EMPTY_BIND_REPORTED;
+        if (reported.compareAndSet(false, true)) {
+            System.out.println("[ChilaSeda_ViewpointBatteryCharger3D] event=bind state="
+                    + (connected ? "connected" : "empty") + " result=bound");
         }
-        return registered;
     }
 
     private static void warnOnce(String message) {
-        if (warned) return;
-        warned = true;
-        System.out.println("[ChilaSeda Viewpoint] " + message);
+        if (WARNED.compareAndSet(false, true)) {
+            System.out.println("[ChilaSeda_ViewpointBatteryCharger3D] " + message);
+        }
     }
 
     private BatteryCharger3DModel() { }

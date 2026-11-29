@@ -167,7 +167,7 @@ local function showFoodFull()
 		end
 	end
 	local ok, shown = pcall(notices.showProtected, label,
-		{ r = 1, g = 0.78, b = 0.32 },
+		{ r = 0.35, g = 1, b = 0.48 },
 		"media/ui/survival_guide_spiffo/category_food_and_water.png", nil, "Nutrition.FoodEatenFull")
 	if ok and shown == true then
 		foodTrace("fullness", "result=shown level=4 label=" .. safeDetail(label))

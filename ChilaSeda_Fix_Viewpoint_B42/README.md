@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.167
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.168
 
 <div align="center">
 
@@ -8,9 +8,43 @@
 
 ---
 
-## Version 2.0.167 (Jill validation confirmed)
+## Version 2.0.168 (local; Jill validation pending)
 
-- Keeps the physical clothing contribution to inventory weight stable while Mirage Wardrobe installs its detached appearance snapshot for rendering. It restores each physical item''s original weight when the render bridge ends and closes the bridge as a safe fallback if an exact adjustment is unavailable. This prevents false Heavy Load changes in Viewpoint without adding traces.
+- Makes the bounded paused-inventory trace helper public because Viewpoint's injected `InventoryScreen.serves` method calls it across package boundaries. This prevents the `IllegalAccessError` that closed the game when opening the native inventory with Tab during pause.
+
+## Version 2.0.167 (Jill validation confirmed; GitHub release pending)
+
+- Keeps Mirage's temporary appearance bridge from changing the physical worn items' contribution to `getInventoryWeight()`. During the render bridge, the original worn items are temporarily assigned an actual weight that preserves their previously equipped contribution; the original weight is restored when Mirage ends the bridge. The native Viewpoint inventory read temporarily restores both the physical worn list and original item weights. If exact normalization is unavailable, the render bridge is ended as a safe fallback. No additional runtime traces are added.
+
+- Keeps Viewpoint's main-inventory weight calculation on Jill's physical worn items while Mirage Wardrobe temporarily installs detached transmog clothing for world rendering. The Mirage render snapshot is restored immediately after the weight read, including when the reader raises an error. This does not add runtime traces.
+
+## Version 2.0.165 (local; Jill validation pending)
+
+- Routes Viewpoint wall-switch toggles to a free adjacent square, then queues the toggle only after arrival. The bounded trace records route selection, arrival, toggle result, and native fallback; re-enable with `ChilaSedaViewpointLightSwitchRouteTraceEnabled = true` and silence with `false` after Jill confirms the fix. Review `[ChilaSeda_ViewpointLightSwitchRoute]` in `DebugLog.txt`.
+
+## Version 2.0.164 (local; Jill validation pending)
+
+- Adds an `Eliminar` button beside `Limpiar` and `Soltar` in Viewpoint's native player-inventory footer. The button is disabled with no selection, sends only the selected stack items to the existing AccessibleActions confirmation, clears selection after the confirmation opens, and records bounded click/fallback results. Reactivate its trace with `ChilaSedaViewpointNativeInventoryDeleteTraceEnabled = true` and the confirmation trace with `ChilaSedaConfirmItemDelete.nativeInventoryDeleteTraceEnabled = true`.
+
+## Version 2.0.163 (local; Jill validation pending)
+
+- Extends Viewpoint's remaining-fuel title, hover detail and native right-click actions from campfires to vanilla fire-interaction objects such as fireplaces and wood/propane BBQs. Propane BBQs without a tank show the vanilla tank requirement. Powered `IsoStove` cook timers are not mislabeled as fuel; the bounded `[ChilaSeda_ViewpointCampfireMenus]` trace records installed menu routes, displayed sources and unavailable fuel getters.
+- Registers the battery-charger models as a modern Viewpoint resource pack. The previous legacy registration could never be returned by `ModelPacks.model`, so neither empty nor connected charger received its authored 3D model.
+- Resolves both models by the active mod ID, matching Viewpoint 0.1.7's `ModelPacks.model` lookup.
+- Exposes `BatteryCharger3DModel.bindFor` because the injected `viewpoint.packs.ModelPacks.bind` calls it across package boundaries. This fixes the `IllegalAccessError` that stopped Viewpoint scene construction.
+- Preserves the charger's native Viewpoint interaction actions and routes a click on another object in the same square to the charger. The bounded `[ChilaSeda_ViewpointBatteryCharger]` trace reports the target route and available actions; `[ChilaSeda_ViewpointBatteryCharger3D]` reports model binding or fallback.
+- Matches equipment-event characters to Jill before player-only calls when refreshing the native backpack list. Player/page lookups, the secondary-hand accessor and the event callback are protected so a failing lookup cannot escape into Living World; `[ChilaSeda_ViewpointEquippedBagRefresh]` records bounded skips, fallbacks and refresh outcomes. Its trace can be toggled at runtime with `ViewpointInventory.chilaSedaEquippedBagRefreshTraceEnabled`.
+- Skips native inventory context-menu requests with a missing or empty item list before calling vanilla `doGrabMenu`; valid selections still preserve Viewpoint's collapsed stack groups.
+- Draws the `A reventar` food Halo note with the same green used for positive skill level-ups while preserving its localized label and food icon.
+- Translates Viewpoint's native inventory filter categories (`Weapons`, `Ammunition`, `Equipment`, `Medical`, `Food and drink`, `Tools`, `Materials`, `Books and maps`, `Other` and `Trash`) with the existing Mexican Spanish catalog keys. The bounded `[ChilaSeda_ViewpointFilterCategoryTranslation]` trace confirms each translation or its English fallback and can be disabled with `ChilaSedaViewpointFilterCategoryTraceEnabled = false`.
+- Audits Viewpoint 0.1.7's native inventory weight path: `ViewpointInvData.load` reads `getInventoryWeight()`/`getMaxWeight()` for the main inventory during grid rendering, and `D.restack` checks container contents weight on its one-second refresh. The installed Viewpoint code and Project Zomboid getter bytecode show reads/sums only; these paths do not set item weights.
+- Weight and moodle diagnostics now live in the Lua-only `ChilaSeda_ViewpointCarryWeightDiagnostics_B42` addon so the trace can run without adding another Java mod to ZombieBuddy. It records each isometric/Viewpoint mode transition using the installed `Viewpoint.Loot.viewOn()` API alongside real inventory weight and Heavy Load level changes; it retains optional FixedTick and key-weight probes when Java binding is available. The bounded trace allows 512 total lines and 128 mode, moodle, and weight transitions; turn it off with `ChilaSedaViewpointCarryWeightTraceEnabled = false` after diagnosis.
+
+## Version 2.0.161 (local; Jill validation pending)
+
+- Filters equipment callbacks by local player identity before querying player-only state. Living World NPC hand changes are skipped before any player-only method call. The `[ChilaSeda_ViewpointEquippedBagRefresh]` trace records one bounded non-local skip and refresh outcomes.
+- Allows Viewpoint's native inventory to handle its key and sidebar requests while the game is paused, only when the local player, Viewpoint and the integrated inventory UI pass the original safety guards. The bounded `[ChilaSeda_ViewpointPausedInventory]` trace records the route or fallback.
+- Localizes the Options page tabs before measuring them and centers the group when it fits; long translated labels keep Viewpoint's native wrapping behavior. The bounded `[ChilaSeda_ViewpointSettingsTabs]` trace records centering or fallback.
 
 ## Version 2.0.159
 

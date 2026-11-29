@@ -1,0 +1,5 @@
+format=2
+id=chilaseda-battery-charger
+name=ChilaSeda Battery Charger
+model.charger_empty=../../../../models/battery_charger/charger_empty/model.obj
+model.charger_connected=../../../../models/battery_charger/charger_connected/model.obj

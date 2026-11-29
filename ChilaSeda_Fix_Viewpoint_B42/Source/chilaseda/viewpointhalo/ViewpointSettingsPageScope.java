@@ -2,6 +2,7 @@ package chilaseda.viewpointhalo;
 
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.core.Translator;
+import zombie.debug.DebugLog;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -11,6 +12,9 @@ import java.util.Map;
 @Patch(className = "viewpoint.platform.SettingsPages", methodName = "entry", warmUp = true)
 public final class ViewpointSettingsPageScope {
     private static final String KEY_PREFIX = "IGUI_ES_PZAPI_Viewpoint_";
+    public static volatile boolean TRACE_ENABLED = true;
+    private static final int MAX_TRANSLATION_TRACE_LINES = 48;
+    private static int translationTraceLines;
     private static final ThreadLocal<Frame> CURRENT = new ThreadLocal<>();
     private static final Map<String[], String[]> CHOICE_LABELS =
             Collections.synchronizedMap(new IdentityHashMap<>());
@@ -50,11 +54,29 @@ public final class ViewpointSettingsPageScope {
     public static String translate(String value) {
         if (value == null || value.isEmpty()) return value;
         try {
-            String translated = Translator.getTextOrNull(KEY_PREFIX + value);
-            return translated == null ? value : translated;
-        } catch (Throwable ignored) {
+            String key = KEY_PREFIX + value;
+            String translated = Translator.getTextOrNull(key);
+            if (translated == null || translated.isEmpty() || translated.equals(key)) {
+                traceTranslation("result=fallback key=" + shortText(value));
+                return value;
+            }
+            traceTranslation("result=translated key=" + shortText(value));
+            return translated;
+        } catch (Throwable failure) {
+            traceTranslation("result=fallback reason=" + failure.getClass().getSimpleName()
+                    + " key=" + shortText(value));
             return value;
         }
+    }
+
+    private static String shortText(String value) {
+        return value.length() <= 72 ? value : value.substring(0, 69) + "...";
+    }
+
+    private static void traceTranslation(String message) {
+        if (!TRACE_ENABLED || translationTraceLines >= MAX_TRANSLATION_TRACE_LINES) return;
+        translationTraceLines++;
+        DebugLog.log("[ChilaSeda_ViewpointSettingsTranslation] " + message);
     }
 
     public static String[] translateLabels(String[] labels) {

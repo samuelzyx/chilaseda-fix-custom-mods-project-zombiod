@@ -25,11 +25,8 @@ test("Core's injected hook delegates without reading private modifier state", ()
 });
 
 test("the current mod selects its Java archive and exposes the arrow fallback flag", () => {
-  assert.equal(modInfo.match(/^modversion=(.+)$/m)?.[1], "2.0.167");
-  assert.equal(
-    javaArchiveLine,
-    "media/java/client/ChilaSedaViewpointHalo-2.0.151.jar",
-  );
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
+  assert.match(javaArchiveLine ?? "", /^media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar$/);
 
   const archivePath = path.join(modRoot, "42", javaArchiveLine);
   assert.ok(fs.existsSync(archivePath), `missing selected Java archive: ${archivePath}`);

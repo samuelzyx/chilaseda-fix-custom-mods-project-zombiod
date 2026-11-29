@@ -1,7 +1,7 @@
 local TAG = "[ChilaSeda_ViewpointEquippedBagRefresh] "
-local TRACE_ENABLED = true
 local MAX_TRACE_LINES = 24
 local traceLines = 0
+local nonLocalSkipTraced = false
 
 local viewpointInventory = ViewpointInventory
 if type(viewpointInventory) ~= "table" then
@@ -10,9 +10,16 @@ if type(viewpointInventory) ~= "table" then
 end
 if viewpointInventory.chilaSedaEquippedBagRefreshLoaded then return end
 viewpointInventory.chilaSedaEquippedBagRefreshLoaded = true
+if viewpointInventory.chilaSedaEquippedBagRefreshTraceEnabled == nil then
+    viewpointInventory.chilaSedaEquippedBagRefreshTraceEnabled = true
+end
+
+local function traceEnabled()
+    return viewpointInventory.chilaSedaEquippedBagRefreshTraceEnabled ~= false
+end
 
 local function trace(message)
-    if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end
+    if not traceEnabled() or traceLines >= MAX_TRACE_LINES then return end
     traceLines = traceLines + 1
     if type(print) == "function" then pcall(print, TAG .. message) end
 end
@@ -40,33 +47,58 @@ local function isListed(page, inventory)
 end
 
 local function refresh(eventName, eventPlayer)
-    if eventPlayer then
-        local okPlayerNum, playerNum = pcall(function() return eventPlayer:getPlayerNum() end)
-        if okPlayerNum and type(playerNum) == "number" and playerNum ~= 0 then return end
+    if eventPlayer == nil then
+        if not nonLocalSkipTraced then
+            nonLocalSkipTraced = true
+            trace("event=" .. eventName .. " result=skipped reason=event-character-unavailable")
+        end
+        return
     end
-
     if type(getSpecificPlayer) ~= "function" then
         trace("event=" .. eventName .. " result=fallback reason=player-api-unavailable")
         return
     end
-    local player = getSpecificPlayer(0)
+    local okPlayer, player = pcall(getSpecificPlayer, 0)
+    if not okPlayer then
+        trace("event=" .. eventName .. " result=fallback reason=player-lookup-failed error=" .. tostring(player))
+        return
+    end
     if not player then
         trace("event=" .. eventName .. " result=fallback reason=local-player-unavailable")
+        return
+    end
+    if eventPlayer ~= player then
+        if not nonLocalSkipTraced then
+            nonLocalSkipTraced = true
+            trace("event=" .. eventName .. " result=skipped reason=event-character-not-local-player")
+        end
         return
     end
     if type(getPlayerInventory) ~= "function" then
         trace("event=" .. eventName .. " result=fallback reason=inventory-page-api-unavailable")
         return
     end
-    local page = getPlayerInventory(0)
+    local okPage, page = pcall(getPlayerInventory, 0)
+    if not okPage then
+        trace("event=" .. eventName .. " result=fallback reason=inventory-page-lookup-failed error=" .. tostring(page))
+        return
+    end
     if not page or type(page.refreshBackpacks) ~= "function" then
         trace("event=" .. eventName .. " result=fallback reason=refreshBackpacks-unavailable")
         return
     end
 
     local before = countButtons(page)
-    local secondary = type(player.getSecondaryHandItem) == "function"
-        and player:getSecondaryHandItem() or nil
+    local okSecondary, secondary = pcall(function()
+        if type(player.getSecondaryHandItem) == "function" then
+            return player:getSecondaryHandItem()
+        end
+        return nil
+    end)
+    if not okSecondary then
+        trace("event=" .. eventName .. " result=fallback reason=secondary-hand-read-failed error=" .. tostring(secondary))
+        secondary = nil
+    end
     local secondaryInventory = inventoryOf(secondary)
     local okRefresh, err = pcall(page.refreshBackpacks, page)
 
@@ -88,7 +120,12 @@ end
 
 local function subscribe(eventName, event, label)
     if event and type(event.Add) == "function" then
-        event.Add(function(player) refresh(label, player) end)
+        event.Add(function(player)
+            local ok, err = pcall(refresh, label, player)
+            if not ok then
+                trace("event=" .. label .. " result=protected-failure error=" .. tostring(err))
+            end
+        end)
     else
         trace("event=" .. label .. " result=fallback reason=" .. eventName .. "-unavailable")
     end

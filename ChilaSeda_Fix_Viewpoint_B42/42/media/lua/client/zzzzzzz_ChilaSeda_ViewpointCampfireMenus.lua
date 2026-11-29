@@ -2,6 +2,7 @@ local TAG = "[ChilaSeda_ViewpointCampfireMenus] "
 local TRACE_ENABLED = true
 local MAX_TRACE_LINES = 32
 local traceLines = 0
+local tracedFuelSources = {}
 local TENT_TAG = "[ChilaSeda_ViewpointTentMenus] "
 local TENT_TRACE_ENABLED = true
 local MAX_TENT_TRACE_LINES = 16
@@ -108,44 +109,96 @@ local function campfireAtObject(object)
     return okFire and campfire or nil
 end
 
-local function firstCampfire(worldobjects)
-    for _, object in ipairs(worldobjects or {}) do
-        local campfire = campfireAtObject(object)
-        if campfire then
-            local okObject, fireObject = pcall(function() return campfire:getIsoObject() end)
-            return okObject and fireObject or object, campfire
+local function fireSourceAtObject(object)
+    if not object then return nil end
+    local campfire = campfireAtObject(object)
+    if campfire then
+        local okObject, fireObject = pcall(function() return campfire:getIsoObject() end)
+        return {
+            kind = "campfire",
+            object = okObject and fireObject or object,
+            campfire = campfire,
+        }
+    end
+
+    local okInteraction, isFireInteraction = pcall(function()
+        return object:isFireInteractionObject()
+    end)
+    if not okInteraction or isFireInteraction ~= true then return nil end
+
+    local okFuel, fuel = pcall(function() return object:getFuelAmount() end)
+    if not okFuel or fuel == nil then
+        if not tracedFuelSources[object] then
+            tracedFuelSources[object] = true
+            trace("fuel-source result=fallback reason=getFuelAmount-unavailable")
         end
+        return nil
+    end
+    local okLit, isLit = pcall(function() return object:isLit() end)
+    local okSmouldering, isSmouldering = pcall(function() return object:isSmouldering() end)
+    local okPropane, isPropane = pcall(function() return object:isPropaneBBQ() end)
+    local okTank, hasTank = pcall(function() return object:hasPropaneTank() end)
+    return {
+        kind = "world-object",
+        object = object,
+        fuelAmt = tonumber(fuel) or 0,
+        isLit = okLit and isLit == true or false,
+        isSmouldering = okSmouldering and isSmouldering == true or false,
+        isPropaneBBQ = okPropane and isPropane == true or false,
+        hasPropaneTank = okTank and hasTank == true or false,
+    }
+end
+
+local function firstFireSource(worldobjects)
+    for _, object in ipairs(worldobjects or {}) do
+        local source = fireSourceAtObject(object)
+        if source then return source.object, source end
     end
     return nil, nil
 end
 
-local function campfireForSection(section)
+local function fireSourceForSection(section)
     local container = section and section.container
     if not container then return nil, nil end
     local okObject, object = pcall(function() return container:getParent() end)
     if not okObject or not object then return nil, nil end
-    local campfire = campfireAtObject(object)
-    if not campfire then return nil, nil end
-    return object, campfire
+    local source = fireSourceAtObject(object)
+    if not source then return nil, nil end
+    return source.object, source
 end
 
-local function fuelDisplay(campfire)
-    if not campfire then return nil, nil end
-    local minutes = tonumber(campfire.fuelAmt) or 0
+local function fuelDisplay(source)
+    if not source then return nil, nil end
+    local minutes = source.kind == "campfire"
+        and (tonumber(source.campfire.fuelAmt) or 0)
+        or (tonumber(source.fuelAmt) or 0)
     local duration = tostring(minutes)
     if ISCampingMenu and type(ISCampingMenu.timeString) == "function" then
         local ok, result = pcall(ISCampingMenu.timeString, minutes)
         if ok and result then duration = tostring(result) end
     end
-    local stateKey = campfire.isLit and "IGUI_Fireplace_Burning" or "IGUI_Fireplace_Unlit"
+    local isLit = source.kind == "campfire" and source.campfire.isLit == true or source.isLit == true
+    local isSmouldering = source.kind ~= "campfire" and source.isSmouldering == true
+    local stateKey = isLit and "IGUI_Fireplace_Burning"
+        or isSmouldering and "IGUI_Fireplace_Smouldering"
+        or "IGUI_Fireplace_Unlit"
     local state = type(getText) == "function" and getText(stateKey) or stateKey
     local fuel = type(getText) == "function"
         and getText("IGUI_BBQ_FuelAmount", duration)
         or ("Fuel: " .. duration)
-    return duration, tostring(fuel) .. " (" .. tostring(state) .. ")"
+    local title = duration
+    local description = tostring(fuel) .. " (" .. tostring(state) .. ")"
+    if source.kind == "world-object" and source.isPropaneBBQ and not source.hasPropaneTank then
+        local needsTank = type(getText) == "function"
+            and getText("IGUI_BBQ_NeedsPropaneTank")
+            or "Needs propane tank"
+        title = tostring(needsTank)
+        description = description .. " / " .. tostring(needsTank)
+    end
+    return title, description, duration
 end
 
-local function menuHasCampfireRoot(menu, object)
+local function menuHasFireRoot(menu, object)
     local okName, tileName = pcall(function() return object:getTileName() end)
     if not okName or not tileName or not menu or type(menu.options) ~= "table" then return false end
     local count = type(menu.numOptions) == "number" and menu.numOptions - 1 or #menu.options
@@ -173,9 +226,9 @@ local function makeTooltip(description)
     return ok and tooltip or nil
 end
 
-local function attachFuelTooltips(menu, campfire, depth)
+local function attachFuelTooltips(menu, source, depth)
     if not menu or depth > 5 or type(menu.options) ~= "table" then return 0 end
-    local _, description = fuelDisplay(campfire)
+    local _, description = fuelDisplay(source)
     if not description then return 0 end
     local count = type(menu.numOptions) == "number" and menu.numOptions - 1 or #menu.options
     local attached = 0
@@ -196,7 +249,7 @@ local function attachFuelTooltips(menu, campfire, depth)
             end
             if option.subOption and type(menu.getSubMenu) == "function" then
                 local okSub, submenu = pcall(menu.getSubMenu, menu, option.subOption)
-                if okSub and submenu then attached = attached + attachFuelTooltips(submenu, campfire, depth + 1) end
+                if okSub and submenu then attached = attached + attachFuelTooltips(submenu, source, depth + 1) end
             end
         end
     end
@@ -204,31 +257,39 @@ local function attachFuelTooltips(menu, campfire, depth)
     return attached
 end
 
-local function addCampfireOptions(playerNum, context, worldobjects)
-    local object, campfire = firstCampfire(worldobjects)
-    if not object or not campfire or not context then return false end
+local function addFireOptions(playerNum, context, worldobjects)
+    local object, source = firstFireSource(worldobjects)
+    if not object or not source or not context then return false end
 
-    if not menuHasCampfireRoot(context, object) then
-        if not ISCampingMenu or type(ISCampingMenu.doCampingMenu) ~= "function" then
-            trace("menu result=fallback reason=ISCampingMenu.doCampingMenu-unavailable")
+    if not menuHasFireRoot(context, object) then
+        local builder, builderName
+        if source.kind == "campfire" then
+            builder = ISCampingMenu and ISCampingMenu.doCampingMenu
+            builderName = "ISCampingMenu.doCampingMenu"
+        else
+            builder = ISBBQMenu and ISBBQMenu.OnFillWorldObjectContextMenu
+            builderName = "ISBBQMenu.OnFillWorldObjectContextMenu"
+        end
+        if type(builder) ~= "function" then
+            trace("menu result=fallback reason=native-builder-unavailable source=" .. tostring(source.kind))
             return false
         end
         local before = optionCount(context)
-        local ok, err = pcall(ISCampingMenu.doCampingMenu, playerNum, context, worldobjects, false)
+        local ok, err = pcall(builder, playerNum, context, worldobjects, false)
         if not ok then
-            trace("menu result=fallback reason=native-builder-failed error=" .. tostring(err))
+            trace("menu result=fallback reason=native-builder-failed source=" .. builderName .. " error=" .. tostring(err))
             return false
         end
         if optionCount(context) <= before then
-            trace("menu result=fallback reason=native-builder-produced-no-options")
+            trace("menu result=fallback reason=native-builder-produced-no-options source=" .. builderName)
             return false
         end
-        trace("menu result=added source=ISCampingMenu.doCampingMenu")
+        trace("menu result=added source=" .. builderName)
     else
         trace("menu result=kept source=native-fire-submenu")
     end
 
-    attachFuelTooltips(context, campfire, 0)
+    attachFuelTooltips(context, source, 0)
     return true
 end
 
@@ -244,7 +305,7 @@ local function wrapWorldMenu()
     interaction.build = function(playerNum, worldobjects, square)
         local tentResult, tentDetail = includeTentGridObjects(worldobjects)
         local ok, context = original(playerNum, worldobjects, square)
-        if ok and context then addCampfireOptions(playerNum, context, worldobjects) end
+        if ok and context then addFireOptions(playerNum, context, worldobjects) end
         if tentResult == "expanded" or tentResult == "complete" then
             traceTent("native-menu result=" .. tentResult .. " parts=" .. tostring(tentDetail))
         elseif tentResult == "fallback" or tentResult == "unavailable" then
@@ -265,17 +326,18 @@ local function wrapFuelHeader()
     grid.chilaSedaCampfireHeaderWrapped = true
     local original = grid.header
     grid.header = function(self, ui, section, shown, x, y, w, view)
-        local _, campfire = campfireForSection(section)
-        if not campfire then return original(self, ui, section, shown, x, y, w, view) end
-        local duration = fuelDisplay(campfire)
+        local _, source = fireSourceForSection(section)
+        if not source then return original(self, ui, section, shown, x, y, w, view) end
+        local title, _, duration = fuelDisplay(source)
         local oldTitle = section.title
-        section.title = tostring(oldTitle or "") .. " (" .. tostring(duration) .. ")"
+        section.title = tostring(oldTitle or "") .. " (" .. tostring(title) .. ")"
         local ok, err = pcall(original, self, ui, section, shown, x, y, w, view)
         section.title = oldTitle
         if not tracedFuelSections[section.container] then
             tracedFuelSections[section.container] = true
             trace("fuel-title result=shown duration=" .. tostring(duration)
-                .. " lit=" .. tostring(campfire.isLit == true))
+                .. " source=" .. tostring(source.kind)
+                .. " lit=" .. tostring(source.kind == "campfire" and source.campfire.isLit == true or source.isLit == true))
         end
         if not ok then
             trace("fuel-title result=fallback reason=header-draw-failed error=" .. tostring(err))
@@ -298,8 +360,8 @@ local function wrapFuelTooltip()
         local result = original(self, ...)
         local hover = self.hover
         if hover and hover.kind == "header" then
-            local _, campfire = campfireForSection(hover.section)
-            local _, description = fuelDisplay(campfire)
+            local _, source = fireSourceForSection(hover.section)
+            local _, description = fuelDisplay(source)
             if description and type(self.noteTip) == "function" then
                 local okTip, errTip = pcall(self.noteTip, self, description)
                 local container = hover.section and hover.section.container
@@ -318,9 +380,8 @@ local function wrapFuelTooltip()
     trace("fuel-tooltip result=installed")
 end
 
-local function showSectionMenu(screen, x, y, object, campfire)
-    if not ISContextMenu or type(ISContextMenu.get) ~= "function"
-            or not ISCampingMenu or type(ISCampingMenu.doCampingMenu) ~= "function" then
+local function showSectionMenu(screen, x, y, object, source)
+    if not ISContextMenu or type(ISContextMenu.get) ~= "function" then
         trace("row-menu result=fallback reason=native-context-api-unavailable")
         return false
     end
@@ -331,14 +392,12 @@ local function showSectionMenu(screen, x, y, object, campfire)
         trace("row-menu result=fallback reason=context-menu-create-failed")
         return false
     end
-    local objectOk, worldObject = pcall(function() return campfire:getIsoObject() end)
-    if not objectOk or not worldObject then worldObject = object end
-    local objects = { worldObject }
-    if not addCampfireOptions(playerNum, menu, objects) then
+    local objects = { source.object or object }
+    if not addFireOptions(playerNum, menu, objects) then
         trace("row-menu result=fallback reason=no-vanilla-options")
         return false
     end
-    trace("row-menu result=opened source=ISCampingMenu.doCampingMenu")
+    trace("row-menu result=opened source=" .. tostring(source.kind))
     return true
 end
 
@@ -355,8 +414,8 @@ local function wrapRowMenu()
         if self.up and not self.drag then
             local okHit, hit = pcall(self.hit, self, x, y)
             if okHit and hit and hit.kind == "header" then
-                local object, campfire = campfireForSection(hit.section)
-                if object and campfire and showSectionMenu(self, x, y, object, campfire) then return true end
+                local object, source = fireSourceForSection(hit.section)
+                if object and source and showSectionMenu(self, x, y, object, source) then return true end
             end
         end
         return original(self, x, y)

@@ -121,6 +121,11 @@ contextMenu.createMenu = function(player, isInPlayerInventory, items, ...)
 end
 
 actions.menu = function(items, x, y)
+    if type(items) ~= "table" or #items == 0 then
+        trace("menu result=skipped reason=invalid-items type=" .. type(items)
+            .. " count=" .. (type(items) == "table" and tostring(#items) or "na"))
+        return nil
+    end
     local previousState = insideViewpointMenu
     insideViewpointMenu = true
     local ok, result = pcall(originalActionsMenu, items, x, y)
