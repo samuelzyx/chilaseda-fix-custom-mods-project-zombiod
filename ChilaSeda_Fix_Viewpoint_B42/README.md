@@ -899,3 +899,8 @@ Mod Options now lets the player choose Ctrl, Alt, Shift, or combinations of thes
 ## 2.0.110 - Treat modifier shortcuts as strict chords
 
 The game now suppresses an unmodified key binding whenever its base key is pressed with Ctrl, Alt, or Shift. The custom chord action runs on key-down and consumes the matching key-up event, so `Ctrl+H` can collect bones without opening the Health panel or Hunter Expansion info. The default bone key is H again.
+
+
+## 2.0.169 - Trace Mirage clothing changes and render bridges
+
+During a local player's clothing update, `[ChilaSeda_MirageWardrobeTrace]` records the worn-item list and whether Mirage has an active appearance capture or render bridge. For the next 240 ticks it records local render-bridge installs/restores and physical worn-weight normalization/restoration, capped at 160 lines per process. The trace is enabled by default for diagnosis and can be disabled with `ViewpointInvData.chilaSedaMirageWardrobeTrace.enabled = false`; re-enable it with `true`. These traces identify the transaction timing and fallback but do not themselves fix the visual flicker.

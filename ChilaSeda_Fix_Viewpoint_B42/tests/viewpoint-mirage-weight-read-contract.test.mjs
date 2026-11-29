@@ -37,7 +37,16 @@ test("Viewpoint main-inventory weight reads use Mirage's physical worn items", (
   assert.match(lua, /section and section\.main and player/);
   assert.match(lua, /bridge\.originalWornItems/);
   assert.match(lua, /bridge\.snapshot\.wornItems/);
-  assert.doesNotMatch(lua, /print\s*\(|trace/i, "the weight guard must not add runtime traces");
+  assert.match(lua, /MAX_WARDROBE_TRACE_LINES = 160/);
+  assert.match(lua, /WARDROBE_TRACE_WINDOW_TICKS = 240/);
+  assert.match(lua, /data\.chilaSedaMirageWardrobeTrace/);
+  assert.match(lua, /Events\.OnClothingUpdated\.Add/);
+  assert.match(lua, /event=render-bridge change=/);
+  assert.match(lua, /phase=begin result=/);
+  assert.match(lua, /phase=end result=/);
+  assert.match(lua, /event=physical-weight change=/);
+  assert.match(lua, /phase=normalize result=applied/);
+  assert.match(lua, /phase=restore result=/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-mirage-weight-"));
@@ -60,6 +69,14 @@ local function makeWorn(items)
     return worn
 end
 require = function() return true end
+local function makeEvent()
+    local event = { callbacks = {} }
+    function event.Add(callback) table.insert(event.callbacks, callback) end
+    return event
+end
+local traceLogs = {}
+print = function(message) table.insert(traceLogs, tostring(message)) end
+Events = { OnClothingUpdated = makeEvent(), OnTick = makeEvent() }
 local function totalWeight(worn)
     local total = 0
     for _, record in ipairs(worn.items) do total = total + record.item.weight end
@@ -69,6 +86,8 @@ local originalClothes = { weight = 7 }
 local donorClothes = { weight = 0 }
 local worn = makeWorn({ { location = "jacket", item = donorClothes } })
 local player = { worn = worn }
+getPlayer = function() return player end
+function player:getWornItems() return self.worn end
 function player:getInventoryWeight() return totalWeight(self.worn) + 20 end
 function player:getMaxWeight() return 12 end
 local bridge = {
@@ -78,6 +97,10 @@ local bridge = {
     snapshot = { wornItems = { { location = "jacket", item = donorClothes } } },
 }
 MirageWardrobeCore = { appearanceRenderBridges = { [player] = bridge } }
+function MirageWardrobeCore.beginAppearanceRenderBridge(currentPlayer)
+    assert(currentPlayer == player)
+    return false, "already-active"
+end
 function MirageWardrobeCore.endAppearanceRenderBridges()
     local active = MirageWardrobeCore.appearanceRenderBridges[player]
     if active then
@@ -100,6 +123,19 @@ ViewpointInvData.load = function(section, currentPlayer)
 end
 ` + fs.readFileSync(luaPath, "utf8") + String.raw`
 assert(ViewpointInvData.chilaSedaMiragePhysicalWeightReadInstalled == true)
+assert(ViewpointInvData.chilaSedaMirageWardrobeTrace.enabled == true,
+    "the focused wardrobe trace must be enabled for diagnosis")
+Events.OnClothingUpdated.callbacks[1](player)
+assert(ViewpointInvData.chilaSedaMirageWardrobeTrace.windowTicks == 240)
+assert(string.find(traceLogs[#traceLogs], "event=clothing change=1", 1, true))
+MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(string.find(traceLogs[#traceLogs], "event=render-bridge change=1 phase=begin", 1, true))
+assert(string.find(traceLogs[#traceLogs], "physicalBefore=", 1, true))
+MirageWardrobeCore.endAppearanceRenderBridges()
+assert(string.find(traceLogs[#traceLogs], "event=render-bridge change=1 phase=end", 1, true))
+MirageWardrobeCore.appearanceRenderBridges[player] = bridge
+worn:clear()
+worn:setItem("jacket", donorClothes)
 local load, capacity = ViewpointInvData.load({ main = true }, player)
 assert(load == 27 and capacity == 12, "main weight must use physical worn items")
 assert(#worn.items == 1 and worn.items[1].item == donorClothes,
@@ -141,6 +177,18 @@ local ok, err = pcall(ViewpointInvData.load, { main = true }, player)
 assert(not ok and string.find(tostring(err), "weight-reader-failed", 1, true))
 assert(worn.items[1].item == donorClothes,
     "even a failed weight read must restore Mirage's render snapshot")
+local traceState = ViewpointInvData.chilaSedaMirageWardrobeTrace
+traceState.lines = 0
+traceState.enabled = false
+local logsBeforeDisabledEvent = #traceLogs
+Events.OnClothingUpdated.callbacks[1](player)
+assert(#traceLogs == logsBeforeDisabledEvent, "wardrobe diagnostics must be runtime-toggleable")
+traceState.enabled = true
+traceState.lines = 0
+local logsBeforeCap = #traceLogs
+for _ = 1, 200 do Events.OnClothingUpdated.callbacks[1](player) end
+assert(traceState.lines == 160 and #traceLogs == logsBeforeCap + 160,
+    "wardrobe diagnostics must enforce their per-process line cap")
 print("Mirage Viewpoint weight-read contract passed")
 `;
     const fixturePath = path.join(tempDir, "ViewpointMirageWeightReadFixture.lua");
