@@ -1,0 +1,8 @@
+name=ChilaSeda Viewpoint Carry Weight Diagnostics (B42)
+id=ChilaSeda_ViewpointCarryWeightDiagnostics_B42
+authors=ChilaSeda
+description=Lua-only diagnostics correlating Viewpoint mode transitions, real inventory weight, Heavy Load moodle changes and optional key-weight hooks. No Java classes are loaded.
+require=Viewpoint
+loadModAfter=Viewpoint
+versionMin=42.22
+modversion=0.1.0
