@@ -1641,6 +1641,8 @@
     "UI_OldPoint_ShowDebugMenu",
     "UI_OldPoint_ShowDebugMenuHelp",
     "UI_OldPoint_SteppedZoom",
+    "UI_OldPoint_TiltBand",
+    "UI_OldPoint_TiltFocus",
     "UI_OldPoint_VisionShade",
     "UI_OldPoint_VisionShadeDarken",
     "UI_OldPoint_VisionShadeGrade",

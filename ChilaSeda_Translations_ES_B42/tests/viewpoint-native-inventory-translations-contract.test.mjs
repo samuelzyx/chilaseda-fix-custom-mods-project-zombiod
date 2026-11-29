@@ -127,8 +127,33 @@ test("native inventory actions use Mexican Spanish in current and legacy catalog
   assert.match(legacyContextMenuText, /ContextMenu_Wash = "Lavar"/);
 });
 
+test("Viewpoint settings IGUI keys are in the catalog Project Zomboid actually reads", () => {
+  assert.deepEqual(duplicateKeys(catalogText), [], "IG_UI.json must not have duplicate keys");
+  assert.deepEqual(duplicateKeys(spanishUiText), [], "UI.json must not have duplicate keys");
+  const igUi = JSON.parse(catalogText);
+  const ui = JSON.parse(spanishUiText);
+  const prefix = "IGUI_ES_PZAPI_Viewpoint_";
+  const settingsKeys = Object.keys(igUi).filter((key) => key.startsWith(prefix));
+  const misplacedKeys = Object.keys(ui).filter((key) => key.startsWith(prefix));
+  assert.ok(settingsKeys.length >= 215, "all Viewpoint 0.1.7 settings strings must be available to the IGUI translator");
+  assert.deepEqual(misplacedKeys, [], "IGUI keys must not be stored under the UI_ catalog");
+  for (const [label, expected] of [
+    ["Options", "Opciones"],
+    ["UI", "Interfaz"],
+    ["Graphics", "Gráficos"],
+    ["Inventory screen", "Pantalla de inventario"],
+    ["Loot menu", "Menú de botín"],
+    ["HUD", "HUD"],
+    ["Fishing", "Pesca"],
+    ["Vanilla UI", "Interfaz original"],
+    ["Viewpoint UI", "Interfaz de Viewpoint"],
+  ]) {
+    assert.equal(igUi[prefix + label], expected, `${label} must be available under its IGUI key`);
+  }
+});
+
 test("translation mod loads after Viewpoint and carries the catalog revision", () => {
-  assert.match(modInfo, /^modversion=1\.5\.8$/m);
+  assert.match(modInfo, /^modversion=1\.5\.10$/m);
   const loadAfter = new Set(modInfo.match(/^loadModAfter=(.+)$/m)?.[1].split(",") ?? []);
   assert.ok(loadAfter.has("Viewpoint"), "translations must load after Viewpoint");
 });

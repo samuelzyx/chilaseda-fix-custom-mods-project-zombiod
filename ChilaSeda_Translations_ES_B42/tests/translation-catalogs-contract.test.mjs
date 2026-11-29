@@ -60,6 +60,7 @@ test("Animal Remaster Canada goose egg has a Spanish ItemName entry", () => {
 test("literal percent signs survive translation formatting", () => {
   const sandbox = JSON.parse(fs.readFileSync(catalogPath("Sandbox"), "utf8"));
   const igUi = JSON.parse(fs.readFileSync(catalogPath("IG_UI"), "utf8"));
+  const ui = JSON.parse(fs.readFileSync(catalogPath("UI"), "utf8"));
   assert.match(sandbox.Sandbox_VMZ_VehiCond_tooltip, /100%%/);
   assert.match(sandbox.Sandbox_AnimalRemaster_RespectAnimalSpawnChance_tooltip, /5 %%/);
   assert.match(sandbox.Sandbox_AnimalRemaster_DomesticDuckChance, /%%/);
@@ -79,6 +80,17 @@ test("literal percent signs survive translation formatting", () => {
     }
   }
   assert.match(igUi.IGUI_CheckAround_zombiesUpstairs1, /%%d %%s/);
+  assert.equal(
+    ui.UI_OldPoint_TiltFocus,
+    "Posicion del enfoque (porcentaje desde arriba)",
+  );
+  assert.equal(
+    ui.UI_OldPoint_TiltBand,
+    "Altura de la banda enfocada (porcentaje de la altura de la pantalla)",
+  );
+  for (const key of ["UI_OldPoint_TiltFocus", "UI_OldPoint_TiltBand"]) {
+    assert.ok(!ui[key].includes("%"), `${key} must spell out percent for Translator`);
+  }
 });
 
 test("cooking labels parse cleanly in Spanish and English without duplicate keys", () => {
@@ -104,7 +116,7 @@ test("cooking labels parse cleanly in Spanish and English without duplicate keys
 
 test("translation mod version and order cover every audited source mod", () => {
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-  assert.match(modInfo, /^modversion=1\.5\.8$/m);
+  assert.match(modInfo, /^modversion=1\.5\.10$/m);
   const loadAfter = new Set(modInfo.match(/^loadModAfter=(.+)$/m)?.[1].split(",") ?? []);
   for (const id of [
     "isoContainers",

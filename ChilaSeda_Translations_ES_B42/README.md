@@ -1,4 +1,4 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.8
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.10
 
 <div align="center">
 
@@ -7,6 +7,14 @@
 </div>
 
 ---
+
+## Cambios en 1.5.10 (local; validacion Jill pendiente)
+
+- Agrega traducciones seguras para las etiquetas de porcentaje de OldPoint; escribe `porcentaje` para que `%` no active el formateador de `Translator`.
+
+## Cambios en 1.5.9 (local; validacion Jill pendiente)
+
+- Coloca las 215 claves `IGUI_` de Opciones de Viewpoint en `IG_UI.json`, el catalogo que consulta el juego para esas claves. Conserva `UI.json` para claves `UI_`.
 
 ## Cambios en 1.5.8
 
