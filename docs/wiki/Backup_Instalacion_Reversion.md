@@ -192,3 +192,31 @@ Se agrego solo el ID local `ChilaSeda_MoatsFillLevel_B42` 0.1.1 al save activo `
 - SHA-256 resultante: `3452DEB7360E65845B4DB414E6204D4B71232FC893EA59F7D449224F099D81C8`.
 
 El unico cambio en el perfil fue insertar el ID del parche despues de Viewpoint Fix. Se comprobo el encabezado `VERSION = 1,`, UTF-8 sin BOM, dependencias antes del parche y `ZeroWeightKeys_B42` como ultimo mod. Para revertir, con Project Zomboid cerrado, copia el backup sobre el destino y confirma que el SHA-256 regrese al valor original. El contrato local pasa 1/1; el valor visible y su tooltip siguen pendientes de validacion en Jill.
+
+## View3dfix y Visible Loot en Jill - 2026-11-28
+
+A solicitud de Chila se agregaron `View3dfix` y `ViewpointVisibleLoot` al
+`mods.txt` del save activo `Jill_Valantine_28_11_2026_2PM`. Viewpoint Workshop
+3809306528 instalado declara version 0.1.7, compatible con Build 42.22.
+`View3dfix` Workshop 3824199038 instalado declara version 0.0.1,
+`versionMin=42.21` y `require=Viewpoint`. `ViewpointVisibleLoot` Workshop
+3818189653 instalado declara version 1.6.8, `versionMin=42.21`,
+`require=Viewpoint` y `loadModAfter=PZVoxelStudioViewpoint`.
+
+Los nuevos IDs quedaron en este orden despues de las dependencias de Viewpoint:
+`Viewpoint`, `PZVoxelStudioViewpoint`, `ViewpointVisibleLoot`, `View3dfix`.
+`VisibleLootRealGlass` es opcional y no se agrego. Para usarlo en juego,
+habilitar los modelos de View3dfix desde las opciones de Viewpoint y activar una
+vez el recurso `Viewpoint - Visible Loot` en Graphics > Resource Packs.
+
+- Destino: `C:\Users\zyxsa\Zomboid\Saves\Sandbox\Jill_Valantine_28_11_2026_2PM\mods.txt`.
+- Backup: `C:\Users\zyxsa\Zomboid\mods\backups\2026-11-28_16-02-59-0600\Saves\Sandbox\Jill_Valantine_28_11_2026_2PM\mods.txt`.
+- SHA-256 original y backup: `3452DEB7360E65845B4DB414E6204D4B71232FC893EA59F7D449224F099D81C8`.
+- SHA-256 resultante: `A70CABEF2F1C94B3BBCC182AC858A04EE26046D297EF550DC7CF6B2517E74FE2`.
+
+El archivo conserva `VERSION = 1,` como primeros bytes, UTF-8 sin BOM y
+`ZeroWeightKeys_B42` como ultima entrada. Para revertir, cierra Project Zomboid,
+copia el backup sobre el destino y verifica que el SHA-256 vuelva al valor
+original, que el encabezado siga intacto, que no haya BOM y que
+`ZeroWeightKeys_B42` quede al final. La carga del juego y la activacion de ambos
+recursos en las opciones de Viewpoint se verifican en Jill.
