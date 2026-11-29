@@ -5,28 +5,53 @@ local MOD_ID = "ChilaSeda_AutoEquipBrokenWeapon_B42"
 local PAGE_NAME = "Reemplazo rapido de armas"
 local SAME_KEY_ID = "sameWeaponKey"
 local OTHER_KEY_ID = "otherClassKey"
+local SWITCH_KEY_ID = "switchWeaponKey"
+local SAME_TYPE_KEY_ID = "sameTypeWeaponKey"
+local SAME_MODIFIER_ID = "sameWeaponModifier"
+local OTHER_MODIFIER_ID = "otherClassModifier"
+local SWITCH_MODIFIER_ID = "switchWeaponModifier"
+local SAME_TYPE_MODIFIER_ID = "sameTypeWeaponModifier"
 local DELETE_BROKEN_OPTION_ID = "deleteBrokenWeapon"
+local WEAPON_TRACE_OPTION_ID = "weaponSelectionTrace"
 local DEFAULT_SAME_KEY = Keyboard and Keyboard.KEY_A or 30
 local DEFAULT_OTHER_KEY = Keyboard and Keyboard.KEY_S or 31
+local DEFAULT_SWITCH_KEY = Keyboard and Keyboard.KEY_S or 31
+local DEFAULT_SAME_TYPE_KEY = Keyboard and Keyboard.KEY_A or 30
+local MODIFIER_NAMES = { "Sin modificador", "Ctrl", "Alt", "Mayus", "Ctrl+Alt", "Ctrl+Mayus", "Alt+Mayus", "Ctrl+Alt+Mayus" }
+local DEFAULT_MODIFIERS = { 2, 2, 3, 3 }
 local MAX_TRACE_LINES = 80
 local MAX_EQUIP_RESUME_TRACE_LINES = 24
+local MAX_WEAPON_SELECTION_TRACE_LINES = 32
 local TRACE_EQUIP_RESUME = true
 
 local traceCount = 0
 local equipResumeTraceCount = 0
+local weaponSelectionTraceCount = 0
 local missingApiLogged = {}
 local sameKey = DEFAULT_SAME_KEY
 local otherKey = DEFAULT_OTHER_KEY
+local switchKey = DEFAULT_SWITCH_KEY
+local sameTypeKey = DEFAULT_SAME_TYPE_KEY
+local sameModifier, otherModifier, switchModifier, sameTypeModifier = 2, 2, 3, 3
 local sameKeyOption
 local otherKeyOption
+local switchKeyOption
+local sameTypeKeyOption
+local sameModifierOption
+local otherModifierOption
+local switchModifierOption
+local sameTypeModifierOption
 local deleteBrokenWeaponOption
+local weaponSelectionTraceOption
 local deleteBrokenWeapon = true
+local weaponSelectionTracing = true
 local optionPage
 local lastSettingsDiagnostic
 local pendingBreakChecks = setmetatable({}, { __mode = "k" })
 local lastBrokenWeapon = setmetatable({}, { __mode = "k" })
 local reportedBreaks = setmetatable({}, { __mode = "k" })
 local pendingEquipRequests = setmetatable({}, { __mode = "k" })
+local queueEquip, showHalo, weaponLabel
 local activeEquipRequest
 local originalQueueAdd = ISTimedActionQueue and ISTimedActionQueue.add
 local originalQueueReset = ISTimedActionQueue and ISTimedActionQueue.resetQueue
@@ -41,6 +66,12 @@ local function traceEquipResume(message)
 	if not TRACE_EQUIP_RESUME or equipResumeTraceCount >= MAX_EQUIP_RESUME_TRACE_LINES then return end
 	equipResumeTraceCount = equipResumeTraceCount + 1
 	trace("equip-resume " .. tostring(message))
+end
+
+local function traceWeaponSelection(message)
+	if not weaponSelectionTracing or weaponSelectionTraceCount >= MAX_WEAPON_SELECTION_TRACE_LINES then return end
+	weaponSelectionTraceCount = weaponSelectionTraceCount + 1
+	trace("selection " .. tostring(message))
 end
 
 local function safeMethod(target, name, ...)
@@ -213,14 +244,15 @@ local function itemContainer(item)
 	return safeMethod(item, "getInventory") or safeMethod(item, "getItemContainer")
 end
 
-local function collectMeleeWeapons(player)
+local function collectMeleeWeapons(player, includeBroken)
 	local found = {}
+	local groups = {}
 	local seenItems = {}
 	local seenContainers = {}
 	local scanRootAvailable = false
 	local scanWornAvailable = false
 
-	local function scanContainer(container, depth)
+	local function scanContainer(container, depth, label)
 		if not container or seenContainers[container] then return end
 		seenContainers[container] = true
 		if depth > 8 then
@@ -237,14 +269,24 @@ local function collectMeleeWeapons(player)
 			logMissingApi("inventory-list-size", "item list has no size method")
 			return
 		end
+		local group = { label = label or "Inventario principal", container = container, weapons = {} }
+		groups[#groups + 1] = group
 		for offset = 0, size - 1 do
 			local index = isLuaArray and offset + 1 or offset
 			local item = collectionItem(items, index, isLuaArray)
 			if item and not seenItems[item] then
 				seenItems[item] = true
-				if isUsableMeleeWeapon(item) then found[#found + 1] = item end
+				if isMeleeWeapon(item) and (includeBroken or not isBroken(item)) then
+					found[#found + 1] = item
+					group.weapons[#group.weapons + 1] = item
+				end
 				local nested = itemContainer(item)
-				if nested then scanContainer(nested, depth + 1) end
+				if nested then
+					local name = weaponLabel and weaponLabel(item) or scalarName(safeMethod(item, "getDisplayName"))
+					name = name or fullType(item) or "Contenedor"
+					scanContainer(nested, depth + 1, (label and label ~= "Inventario principal")
+						and (label .. " / " .. name) or name)
+				end
 			end
 		end
 	end
@@ -252,7 +294,7 @@ local function collectMeleeWeapons(player)
 	local inventory = safeMethod(player, "getInventory")
 	if inventory then
 		scanRootAvailable = true
-		scanContainer(inventory, 0)
+		scanContainer(inventory, 0, "Inventario principal")
 	else
 		logMissingApi("player-inventory", "getInventory unavailable")
 	end
@@ -268,7 +310,10 @@ local function collectMeleeWeapons(player)
 				if item and not seenItems[item] then
 					seenItems[item] = true
 					local nested = itemContainer(item)
-					if nested then scanContainer(nested, 0) end
+					if nested then
+						local name = scalarName(safeMethod(item, "getDisplayName")) or fullType(item) or "Contenedor equipado"
+						scanContainer(nested, 0, name)
+					end
 				end
 			end
 		else
@@ -280,7 +325,7 @@ local function collectMeleeWeapons(player)
 
 	trace("inventory-scan root=" .. tostring(scanRootAvailable)
 		.. " worn=" .. tostring(scanWornAvailable) .. " meleeCandidates=" .. tostring(#found))
-	return found
+	return found, groups
 end
 
 local function currentlyEquipped(player, item)
@@ -306,6 +351,150 @@ local function findReplacement(player, broken, mode)
 	return nil
 end
 
+local function sortWeaponsBySimilarity(weapons, reference)
+	local referenceType = reference and fullType(reference)
+	local referenceClass = reference and weaponClass(reference)
+	table.sort(weapons, function(first, second)
+		local function rank(item)
+			if referenceType and fullType(item) == referenceType then return 0 end
+			if referenceClass and weaponClass(item) == referenceClass then return 1 end
+			return 2
+		end
+		local firstRank, secondRank = rank(first), rank(second)
+		if firstRank ~= secondRank then return firstRank < secondRank end
+		local firstName, secondName = weaponLabel(first):lower(), weaponLabel(second):lower()
+		if firstName ~= secondName then return firstName < secondName end
+		return tostring(fullType(first)) < tostring(fullType(second))
+	end)
+	return weapons
+end
+
+local function menuCoordinates()
+	local x, y
+	if type(getMouseX) == "function" then local ok, value = pcall(getMouseX); if ok then x = value end end
+	if type(getMouseY) == "function" then local ok, value = pcall(getMouseY); if ok then y = value end end
+	if type(x) ~= "number" or type(y) ~= "number" then
+		local core = type(getCore) == "function" and getCore() or nil
+		x = core and safeMethod(core, "getScreenWidth")
+		y = core and safeMethod(core, "getScreenHeight")
+		if type(x) == "number" then x = math.floor(x * 0.5) end
+		if type(y) == "number" then y = math.floor(y * 0.5) end
+	end
+	return type(x) == "number" and x or 0, type(y) == "number" and y or 0
+end
+
+local function selectorEquip(target, item, player, broken)
+	if not item or not player or pendingEquipRequests[player] then return end
+	if currentlyEquipped(player, item) then
+		traceWeaponSelection("selector result=skipped reason=already-equipped item=" .. tostring(fullType(item)))
+		return
+	end
+	local request = { player = player, broken = broken, item = item, mode = "manual", attempts = 0 }
+	pendingEquipRequests[player] = request
+	if queueEquip(player, item, request) then
+		showHalo(player, "Equipando: " .. weaponLabel(item), { 150, 255, 170 })
+		traceWeaponSelection("selector result=queued item=" .. tostring(fullType(item)))
+	else
+		pendingEquipRequests[player] = nil
+		showHalo(player, "No se pudo equipar esa arma", { 255, 130, 110 })
+		traceWeaponSelection("selector result=fallback reason=equip-queue-failed item=" .. tostring(fullType(item)))
+	end
+end
+
+local function openWeaponSelector(player, broken)
+	if not ISContextMenu or type(ISContextMenu.get) ~= "function"
+			or type(ISContextMenu.getNew) ~= "function" then
+		logMissingApi("ISContextMenu.get/getNew", "weapon selector unavailable")
+		showHalo(player, "No se pudo abrir el selector de armas", { 255, 130, 110 })
+		return false
+	end
+	local weapons, groups = collectMeleeWeapons(player, true)
+	local reference = broken and broken.item
+		or safeMethod(player, "getPrimaryHandItem") or safeMethod(player, "getSecondaryHandItem")
+	local eligible = 0
+	for _, group in ipairs(groups) do
+		sortWeaponsBySimilarity(group.weapons, reference)
+		local filtered = {}
+		for _, item in ipairs(group.weapons) do
+			if not currentlyEquipped(player, item) then filtered[#filtered + 1] = item end
+		end
+		group.weapons = filtered
+		eligible = eligible + #filtered
+	end
+	if eligible == 0 then
+		showHalo(player, "No hay otras armas melee en tus contenedores", { 255, 130, 110 })
+		traceWeaponSelection("selector result=empty candidates=" .. tostring(#weapons))
+		return true
+	end
+	local x, y = menuCoordinates()
+	local ok, context = pcall(ISContextMenu.get, playerNumber(player), x, y)
+	if not ok or not context or type(context.addOption) ~= "function" then
+		traceWeaponSelection("selector result=fallback reason=context-create-failed error=" .. tostring(context))
+		showHalo(player, "No se pudo abrir el selector de armas", { 255, 130, 110 })
+		return false
+	end
+	local target = ChilaSedaAutoEquipBrokenWeapon
+	local addedContainers = 0
+	for _, group in ipairs(groups) do
+		if #group.weapons > 0 then
+			local containerOption = context:addOption(group.label .. " (" .. tostring(#group.weapons) .. ")", nil, nil)
+			local submenu = ISContextMenu:getNew(context)
+			context:addSubMenu(containerOption, submenu)
+			for _, item in ipairs(group.weapons) do
+				local label = weaponLabel(item)
+				if isBroken(item) then label = label .. " (rota)" end
+				submenu:addOption(label, target, selectorEquip, item, player, broken)
+			end
+			addedContainers = addedContainers + 1
+		end
+	end
+	traceWeaponSelection("selector result=opened containers=" .. tostring(addedContainers)
+		.. " weapons=" .. tostring(eligible) .. " reference=" .. tostring(reference and fullType(reference)))
+	return true
+end
+
+local function findSwitchWeapon(player, sameType)
+	local current = safeMethod(player, "getPrimaryHandItem") or safeMethod(player, "getSecondaryHandItem")
+	local reference = current or (lastBrokenWeapon[player] and lastBrokenWeapon[player].item)
+	local referenceType = reference and fullType(reference)
+	local weapons = collectMeleeWeapons(player, true)
+	sortWeaponsBySimilarity(weapons, reference)
+	for _, item in ipairs(weapons) do
+		if not currentlyEquipped(player, item) then
+			local itemType = fullType(item)
+			if sameType and referenceType and itemType == referenceType then return item, reference end
+			if not sameType and itemType ~= referenceType then return item, reference end
+		end
+	end
+	return nil, reference
+end
+
+local function switchWeapon(player, sameType)
+	if pendingEquipRequests[player] then
+		traceWeaponSelection("switch result=skipped reason=equip-already-pending")
+		return true
+	end
+	local item, reference = findSwitchWeapon(player, sameType)
+	if not item then
+		local message = sameType and "No hay otra arma de ese tipo" or "No hay otra arma melee disponible"
+		showHalo(player, message, { 255, 130, 110 })
+		traceWeaponSelection("switch result=empty mode=" .. (sameType and "same-type" or "different-type"))
+		return true
+	end
+	local request = { player = player, broken = nil, item = item, mode = "manual", attempts = 0 }
+	pendingEquipRequests[player] = request
+	if queueEquip(player, item, request) then
+		showHalo(player, "Equipando: " .. weaponLabel(item), { 150, 255, 170 })
+		traceWeaponSelection("switch result=queued mode=" .. (sameType and "same-type" or "different-type")
+			.. " reference=" .. tostring(reference and fullType(reference)) .. " item=" .. tostring(fullType(item)))
+	else
+		pendingEquipRequests[player] = nil
+		showHalo(player, "No se pudo cambiar de arma", { 255, 130, 110 })
+		traceWeaponSelection("switch result=fallback reason=equip-queue-failed")
+	end
+	return true
+end
+
 local function keyName(key)
 	if Keyboard and type(Keyboard.getKeyName) == "function" then
 		local ok, name = pcall(Keyboard.getKeyName, key)
@@ -314,7 +503,13 @@ local function keyName(key)
 	return tostring(key)
 end
 
-local function showHalo(player, message, color, protected)
+local function bindingLabel(key, modifier)
+	local modifierName = MODIFIER_NAMES[modifier] or "Ctrl"
+	if modifier == 1 then return keyName(key) end
+	return modifierName:gsub("Mayus", "Shift") .. "+" .. keyName(key)
+end
+
+showHalo = function(player, message, color, protected)
 	if not player then return false end
 	local chosen = color or { 255, 220, 120 }
 	if protected then
@@ -352,7 +547,7 @@ local function showHalo(player, message, color, protected)
 	return true
 end
 
-local function weaponLabel(item)
+weaponLabel = function(item)
 	return scalarName(safeMethod(item, "getDisplayName")) or fullType(item) or "arma melee"
 end
 
@@ -368,8 +563,8 @@ local function reportBroken(player, item)
 		item = item,
 	}
 	lastBrokenWeapon[player] = record
-	local text = "Arma rota: Ctrl+" .. keyName(sameKey)
-		.. " misma arma | Ctrl+" .. keyName(otherKey) .. " otra clase"
+	local text = "Arma rota: " .. bindingLabel(sameKey, sameModifier)
+		.. " misma arma | " .. bindingLabel(otherKey, otherModifier) .. " elegir contenedor y arma"
 	showHalo(player, text, nil, true)
 	trace("break-detected weapon=" .. tostring(record.fullType)
 		.. " class=" .. tostring(record.weaponClass) .. " condition="
@@ -377,7 +572,7 @@ local function reportBroken(player, item)
 	return true
 end
 
-local function queueEquip(player, item, request)
+queueEquip = function(player, item, request)
 	local playerId = playerNumber(player)
 	local bothHands = safeMethod(item, "isTwoHandWeapon") == true
 		or safeMethod(item, "isRequiresEquippedBothHands") == true
@@ -456,7 +651,7 @@ local function keyDown(code)
 	return ok and down == true
 end
 
-local function exactCtrlChord()
+local function exactConfiguredChord(modifier)
 	local ctrl = keyDown(Keyboard and Keyboard.KEY_LCONTROL)
 		or keyDown(Keyboard and Keyboard.KEY_RCONTROL)
 	if not ctrl and type(isCtrlKeyDown) == "function" then
@@ -467,26 +662,81 @@ local function exactCtrlChord()
 		or keyDown(Keyboard and Keyboard.KEY_RMENU)
 	local shift = keyDown(Keyboard and Keyboard.KEY_LSHIFT)
 		or keyDown(Keyboard and Keyboard.KEY_RSHIFT)
-	return ctrl and not alt and not shift
+	local expected = {
+		[1] = { false, false, false }, [2] = { true, false, false },
+		[3] = { false, true, false }, [4] = { false, false, true },
+		[5] = { true, true, false }, [6] = { true, false, true },
+		[7] = { false, true, true }, [8] = { true, true, true },
+	}
+	local chord = expected[modifier]
+	return chord ~= nil and ctrl == chord[1] and alt == chord[2] and shift == chord[3]
 end
 
 local function applyOptions()
 	local same = safeMethod(sameKeyOption, "getValue")
 	local other = safeMethod(otherKeyOption, "getValue")
+	local switch = safeMethod(switchKeyOption, "getValue")
+	local sameType = safeMethod(sameTypeKeyOption, "getValue")
+	local modifiers = {
+		safeMethod(sameModifierOption, "getValue"), safeMethod(otherModifierOption, "getValue"),
+		safeMethod(switchModifierOption, "getValue"), safeMethod(sameTypeModifierOption, "getValue"),
+	}
 	local deleteBroken = safeMethod(deleteBrokenWeaponOption, "getValue")
+	local selectionTrace = safeMethod(weaponSelectionTraceOption, "getValue")
 	if type(same) == "number" and same > 0 then sameKey = same end
 	if type(other) == "number" and other > 0 then otherKey = other end
-	if type(deleteBroken) == "boolean" then deleteBrokenWeapon = deleteBroken end
-	if sameKey == otherKey then
-		otherKey = DEFAULT_OTHER_KEY ~= sameKey and DEFAULT_OTHER_KEY or DEFAULT_SAME_KEY
-		if otherKeyOption and type(otherKeyOption.setValue) == "function" then
-			pcall(otherKeyOption.setValue, otherKeyOption, otherKey)
+	if type(switch) == "number" and switch > 0 then switchKey = switch end
+	if type(sameType) == "number" and sameType > 0 then sameTypeKey = sameType end
+	local keys = { sameKey, otherKey, switchKey, sameTypeKey }
+	for i = 1, 4 do
+		if type(modifiers[i]) == "number" and modifiers[i] >= 1 and modifiers[i] <= #MODIFIER_NAMES then
+			({ function(v) sameModifier = v end, function(v) otherModifier = v end,
+				function(v) switchModifier = v end, function(v) sameTypeModifier = v end })[i](modifiers[i])
 		end
-		trace("settings fallback=duplicate-keys other=" .. tostring(otherKey))
 	end
-	local diagnostic = "settings result=ready sameKey=" .. tostring(sameKey)
-		.. " otherKey=" .. tostring(otherKey) .. " modifier=CTRL"
+	if type(deleteBroken) == "boolean" then deleteBrokenWeapon = deleteBroken end
+	if type(selectionTrace) == "boolean" then weaponSelectionTracing = selectionTrace end
+	local mods = { sameModifier, otherModifier, switchModifier, sameTypeModifier }
+	for i = 1, 4 do
+		for j = 1, i - 1 do
+			if keys[i] == keys[j] and mods[i] == mods[j] then
+				local candidates = { DEFAULT_SAME_KEY, DEFAULT_OTHER_KEY, DEFAULT_SWITCH_KEY,
+					DEFAULT_SAME_TYPE_KEY, Keyboard and Keyboard.KEY_D or 32,
+					Keyboard and Keyboard.KEY_F or 33, Keyboard and Keyboard.KEY_G or 34 }
+				local fallbackKey
+				for _, candidate in ipairs(candidates) do
+					local available = true
+					for previous = 1, i - 1 do
+						if keys[previous] == candidate and mods[previous] == DEFAULT_MODIFIERS[i] then
+							available = false
+							break
+						end
+					end
+					if available then fallbackKey = candidate; break end
+				end
+				keys[i], mods[i] = fallbackKey, DEFAULT_MODIFIERS[i]
+				local keyOptions = { sameKeyOption, otherKeyOption, switchKeyOption, sameTypeKeyOption }
+				local modifierOptions = { sameModifierOption, otherModifierOption, switchModifierOption, sameTypeModifierOption }
+				if keyOptions[i] and type(keyOptions[i].setValue) == "function" then
+					pcall(keyOptions[i].setValue, keyOptions[i], fallbackKey)
+				end
+				if modifierOptions[i] and type(modifierOptions[i].setValue) == "function" then
+					pcall(modifierOptions[i].setValue, modifierOptions[i], DEFAULT_MODIFIERS[i])
+				end
+				trace("settings fallback=duplicate-chord action=" .. tostring(i)
+					.. " key=" .. tostring(fallbackKey) .. " modifier=" .. tostring(DEFAULT_MODIFIERS[i]))
+				break
+			end
+		end
+	end
+	sameKey, otherKey, switchKey, sameTypeKey = keys[1], keys[2], keys[3], keys[4]
+	sameModifier, otherModifier, switchModifier, sameTypeModifier = mods[1], mods[2], mods[3], mods[4]
+	local diagnostic = "settings result=ready replacement=" .. tostring(sameKey) .. "/" .. tostring(sameModifier)
+		.. " selector=" .. tostring(otherKey) .. "/" .. tostring(otherModifier)
+		.. " switch=" .. tostring(switchKey) .. "/" .. tostring(switchModifier)
+		.. " sameType=" .. tostring(sameTypeKey) .. "/" .. tostring(sameTypeModifier)
 		.. " deleteBroken=" .. tostring(deleteBrokenWeapon)
+		.. " weaponSelectionTrace=" .. tostring(weaponSelectionTracing)
 	if diagnostic ~= lastSettingsDiagnostic then
 		lastSettingsDiagnostic = diagnostic
 		trace(diagnostic)
@@ -544,7 +794,7 @@ end
 local function finishEquipRequest(player, request)
 	if pendingEquipRequests[player] ~= request then return end
 	pendingEquipRequests[player] = nil
-	if lastBrokenWeapon[player] == request.broken then
+	if request.broken and lastBrokenWeapon[player] == request.broken then
 		removeBrokenWeapon(player, request.broken)
 		lastBrokenWeapon[player] = nil
 	end
@@ -572,7 +822,7 @@ local function resumePendingReplacement()
 					finishEquipRequest(player, request)
 				elseif request.hasBeenQueued then
 					local item = request.item
-					if not safeMethod(item, "getContainer") then
+					if not safeMethod(item, "getContainer") and request.broken then
 						item = findReplacement(player, request.broken, request.mode)
 					end
 					if not item then
@@ -615,19 +865,40 @@ local function installOptions()
 	end
 	if type(page.addDescription) == "function" then
 		pcall(page.addDescription, page,
-			"Despues de que se rompa un arma, usa Ctrl mas una tecla para equipar el reemplazo.")
+			"Configura una tecla y modificador para cada accion. Puedes usar Ctrl, Alt, Mayus o combinarlos.")
 	end
 	if type(page.addKeyBind) == "function" then
 		local sameOk, same = pcall(page.addKeyBind, page, SAME_KEY_ID,
-			"Misma arma; Ctrl +", DEFAULT_SAME_KEY,
-			"Elige la tecla que acompana a Ctrl. Predeterminada: A.")
+			"Reemplazo automatico; tecla", DEFAULT_SAME_KEY, "Predeterminada: A.")
 		local otherOk, other = pcall(page.addKeyBind, page, OTHER_KEY_ID,
-			"Arma de otra clase; Ctrl +", DEFAULT_OTHER_KEY,
-			"Elige la tecla que acompana a Ctrl. Predeterminada: S.")
+			"Selector de contenedor; tecla", DEFAULT_OTHER_KEY, "Predeterminada: S.")
+		local switchOk, switchOption = pcall(page.addKeyBind, page, SWITCH_KEY_ID,
+			"Cambiar a otra arma; tecla", DEFAULT_SWITCH_KEY, "Predeterminada: S.")
+		local sameTypeOk, sameTypeOption = pcall(page.addKeyBind, page, SAME_TYPE_KEY_ID,
+			"Buscar otra del mismo tipo; tecla", DEFAULT_SAME_TYPE_KEY, "Predeterminada: A.")
 		if sameOk then sameKeyOption = same end
 		if otherOk then otherKeyOption = other end
+		if switchOk then switchKeyOption = switchOption end
+		if sameTypeOk then sameTypeKeyOption = sameTypeOption end
 	else
-		logMissingApi("PZAPI.ModOptions.addKeyBind", "using defaults A/S")
+		logMissingApi("PZAPI.ModOptions.addKeyBind", "using default A/S keys")
+	end
+	if type(page.addComboBox) == "function" then
+		local function addModifierOption(id, label, defaultValue)
+			local option = page:addComboBox(id, label, "Elige el modificador; predeterminado: " .. MODIFIER_NAMES[defaultValue] .. ".")
+			for index, name in ipairs(MODIFIER_NAMES) do option:addItem(name, index == defaultValue) end
+			return option
+		end
+		local ok, value = pcall(addModifierOption, SAME_MODIFIER_ID, "Reemplazo automatico; modificador", 2)
+		if ok then sameModifierOption = value end
+		ok, value = pcall(addModifierOption, OTHER_MODIFIER_ID, "Selector de contenedor; modificador", 2)
+		if ok then otherModifierOption = value end
+		ok, value = pcall(addModifierOption, SWITCH_MODIFIER_ID, "Cambiar a otra arma; modificador", 3)
+		if ok then switchModifierOption = value end
+		ok, value = pcall(addModifierOption, SAME_TYPE_MODIFIER_ID, "Buscar otra del mismo tipo; modificador", 3)
+		if ok then sameTypeModifierOption = value end
+	else
+		logMissingApi("PZAPI.ModOptions.addComboBox", "using default Ctrl/Alt modifiers")
 	end
 	if type(page.addTickBox) == "function" then
 		local added, option = pcall(page.addTickBox, page, DELETE_BROKEN_OPTION_ID,
@@ -642,6 +913,14 @@ local function installOptions()
 	else
 		logMissingApi("PZAPI.ModOptions.addTickBox", "delete broken weapon remains enabled by default")
 	end
+	if type(page.addTickBox) == "function" then
+		local added, option = pcall(page.addTickBox, page, WEAPON_TRACE_OPTION_ID,
+			"Registrar diagnostico de selector de armas", true,
+			"Activa trazas acotadas de apertura, eleccion y fallback; apagalo despues de validar.")
+		if added then weaponSelectionTraceOption = option
+		else trace("fallback options-tickbox=failed id=" .. WEAPON_TRACE_OPTION_ID
+			.. " result=tracing-enabled reason=" .. tostring(option)) end
+	end
 	page.apply = applyOptions
 	applyOptions()
 	trace("settings-page result=installed id=" .. MOD_ID)
@@ -649,25 +928,43 @@ local function installOptions()
 end
 
 local function onKeyStartPressed(key)
-	local mode
-	if key == sameKey then mode = "same"
-	elseif key == otherKey then mode = "other"
-	else return false end
-	if not exactCtrlChord() then return false end
+	local action, mode
+	if key == sameKey and exactConfiguredChord(sameModifier) then
+		action, mode = "replacement", "same"
+	elseif key == otherKey and exactConfiguredChord(otherModifier) then
+		action = "selector"
+	elseif key == switchKey and exactConfiguredChord(switchModifier) then
+		action = "switch"
+	elseif key == sameTypeKey and exactConfiguredChord(sameTypeModifier) then
+		action = "same-type"
+	else
+		return false
+	end
 	local player = type(getSpecificPlayer) == "function" and getSpecificPlayer(0) or nil
 	if not player then
-		trace("hotkey action=" .. mode .. " result=skipped reason=player-unavailable")
+		trace("hotkey action=" .. action .. " result=skipped reason=player-unavailable")
 		return false
 	end
 	local consumed = consumeKey(key)
 	local activeRequest = pendingEquipRequests[player]
 	if activeRequest then
-		traceEquipResume("event=hotkey-ignored result=replacement-already-pending")
+		traceEquipResume("event=hotkey-ignored result=equip-already-pending")
 		return true
 	end
+	if action == "selector" then
+		traceWeaponSelection("hotkey action=weapon-selector key=" .. tostring(key)
+			.. " modifier=" .. tostring(otherModifier) .. " consumed=" .. tostring(consumed))
+		return openWeaponSelector(player, lastBrokenWeapon[player])
+	elseif action == "switch" or action == "same-type" then
+		traceWeaponSelection("hotkey action=weapon-switch key=" .. tostring(key)
+			.. " mode=" .. action .. " modifier=" .. tostring(action == "switch" and switchModifier or sameTypeModifier)
+			.. " consumed=" .. tostring(consumed))
+		return switchWeapon(player, action == "same-type")
+	end
+	mode = mode or "same"
 	local broken = lastBrokenWeapon[player]
 	trace("hotkey action=" .. mode .. " key=" .. tostring(key)
-		.. " modifier=CTRL consumed=" .. tostring(consumed))
+		.. " modifier=" .. tostring(sameModifier) .. " consumed=" .. tostring(consumed))
 	if not broken then
 		trace("hotkey action=" .. mode .. " result=no-break-context")
 		return true
@@ -739,12 +1036,15 @@ registerEvent(Events and Events.OnKeyStartPressed, onKeyStartPressed, "OnKeyStar
 registerEvent(Events and Events.OnGameBoot, installOptions, "OnGameBoot")
 registerEvent(Events and Events.OnGameStart, function() installOptions(); applyOptions() end, "OnGameStart")
 installOptions()
-	trace("load result=ready version=1.0.1")
+	trace("load result=ready version=1.0.5")
 
 -- Public diagnostic seam also lets the contract suite exercise the real callbacks.
 ChilaSedaAutoEquipBrokenWeapon = {
 	collectMeleeWeapons = collectMeleeWeapons,
 	findReplacement = findReplacement,
+	openWeaponSelector = openWeaponSelector,
+	findSwitchWeapon = findSwitchWeapon,
+	switchWeapon = switchWeapon,
 	onWeaponHit = onWeaponHit,
 	onPlayerUpdate = onPlayerUpdate,
 	onKeyStartPressed = onKeyStartPressed,

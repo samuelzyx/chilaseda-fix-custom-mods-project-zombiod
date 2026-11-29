@@ -14,13 +14,21 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const harnessSource = path.join(modRoot, "tests/LuaCompileContract.java");
 
-test("broken weapon replacement compiles and applies persisted delete/keep choice without changing Ctrl chords", () => {
+test("weapon replacement, customizable shortcuts, selector and Alt switching compile", () => {
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  assert.match(modInfo, /^modversion=1\.0\.3$/m);
-  assert.match(readme, /^# ChilaSeda - Reemplazo rapido de armas rotas \(Build 42\) 1\.0\.3$/m);
+  assert.match(modInfo, /^modversion=1\.0\.5$/m);
+  assert.match(readme, /^# ChilaSeda - Reemplazo rapido de armas \(Build 42\) 1\.0\.5$/m);
+  assert.match(readme, /Ctrl\+S abre un selector nativo organizado primero por contenedor/);
+  assert.match(readme, /Alt\+S cambia a otra melee de tipo distinto/);
+  assert.match(readme, /Alt\+A equipa otra del mismo tipo/);
   assert.match(readme, /cola protegida de Viewpoint Fix/);
   assert.match(luaSource, /viewpointHalo\.showProtected/);
   assert.match(luaSource, /fallback protected-halo route=HaloTextHelper\.addText/);
+  assert.match(luaSource, /load result=ready version=1\.0\.5/);
+  assert.match(luaSource, /page\.addComboBox/);
+  assert.match(luaSource, /settings fallback=duplicate-chord/);
+  assert.match(luaSource, /getMouseX/);
+  assert.match(luaSource, /getMouseY/);
   assert.match(readme, /Eliminar el arma melee rota al cambiar/);
   assert.match(luaSource, /DELETE_BROKEN_OPTION_ID = "deleteBrokenWeapon"/);
   assert.match(luaSource, /local deleteBrokenWeapon = true/);
@@ -38,13 +46,16 @@ test("broken weapon replacement compiles and applies persisted delete/keep choic
 local output, traces, eaten, queued, protectedNotices = {}, {}, {}, {}, {}
 print = function(value) traces[#traces + 1] = value end
 local keyState = {}
+getText = function(value) return value end
 Keyboard = {
-  KEY_A = 30, KEY_S = 31, KEY_B = 48, KEY_V = 47,
+  KEY_A = 30, KEY_S = 31, KEY_B = 48, KEY_V = 47, KEY_D = 32, KEY_F = 33, KEY_G = 34,
   KEY_LCONTROL = 29, KEY_RCONTROL = 157,
   KEY_LMENU = 56, KEY_RMENU = 184, KEY_LSHIFT = 42, KEY_RSHIFT = 54,
   isKeyDown = function(key) return keyState[key] == true end,
   getKeyName = function(key) return ({ [30] = "A", [31] = "S", [48] = "B", [47] = "V" })[key] or tostring(key) end,
 }
+getMouseX = function() return 420 end
+getMouseY = function() return 240 end
 GameKeyboard = { eatKeyPress = function(key) eaten[#eaten + 1] = key end }
 HaloTextHelper = { addText = function(player, message) output[#output + 1] = message end }
 ChilaSeda_ViewpointHaloNotifications = {
@@ -60,6 +71,26 @@ local function event()
   result.Add = function(callback) result.handlers[#result.handlers + 1] = callback end
   return result
 end
+local function makeContext(parent)
+  local context = { options = {}, parent = parent }
+  function context:addOption(name, target, onSelect, param1, param2, param3)
+    local option = { name = name, target = target, onSelect = onSelect,
+      param1 = param1, param2 = param2, param3 = param3 }
+    self.options[#self.options + 1] = option
+    return option
+  end
+  function context:addSubMenu(option, submenu) option.submenu = submenu end
+  return context
+end
+local currentContext
+ISContextMenu = {
+  get = function(player, x, y)
+    currentContext = makeContext(nil)
+    currentContext.player, currentContext.x, currentContext.y = player, x, y
+    return currentContext
+  end,
+  getNew = function(self, parent) return makeContext(parent) end,
+}
 Events = {
   OnWeaponHitXp = event(), OnWeaponHitTree = event(), OnPlayerUpdate = event(),
   OnKeyStartPressed = event(), OnGameBoot = event(), OnGameStart = event(), OnTick = event(),
@@ -78,6 +109,18 @@ PZAPI = { ModOptions = { create = function(self, id, name)
   function page:addKeyBind(id, label, key)
     local option = { key = key }
     function option:getValue() return self.key end
+    function option:setValue(value) self.key = value end
+    options[id] = option
+    return option
+  end
+  function page:addComboBox(id, label, tooltip)
+    local option = { selected = 1, values = {} }
+    function option:addItem(name, selected)
+      self.values[#self.values + 1] = name
+      if selected then self.selected = #self.values end
+    end
+    function option:getValue() return self.selected end
+    function option:setValue(value) self.selected = value end
     options[id] = option
     return option
   end
@@ -133,9 +176,10 @@ local function weapon(fullType, perk, condition, ranged)
   function result:isRequiresEquippedBothHands() return false end
   return result
 end
-local function bag(values)
-  local result = { isContainer = true, inventory = container(values) }
+local function bag(values, name)
+  local result = { isContainer = true, inventory = container(values), name = name or "Mochila" }
   function result:getInventory() return self.inventory end
+  function result:getDisplayName() return self.name end
   return result
 end
 local broken = weapon("Base.KitchenKnife", "SmallBlade", 0)
@@ -143,11 +187,11 @@ local sameInBag = weapon("Base.KitchenKnife", "SmallBlade", 10)
 local differentTypeSameClass = weapon("Base.HuntingKnife", "SmallBlade", 10)
 local otherClassInWornBag = weapon("Base.HandAxe", "Axe", 10)
 local ranged = weapon("Base.Pistol", "Aiming", 10, true)
-local nestedBag = bag({ sameInBag })
+local nestedBag = bag({ sameInBag }, "Mochila de campo")
 local carriedRoot = container({ broken, nestedBag, differentTypeSameClass, ranged })
 nestedBag.parent = carriedRoot
 sameInBag.parent = nestedBag.inventory
-local wornBag = bag({ otherClassInWornBag })
+local wornBag = bag({ otherClassInWornBag }, "Mochila equipada")
 otherClassInWornBag.parent = wornBag.inventory
 local worn = list({ wornBag })
 local player = {
@@ -198,6 +242,28 @@ local api = ChilaSedaAutoEquipBrokenWeapon
 assert(api and api.findReplacement and api.onWeaponHit and api.onKeyStartPressed)
 assert(options.deleteBrokenWeapon and options.deleteBrokenWeapon:getValue() == true,
   "broken melee deletion should be enabled in Mod Options by default")
+assert(options.weaponSelectionTrace and options.weaponSelectionTrace:getValue() == true,
+  "weapon selection diagnostics should be available as a Mod Options checkbox")
+options.weaponSelectionTrace.key = false
+api.applyOptions()
+local selectionTraceStart = #traces
+assert(api.openWeaponSelector(player, nil), "the selector should remain available when diagnostics are off")
+local sawDisabledSelectionTrace = false
+for index = selectionTraceStart + 1, #traces do
+  if traces[index]:find("] selection ", 1, true) then sawDisabledSelectionTrace = true end
+end
+assert(not sawDisabledSelectionTrace,
+  "disabling the Mod Options checkbox must silence selector-specific diagnostics")
+options.weaponSelectionTrace.key = true
+api.applyOptions()
+selectionTraceStart = #traces
+assert(api.openWeaponSelector(player, nil), "the selector should remain available when diagnostics are on")
+local sawEnabledSelectionTrace = false
+for index = selectionTraceStart + 1, #traces do
+  if traces[index]:find("] selection selector result=opened", 1, true) then sawEnabledSelectionTrace = true end
+end
+assert(sawEnabledSelectionTrace,
+  "enabling the Mod Options checkbox must restore selector-specific diagnostics")
 local pendingWeapon = weapon("Base.HuntingKnife", "SmallBlade", 8)
 Events.OnWeaponHitXp.handlers[1](player, pendingWeapon)
 Events.OnPlayerUpdate.handlers[1](player)
@@ -259,18 +325,53 @@ assert(options.deleteBrokenWeapon:getValue() == false,
   "a game-start settings reload should preserve the saved false tickbox")
 Events.OnWeaponHitXp.handlers[1](player, anotherBroken)
 Events.OnPlayerUpdate.handlers[1](player)
+local queuedBeforeSelector = #queued
 api.onKeyStartPressed(Keyboard.KEY_S)
-assert(queued[#queued].item == otherClassInWornBag,
-  "other-class search must skip another SmallBlade and include a worn backpack")
+assert(#queued == queuedBeforeSelector and currentContext and currentContext.player == 0
+    and currentContext.x == 420 and currentContext.y == 240,
+  "Ctrl+S must open a native selector at the cursor instead of choosing by array order")
+local function optionNamed(menu, fragment)
+  for _, option in ipairs(menu and menu.options or {}) do
+    if option.name:find(fragment, 1, true) then return option end
+  end
+end
+local bagOption = optionNamed(currentContext, "Mochila de campo")
+assert(bagOption and bagOption.submenu,
+  "the selector must ask for a container before listing its weapons")
+local selectedSameType = optionNamed(bagOption.submenu, "Base.KitchenKnife")
+assert(selectedSameType and selectedSameType.onSelect,
+  "the nested backpack submenu must expose its same-type melee weapon")
+selectedSameType.onSelect(selectedSameType.target, selectedSameType.param1,
+  selectedSameType.param2, selectedSameType.param3)
+assert(queued[#queued].item == sameInBag,
+  "choosing a weapon from a backpack must queue that exact weapon")
 assert(carriedRoot:contains(anotherBroken),
-  "the disabled option must keep the broken melee item while Ctrl+S replacement is pending")
-player.primary = otherClassInWornBag
+  "the disabled option must keep the broken melee item while Ctrl+S selection is pending")
+player.primary = sameInBag
 queues[player].queue = {}
 Events.OnTick.handlers[1]()
 assert(carriedRoot:contains(anotherBroken),
-  "the disabled option must preserve the broken weapon after equip completion")
+  "the disabled option must preserve the broken weapon after manual equip completion")
 assert(table.concat(traces, "\\n"):find("broken-weapon result=retained reason=option-disabled", 1, true),
-  "retaining the broken item should be logged after equip completion")
+  "retaining the broken item should be logged after the selected replacement equips")
+
+keyState[Keyboard.KEY_LCONTROL] = false
+keyState[Keyboard.KEY_LMENU] = true
+local beforeAltSame = #queued
+api.onKeyStartPressed(Keyboard.KEY_A)
+assert(#queued > beforeAltSame and queued[#queued].item == anotherBroken,
+  "Alt+A must allow selecting another same-type weapon that is broken but still usable")
+player.primary = anotherBroken
+queues[player].queue = {}
+Events.OnTick.handlers[1]()
+local beforeAltSwitch = #queued
+api.onKeyStartPressed(Keyboard.KEY_S)
+assert(#queued > beforeAltSwitch and queued[#queued].item == differentTypeSameClass,
+  "Alt+S must prefer another weapon class with the same skill before a distant class")
+player.primary = differentTypeSameClass
+queues[player].queue = {}
+Events.OnTick.handlers[1]()
+keyState[Keyboard.KEY_LMENU] = false
 
 options.sameWeaponKey.key = Keyboard.KEY_B
 options.otherClassKey.key = Keyboard.KEY_V
@@ -288,10 +389,20 @@ Events.OnWeaponHitXp.handlers[1](player, thirdBroken)
 Events.OnPlayerUpdate.handlers[1](player)
 keyState[Keyboard.KEY_LCONTROL] = true
 api.onKeyStartPressed(Keyboard.KEY_V)
-assert(eaten[#eaten] == Keyboard.KEY_V, "reconfigured Ctrl+V must be consumed")
-assert(queued[#queued].item == otherClassInWornBag, "reconfigured key must preserve replacement selection")
+assert(eaten[#eaten] == Keyboard.KEY_V and currentContext,
+  "reconfigured Ctrl+V must be consumed and open the weapon selector")
+local wornOption = optionNamed(currentContext, "Mochila equipada")
+assert(wornOption and wornOption.submenu,
+  "the selector must include weapons in worn backpacks")
+local wornWeaponOption = optionNamed(wornOption.submenu, "Base.HandAxe")
+assert(wornWeaponOption and wornWeaponOption.onSelect,
+  "the worn-backpack submenu must expose its melee weapon")
+wornWeaponOption.onSelect(wornWeaponOption.target, wornWeaponOption.param1,
+  wornWeaponOption.param2, wornWeaponOption.param3)
+assert(queued[#queued].item == otherClassInWornBag,
+  "selecting from a worn backpack must queue the chosen weapon")
 assert(carriedRoot:contains(thirdBroken),
-  "the broken weapon must stay in inventory while the reconfigured replacement is pending")
+  "the broken weapon must stay in inventory while the reconfigured manual selection is pending")
 player.primary = otherClassInWornBag
 queues[player].queue = {}
 Events.OnTick.handlers[1]()
@@ -303,6 +414,37 @@ local countBeforeExtraModifier = #queued
 api.onKeyStartPressed(Keyboard.KEY_B)
 assert(#queued == countBeforeExtraModifier, "Ctrl+Shift must not masquerade as the exact Ctrl chord")
 
+keyState[Keyboard.KEY_LSHIFT] = false
+keyState[Keyboard.KEY_LCONTROL] = false
+options.sameWeaponModifier.selected = 4
+api.applyOptions()
+local configurableBroken = weapon("Base.KitchenKnife", "SmallBlade", 0)
+carriedRoot:AddItem(configurableBroken)
+Events.OnWeaponHitXp.handlers[1](player, configurableBroken)
+Events.OnPlayerUpdate.handlers[1](player)
+assert(protectedNotices[#protectedNotices].text:find("Shift+B", 1, true),
+  "the broken-weapon notice must show the configured modifier and key")
+local countBeforeConfiguredChord = #queued
+keyState[Keyboard.KEY_LSHIFT] = true
+api.onKeyStartPressed(Keyboard.KEY_B)
+assert(#queued == countBeforeConfiguredChord + 1 and eaten[#eaten] == Keyboard.KEY_B,
+  "a customized Shift+B binding must activate and consume its base key")
+keyState[Keyboard.KEY_LSHIFT] = false
+player.primary = queued[#queued].item
+queues[player].queue = {}
+Events.OnTick.handlers[1]()
+
+options.otherClassKey.key = Keyboard.KEY_B
+options.otherClassModifier.selected = 4
+api.applyOptions()
+assert(options.otherClassKey:getValue() ~= Keyboard.KEY_B,
+  "a duplicate configured chord must be moved to a free default binding")
+assert(table.concat(traces, "\\n"):find("settings fallback=duplicate-chord", 1, true),
+  "duplicate shortcut fallback must be logged")
+options.otherClassKey.key = Keyboard.KEY_V
+options.otherClassModifier.selected = 2
+api.applyOptions()
+
 assert(traces[1]:find("settings result=ready", 1, true), "settings load must be traced")
 assert(table.concat(traces, "\\n"):find("inventory-scan root=true worn=true", 1, true),
   "inventory search source and outcome must be traced")
@@ -310,7 +452,7 @@ assert(table.concat(traces, "\\n"):find("inventory-scan root=true worn=true", 1,
 ChilaSeda_ViewpointHaloNotifications = nil
 local fallbackBroken = weapon("Base.Axe", "Axe", 0)
 Events.OnWeaponHitXp.handlers[1](player, fallbackBroken)
-assert(output[#output] and output[#output]:find("Ctrl+B", 1, true),
+assert(output[#output] and output[#output]:find("Shift+B", 1, true),
   "the broken-weapon prompt must fall back to native Halo when Viewpoint is unavailable")
 assert(table.concat(traces, "\\n"):find(
     "fallback protected-halo route=HaloTextHelper.addText reason=viewpoint-api-unavailable", 1, true),
