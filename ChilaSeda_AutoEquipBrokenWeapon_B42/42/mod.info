@@ -1,7 +1,7 @@
 name=ChilaSeda - Reemplazo rapido de armas rotas (B42)
 id=ChilaSeda_AutoEquipBrokenWeapon_B42
 authors=ChilaSeda
-description=Detecta armas melee rotas y ofrece equipamiento por atajos configurables. Configura tecla y modificador para cada accion desde Opciones > Mods. Las armas rotas se conservan hasta completar el reemplazo. Integra Viewpoint Halo protegido cuando esta activo.
+description=Detecta armas melee rotas y ofrece equipamiento por atajos configurables. Configura dos teclas y un modificador compartido desde Opciones > Mods. Las armas rotas se conservan hasta completar el reemplazo. Integra Viewpoint Halo protegido cuando esta activo.
 loadModAfter=ChilaSeda_Fix_Viewpoint_B42
 versionMin=42.22
-modversion=1.0.5
+modversion=1.0.7

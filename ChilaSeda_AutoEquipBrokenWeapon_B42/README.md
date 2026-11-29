@@ -1,4 +1,14 @@
-# ChilaSeda - Reemplazo rapido de armas (Build 42) 1.0.5
+# ChilaSeda - Reemplazo rapido de armas (Build 42) 1.0.7
+
+## Cambios en 1.0.7
+
+- Evita que A/S activen los atajos sin un modificador. El ajuste compartido ofrece las mismas siete combinaciones que los atajos de Hallazgos con pin de rebusqueda y usa una nueva clave de opcion para no heredar selecciones antiguas.
+- Ctrl+A solo actua si hay un arma melee rota en una mano o directamente en el inventario principal; si falta esa condicion o esta dentro de una mochila, no consume la tecla ni inicia la busqueda.
+
+## Cambios en 1.0.6
+
+- Conserva solo reemplazo automatico y selector de contenedor; ambos atajos comparten un unico modificador configurable, como el ajuste de Hallazgos con pin de rebusqueda. Ctrl sigue como modificador predeterminado.
+- Retira los atajos independientes para cambiar a otra melee y buscar otra del mismo tipo.
 
 ## Cambios en 1.0.5
 
@@ -24,14 +34,14 @@
 - El aviso de arma rota usa la cola protegida de Viewpoint Fix cuando esta activo; sin esa integracion, conserva el aviso Halo nativo.
 - Registra la ruta protegida y su fallback para poder confirmar el resultado en DebugLog.
 
-Cuando un arma melee o cuchillo se rompe al golpear, aparece un aviso Halo con los atajos de reemplazo automatico y selector:
+Cuando un arma melee o cuchillo se rompe al golpear, aparece un aviso Halo con dos atajos:
 
-- `Ctrl+A`: equipa la siguiente arma del mismo tipo que encuentre.
-- `Ctrl+S`: abre el selector por contenedor para elegir otra arma.
+- `Ctrl+A`: reemplaza automaticamente el arma rota por otra del mismo tipo.
+- `Ctrl+S`: abre un selector organizado por contenedor para elegir otra arma.
 
-El selector recorre el inventario principal, las mochilas contenidas y las mochilas equipadas. Dentro de cada contenedor, ordena primero el mismo tipo, despues la misma clase y al final otras clases. Tambien incluye armas rotas para que puedas escoger una que siga sirviendo para golpear. `Alt+S` cambia a otra melee de tipo distinto y prioriza la misma clase; `Alt+A` busca otra del mismo tipo. El juego conserva su accion vanilla de transferencia y equipamiento.
+El selector recorre el inventario principal, las mochilas contenidas y las mochilas equipadas. Ordena primero el mismo tipo de arma, despues la misma clase y al final otras clases. Tambien incluye armas rotas que aun se puedan usar para golpear. Al elegir, el juego conserva su accion vanilla de transferencia y equipamiento.
 
-En Opciones > Mods puedes elegir tecla y modificador para las cuatro acciones. Se admiten ninguno, Ctrl, Alt, Mayus y sus combinaciones; los valores predeterminados son Ctrl+A, Ctrl+S, Alt+S y Alt+A. El aviso Halo muestra las combinaciones actuales. Si dos acciones quedan asignadas a la misma combinacion, el mod restaura una combinacion libre para la accion duplicada y deja una traza de fallback. Las teclas usadas por el mod se consumen durante el atajo para que no ejecuten su accion base.
+En Opciones > Mods puedes cambiar la tecla de cada accion y elegir un unico modificador compartido entre Ctrl, Alt, Mayus y sus combinaciones. Por defecto usa Ctrl+A y Ctrl+S. El aviso Halo muestra ambos atajos. Si las dos acciones quedan con la misma tecla, el mod mueve el selector a una tecla libre y registra el fallback. Las teclas del atajo se consumen para que no ejecuten su accion base.
 
 La opcion **Eliminar el arma melee rota al cambiar** esta activada por defecto. Desactivala para conservar el arma rota en el inventario. El borrado ocurre cuando el reemplazo queda equipado; si la accion se interrumpe, el arma rota permanece hasta completar el cambio.
 
@@ -45,4 +55,4 @@ Las trazas `[ChilaSeda_AutoEquipBrokenWeapon]` informan la carga, las teclas car
 
 ## Validacion en Jill
 
-Pendiente de validar en juego. En Opciones > Mods, cambiar teclas y modificadores de las cuatro acciones, comprobar que el aviso Halo refleja las combinaciones y que cada accion responde solo al atajo configurado. Confirmar que una combinacion duplicada se corrige con traza de fallback; probar selector en inventario principal, mochila anidada y mochila equipada, seleccion por similitud y arma rota elegible; confirmar transferencia/equipamiento y que las teclas base no se disparen.
+Pendiente de validar en juego. En Opciones > Mods, cambiar las dos teclas y el modificador compartido; confirmar que el aviso Halo refleja Ctrl+A/Ctrl+S o la nueva combinacion. Verificar que una tecla ajena seguida por A/S no active los atajos sin el modificador exacto; Ctrl+A no debe consumir la tecla ni intentar reemplazo sin arma rota en mano o directamente en el inventario principal, y debe ignorar armas rotas guardadas dentro de una mochila. Probar el reemplazo con arma rota elegible y el selector en inventario principal, mochila anidada y mochila equipada; confirmar seleccion por similitud, transferencia/equipamiento y que la tecla base no se dispare.

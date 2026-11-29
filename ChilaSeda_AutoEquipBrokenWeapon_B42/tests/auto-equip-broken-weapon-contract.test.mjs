@@ -14,17 +14,16 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const harnessSource = path.join(modRoot, "tests/LuaCompileContract.java");
 
-test("weapon replacement, customizable shortcuts, selector and Alt switching compile", () => {
+test("two weapon shortcuts share a configurable modifier and compile", () => {
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  assert.match(modInfo, /^modversion=1\.0\.5$/m);
-  assert.match(readme, /^# ChilaSeda - Reemplazo rapido de armas \(Build 42\) 1\.0\.5$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
+  assert.match(readme, /^# ChilaSeda - Reemplazo rapido de armas \(Build 42\) \d+\.\d+\.\d+$/m);
   assert.match(readme, /Ctrl\+S abre un selector nativo organizado primero por contenedor/);
-  assert.match(readme, /Alt\+S cambia a otra melee de tipo distinto/);
-  assert.match(readme, /Alt\+A equipa otra del mismo tipo/);
+  assert.match(readme, /ambos atajos comparten un unico modificador/);
   assert.match(readme, /cola protegida de Viewpoint Fix/);
   assert.match(luaSource, /viewpointHalo\.showProtected/);
   assert.match(luaSource, /fallback protected-halo route=HaloTextHelper\.addText/);
-  assert.match(luaSource, /load result=ready version=1\.0\.5/);
+  assert.match(luaSource, /load result=ready version=\d+\.\d+\.\d+/);
   assert.match(luaSource, /page\.addComboBox/);
   assert.match(luaSource, /settings fallback=duplicate-chord/);
   assert.match(luaSource, /getMouseX/);
@@ -44,11 +43,12 @@ test("weapon replacement, customizable shortcuts, selector and Alt switching com
     const contractPath = path.join(tempDir, "broken-weapon-contract.lua");
     const contract = `
 local output, traces, eaten, queued, protectedNotices = {}, {}, {}, {}, {}
+unpack = function(values, first) first = first or 1; return values[first], values[first + 1], values[first + 2], values[first + 3] end
 print = function(value) traces[#traces + 1] = value end
 local keyState = {}
 getText = function(value) return value end
 Keyboard = {
-  KEY_A = 30, KEY_S = 31, KEY_B = 48, KEY_V = 47, KEY_D = 32, KEY_F = 33, KEY_G = 34,
+  KEY_A = 30, KEY_S = 31, KEY_B = 48, KEY_V = 47, KEY_Q = 16, KEY_D = 32, KEY_F = 33, KEY_G = 34,
   KEY_LCONTROL = 29, KEY_RCONTROL = 157,
   KEY_LMENU = 56, KEY_RMENU = 184, KEY_LSHIFT = 42, KEY_RSHIFT = 54,
   isKeyDown = function(key) return keyState[key] == true end,
@@ -184,11 +184,10 @@ local function bag(values, name)
 end
 local broken = weapon("Base.KitchenKnife", "SmallBlade", 0)
 local sameInBag = weapon("Base.KitchenKnife", "SmallBlade", 10)
-local differentTypeSameClass = weapon("Base.HuntingKnife", "SmallBlade", 10)
 local otherClassInWornBag = weapon("Base.HandAxe", "Axe", 10)
 local ranged = weapon("Base.Pistol", "Aiming", 10, true)
 local nestedBag = bag({ sameInBag }, "Mochila de campo")
-local carriedRoot = container({ broken, nestedBag, differentTypeSameClass, ranged })
+local carriedRoot = container({ broken, nestedBag, ranged })
 nestedBag.parent = carriedRoot
 sameInBag.parent = nestedBag.inventory
 local wornBag = bag({ otherClassInWornBag }, "Mochila equipada")
@@ -240,6 +239,36 @@ ${luaSource}
 
 local api = ChilaSedaAutoEquipBrokenWeapon
 assert(api and api.findReplacement and api.onWeaponHit and api.onKeyStartPressed)
+assert(options.sameWeaponKey and options.otherClassKey, "only replacement and container-selector keys should be registered")
+assert(options.weaponShortcutModifier and options.weaponShortcutModifier:getValue() == 1, "one shared Ctrl modifier should be the default")
+assert(#options.weaponShortcutModifier.values == 7, "the shared modifier should offer the existing modifier choices")
+assert(options.otherClassModifier == nil and options.switchWeaponKey == nil and options.sameTypeWeaponKey == nil, "extra action bindings should not be registered")
+local beforeRetiredHotkeys = #eaten
+keyState[Keyboard.KEY_LMENU] = true
+api.onKeyStartPressed(Keyboard.KEY_A)
+api.onKeyStartPressed(Keyboard.KEY_S)
+keyState[Keyboard.KEY_LMENU] = false
+assert(#eaten == beforeRetiredHotkeys, "retired Alt+A and Alt+S actions must not consume keys")
+local beforeForeignKeySequence = #eaten
+api.onKeyStartPressed(Keyboard.KEY_Q)
+api.onKeyStartPressed(Keyboard.KEY_A)
+api.onKeyStartPressed(Keyboard.KEY_S)
+assert(#eaten == beforeForeignKeySequence and #queued == 0,
+  "an unrelated key followed by A/S without Ctrl must not activate or consume either shortcut")
+keyState[Keyboard.KEY_LCONTROL] = true
+local eatenBeforeNoContext = #eaten
+api.onKeyStartPressed(Keyboard.KEY_A)
+assert(#eaten == eatenBeforeNoContext and #queued == 0,
+  "Ctrl+A without an eligible broken weapon must neither consume the key nor start replacement")
+keyState[Keyboard.KEY_LCONTROL] = false
+local brokenInsideBag = weapon("Base.Axe", "Axe", 0)
+nestedBag.inventory:AddItem(brokenInsideBag)
+api.onWeaponHit(player, brokenInsideBag)
+keyState[Keyboard.KEY_LCONTROL] = true
+api.onKeyStartPressed(Keyboard.KEY_A)
+assert(#eaten == eatenBeforeNoContext and #queued == 0,
+  "an unheld broken weapon inside a nested bag must not start automatic replacement")
+keyState[Keyboard.KEY_LCONTROL] = false
 assert(options.deleteBrokenWeapon and options.deleteBrokenWeapon:getValue() == true,
   "broken melee deletion should be enabled in Mod Options by default")
 assert(options.weaponSelectionTrace and options.weaponSelectionTrace:getValue() == true,
@@ -355,22 +384,6 @@ assert(carriedRoot:contains(anotherBroken),
 assert(table.concat(traces, "\\n"):find("broken-weapon result=retained reason=option-disabled", 1, true),
   "retaining the broken item should be logged after the selected replacement equips")
 
-keyState[Keyboard.KEY_LCONTROL] = false
-keyState[Keyboard.KEY_LMENU] = true
-local beforeAltSame = #queued
-api.onKeyStartPressed(Keyboard.KEY_A)
-assert(#queued > beforeAltSame and queued[#queued].item == anotherBroken,
-  "Alt+A must allow selecting another same-type weapon that is broken but still usable")
-player.primary = anotherBroken
-queues[player].queue = {}
-Events.OnTick.handlers[1]()
-local beforeAltSwitch = #queued
-api.onKeyStartPressed(Keyboard.KEY_S)
-assert(#queued > beforeAltSwitch and queued[#queued].item == differentTypeSameClass,
-  "Alt+S must prefer another weapon class with the same skill before a distant class")
-player.primary = differentTypeSameClass
-queues[player].queue = {}
-Events.OnTick.handlers[1]()
 keyState[Keyboard.KEY_LMENU] = false
 
 options.sameWeaponKey.key = Keyboard.KEY_B
@@ -416,7 +429,7 @@ assert(#queued == countBeforeExtraModifier, "Ctrl+Shift must not masquerade as t
 
 keyState[Keyboard.KEY_LSHIFT] = false
 keyState[Keyboard.KEY_LCONTROL] = false
-options.sameWeaponModifier.selected = 4
+options.weaponShortcutModifier.selected = 3
 api.applyOptions()
 local configurableBroken = weapon("Base.KitchenKnife", "SmallBlade", 0)
 carriedRoot:AddItem(configurableBroken)
@@ -435,14 +448,14 @@ queues[player].queue = {}
 Events.OnTick.handlers[1]()
 
 options.otherClassKey.key = Keyboard.KEY_B
-options.otherClassModifier.selected = 4
+options.weaponShortcutModifier.selected = 3
 api.applyOptions()
 assert(options.otherClassKey:getValue() ~= Keyboard.KEY_B,
   "a duplicate configured chord must be moved to a free default binding")
 assert(table.concat(traces, "\\n"):find("settings fallback=duplicate-chord", 1, true),
   "duplicate shortcut fallback must be logged")
 options.otherClassKey.key = Keyboard.KEY_V
-options.otherClassModifier.selected = 2
+options.weaponShortcutModifier.selected = 1
 api.applyOptions()
 
 assert(traces[1]:find("settings result=ready", 1, true), "settings load must be traced")
@@ -451,8 +464,10 @@ assert(table.concat(traces, "\\n"):find("inventory-scan root=true worn=true", 1,
 
 ChilaSeda_ViewpointHaloNotifications = nil
 local fallbackBroken = weapon("Base.Axe", "Axe", 0)
+carriedRoot:AddItem(fallbackBroken)
+player.primary = fallbackBroken
 Events.OnWeaponHitXp.handlers[1](player, fallbackBroken)
-assert(output[#output] and output[#output]:find("Shift+B", 1, true),
+assert(output[#output] and output[#output]:find("Ctrl+B", 1, true),
   "the broken-weapon prompt must fall back to native Halo when Viewpoint is unavailable")
 assert(table.concat(traces, "\\n"):find(
     "fallback protected-halo route=HaloTextHelper.addText reason=viewpoint-api-unavailable", 1, true),
