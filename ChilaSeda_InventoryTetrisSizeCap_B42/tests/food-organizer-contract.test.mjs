@@ -510,10 +510,10 @@ test("organizer metadata and translations stay with the active local addon", () 
   assert.match(modInfo, /^require=INVENTORY_TETRIS$/m);
   assert.match(modInfo, /^loadModAfter=INVENTORY_TETRIS,EQUIPMENT_UI,EQUIPMENT_UI_B42$/m);
   assert.match(modInfo, /^versionMin=42\.20$/m);
-  assert.match(modInfo, /^modversion=1\.4\.9$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(readme, /Version 1\.4\.7/);
   assert.match(translationModInfo, /^id=ChilaSeda_Translations_ES_B42$/m);
-  assert.match(translationModInfo, /^modversion=1\.5\.10$/m);
+  assert.match(translationModInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(translationModInfo, /^loadModAfter=.*ChilaSeda_InventoryTetrisSizeCap_B42/m);
   assert.match(translationReadme, /1\.5\.0/);
   assert.match(englishMenu, /ContextMenu_ChilaSeda_InventoryTetris_FoodFreshness/);

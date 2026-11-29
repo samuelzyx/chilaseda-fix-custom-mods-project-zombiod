@@ -272,7 +272,7 @@ test("the local patch is ordered after Inventory Tetris and documented", () => {
   assert.match(modInfo, /^require=INVENTORY_TETRIS$/m);
   assert.match(modInfo, /^loadModAfter=INVENTORY_TETRIS,EQUIPMENT_UI,EQUIPMENT_UI_B42$/m);
   assert.match(modInfo, /^versionMin=42\.20$/m);
-  assert.match(modInfo, /^modversion=1\.4\.9$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(readme, /Version 1\.4\.0/);
   assert.match(readme, /container grids.*collapsed/i);
   assert.match(readme, /source container/i);

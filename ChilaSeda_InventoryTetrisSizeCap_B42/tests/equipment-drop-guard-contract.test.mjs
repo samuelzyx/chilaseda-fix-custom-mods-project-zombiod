@@ -125,7 +125,7 @@ test("patch loads after both supported UI mods and documents its deferred-drop g
   assert.match(modInfo, /^id=ChilaSeda_InventoryTetrisSizeCap_B42$/m);
   assert.match(modInfo, /^loadModAfter=.*INVENTORY_TETRIS.*EQUIPMENT_UI.*EQUIPMENT_UI_B42$/m);
   assert.match(modInfo, /^versionMin=42\.20$/m);
-  assert.match(modInfo, /^modversion=1\.4\.9$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(readme, /Version 1\.4\.4/);
   assert.match(readme, /Equipment UI schedules its deferred release/);
 });

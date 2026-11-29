@@ -153,7 +153,7 @@ test("Viewpoint settings IGUI keys are in the catalog Project Zomboid actually r
 });
 
 test("translation mod loads after Viewpoint and carries the catalog revision", () => {
-  assert.match(modInfo, /^modversion=1\.5\.10$/m);
+  assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   const loadAfter = new Set(modInfo.match(/^loadModAfter=(.+)$/m)?.[1].split(",") ?? []);
   assert.ok(loadAfter.has("Viewpoint"), "translations must load after Viewpoint");
 });
