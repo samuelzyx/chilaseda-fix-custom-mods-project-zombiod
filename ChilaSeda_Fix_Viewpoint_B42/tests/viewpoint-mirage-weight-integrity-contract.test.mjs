@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+const modRoot = path.resolve(import.meta.dirname, "..");
+const luaPath = path.join(
+  modRoot,
+  "42/media/lua/client/zzzzzzzz_ChilaSeda_ViewpointMirageWeightRead.lua",
+);
+const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
+const gameJar = path.join(gameRoot, "projectzomboid.jar");
+const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+
+test("Mirage render bridge preserves physical inventory weight and restores item weights", () => {
+  const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
+  const lua = fs.readFileSync(luaPath, "utf8");
+  assert.match(modInfo, /^loadModAfter=.*MirageWardrobe42/m);
+  assert.match(modInfo, /^modversion=2\.0\.167$/m);
+  assert.match(lua, /getEquippedWeight/);
+  assert.match(lua, /adjustedActualWeight/);
+  assert.match(lua, /core\.endAppearanceRenderBridges = function/);
+  assert.doesNotMatch(lua, /print\s*\(|trace/i, "no additional runtime traces are added");
+
+  assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
+  const inventoryApis = execFileSync(
+    path.join(jdkBin, "javap.exe"),
+    ["-classpath", gameJar, "-p", "zombie.inventory.InventoryItem"],
+    { encoding: "utf8" },
+  );
+  assert.match(inventoryApis, /getActualWeight\(\)/);
+  assert.match(inventoryApis, /getEquippedWeight\(\)/);
+  assert.match(inventoryApis, /getContentsWeight\(\)/);
+  assert.match(inventoryApis, /setActualWeight\(float\)/);
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-mirage-weight-integrity-"));
+  try {
+    const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");
+    execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
+    const classpath = `${tempDir};${gameJar}`;
+    const java = path.join(jdkBin, "java.exe");
+    execFileSync(
+      java,
+      ["-classpath", classpath, "ForageCalibrationKahluaContract", luaPath, "--compile-only"],
+      { cwd: path.dirname(gameJar) },
+    );
+
+    const fixture = String.raw`
+local function makeWorn(items)
+    local worn = { items = items }
+    function worn:clear() self.items = {} end
+    function worn:setItem(location, item) table.insert(self.items, { location = location, item = item }) end
+    function worn:size() return #self.items end
+    function worn:getItemByIndex(index) return self.items[index + 1].item end
+    return worn
+end
+require = function() return true end
+local physical = { actual = 7, contents = 0 }
+function physical:getActualWeight() return self.actual end
+function physical:getEquippedWeight() return (self.actual + self.contents) * 0.1 end
+function physical:getContentsWeight() return self.contents end
+function physical:setActualWeight(value) self.actual = math.max(0, value) end
+local donor = { actual = 42 }
+local worn = makeWorn({ { location = "jacket", item = physical } })
+local player = { worn = worn }
+function player:getWornItems() return self.worn end
+function player:getInventoryWeight()
+    local equipped = false
+    for _, record in ipairs(self.worn.items) do
+        if record.item == physical then equipped = true end
+    end
+    if equipped then return 20 + physical:getEquippedWeight() end
+    return 20 + physical:getActualWeight() + physical:getContentsWeight()
+end
+function player:getMaxWeight() return 14 end
+ViewpointInvData = { load = function(section, currentPlayer)
+    if section.main then return currentPlayer:getInventoryWeight(), currentPlayer:getMaxWeight() end
+    return 1, 2
+end }
+local bridge
+MirageWardrobeCore = { appearanceRenderBridges = {} }
+function MirageWardrobeCore.beginAppearanceRenderBridge(currentPlayer)
+    bridge = {
+        wornTouched = true,
+        realWornItems = currentPlayer:getWornItems(),
+        originalWornItems = { { location = "jacket", item = physical } },
+        snapshot = { wornItems = { { location = "jacket", item = donor } } },
+    }
+    MirageWardrobeCore.appearanceRenderBridges[currentPlayer] = bridge
+    currentPlayer.worn:clear()
+    currentPlayer.worn:setItem("jacket", donor)
+    return true
+end
+function MirageWardrobeCore.endAppearanceRenderBridges()
+    for currentPlayer, active in pairs(MirageWardrobeCore.appearanceRenderBridges) do
+        active.realWornItems:clear()
+        for _, record in ipairs(active.originalWornItems) do
+            active.realWornItems:setItem(record.location, record.item)
+        end
+        MirageWardrobeCore.appearanceRenderBridges[currentPlayer] = nil
+    end
+    return true, 1
+end
+` + fs.readFileSync(luaPath, "utf8") + String.raw`
+local baseline = player:getInventoryWeight()
+assert(baseline == 20.7, "fixture baseline should use equipped weight")
+assert(MirageWardrobeCore.beginAppearanceRenderBridge(player) == true)
+assert(math.abs(physical.actual - 0.7) < 0.0001, "physical item must be normalized while it is temporarily unequipped")
+assert(math.abs(player:getInventoryWeight() - baseline) < 0.0001, "render bridge must not change gameplay inventory weight")
+local nativeWeight = ViewpointInvData.load({ main = true }, player)
+assert(nativeWeight == baseline, "native Viewpoint weight read must use restored physical weight")
+assert(math.abs(physical.actual - 0.7) < 0.0001, "native read must restore bridge-time normalization afterward")
+assert(worn.items[1].item == donor, "appearance snapshot must remain installed for rendering")
+local ended, count = MirageWardrobeCore.endAppearanceRenderBridges()
+assert(ended == true and count == 1)
+assert(physical.actual == 7, "physical item's exact actual weight must be restored after render")
+assert(worn.items[1].item == physical and math.abs(player:getInventoryWeight() - baseline) < 0.0001)
+
+physical.actual = 1
+physical.contents = 5
+assert(MirageWardrobeCore.beginAppearanceRenderBridge(player) == false,
+    "negative normalized item weights must fall back by ending the appearance bridge")
+assert(physical.actual == 1 and worn.items[1].item == physical,
+    "fallback must restore the physical item and its actual weight")
+print("Mirage weight-integrity Kahlua contract passed")
+`;
+    const fixturePath = path.join(tempDir, "ViewpointMirageWeightIntegrityFixture.lua");
+    fs.writeFileSync(fixturePath, fixture, "utf8");
+    const output = execFileSync(
+      java,
+      ["-classpath", classpath, "ForageCalibrationKahluaContract", fixturePath],
+      { cwd: path.dirname(gameJar), encoding: "utf8" },
+    );
+    assert.match(output, /Viewpoint Kahlua contract passed/);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

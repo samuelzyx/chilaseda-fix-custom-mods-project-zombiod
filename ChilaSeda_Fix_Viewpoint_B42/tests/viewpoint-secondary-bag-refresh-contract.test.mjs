@@ -27,7 +27,7 @@ const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("equipping a hand bag refreshes Viewpoint's native backpack list", () => {
-  assert.match(modInfo, /^modversion=2\.0\.159$/m);
+  assert.match(modInfo, /^modversion=2\.0\.167$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(viewpointScreen, /Events\.OnEquipSecondary\.Add\(changed\)/);
   assert.match(viewpointScreen, /self\.bags = D\.bags\(inventory\)/);

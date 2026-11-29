@@ -23,6 +23,8 @@ validación en Jill solo se considera confirmada cuando se comprueba dentro del 
 
 ### ChilaSeda Fix - Viewpoint Workshop Fixes
 
+- **2.0.167 (2026-11-28)** - Chila reporto que, con Mirage Wardrobe y Viewpoint activos, la oscilacion de peso y HeavyLoad parece corregida. La traza de Jill registra el cambio a Viewpoint y no vuelve a mostrar el salto 16.967 a 59.577 durante el periodo observado. El parche conserva el aporte de peso equipado durante el puente de apariencia y restaura el peso original al terminar.
+
 - **2.0.40 (2026-11-11)** - Chila confirmo que la barra naranja queda alineada con la barra vanilla y que la barra vanilla se oculta durante la accion.
 ## 📦 GitHub Releases publicadas
 

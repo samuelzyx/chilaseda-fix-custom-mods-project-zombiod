@@ -25,7 +25,7 @@ test("Viewpoint avatar previews use Mirage's detached snapshot and refresh after
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
   const lua = fs.readFileSync(luaPath, "utf8");
   assert.match(modInfo, /^loadModAfter=.*MirageWardrobe42/m);
-  assert.match(modInfo, /^modversion=2\.0\.159$/m);
+  assert.match(modInfo, /^modversion=2\.0\.167$/m);
   assert.match(viewpointScreen, /function Screen:prerender\(\)[\s\S]*?self\.avatar:bind\(player\)/);
   assert.match(viewpointScreen, /local function dressed\(player\)[\s\S]*?Screen\.instance\.redress = true/);
   assert.match(viewpointScreen, /Events\.OnEquipPrimary\.Add\(changed\)/);

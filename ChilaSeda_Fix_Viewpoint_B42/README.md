@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.159
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.167
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.167 (Jill validation confirmed)
+
+- Keeps the physical clothing contribution to inventory weight stable while Mirage Wardrobe installs its detached appearance snapshot for rendering. It restores each physical item''s original weight when the render bridge ends and closes the bridge as a safe fallback if an exact adjustment is unavailable. This prevents false Heavy Load changes in Viewpoint without adding traces.
 
 ## Version 2.0.159
 

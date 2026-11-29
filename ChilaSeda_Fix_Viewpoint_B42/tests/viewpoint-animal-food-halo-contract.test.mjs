@@ -17,7 +17,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "proje
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("Viewpoint animal pickup and full-food Halo transitions are local, single-shot and traced", () => {
-  assert.equal(modInfo.match(/^modversion=(.+)$/m)?.[1], "2.0.159");
+  assert.equal(modInfo.match(/^modversion=(.+)$/m)?.[1], "2.0.167");
   assert.match(modInfo, /require=ZombieBuddy/);
   assert.match(modInfo, /loadModAfter=.*Viewpoint.*ZombieBuddy/);
   assert.match(lua, /ISPickupAnimal\.complete/);

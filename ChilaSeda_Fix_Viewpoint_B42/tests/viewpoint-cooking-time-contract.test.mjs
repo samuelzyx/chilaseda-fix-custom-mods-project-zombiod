@@ -14,7 +14,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "proje
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("Viewpoint cooking display reports game minutes, pause, readiness and burning safely", () => {
-  assert.equal(modInfo.match(/^modversion=(.+)$/m)?.[1], "2.0.159");
+  assert.equal(modInfo.match(/^modversion=(.+)$/m)?.[1], "2.0.167");
   assert.match(modInfo, /require=ZombieBuddy/);
   assert.match(modInfo, /loadModAfter=.*Viewpoint.*ChilaSeda_Translations_ES_B42/);
   assert.match(lua, /getCookingTime/);

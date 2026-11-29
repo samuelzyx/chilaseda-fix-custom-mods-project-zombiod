@@ -26,7 +26,7 @@ const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("Viewpoint routes world and section fire menus through the native camping builder", () => {
-  assert.match(modInfo, /^modversion=2\.0\.159$/m);
+  assert.match(modInfo, /^modversion=2\.0\.167$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(interactionSource, /function ViewpointInteract\.build\(playerNum, worldobjects, sq\)/);
   assert.match(inputSource, /function Screen:onRightMouseUp\(x, y\)/);

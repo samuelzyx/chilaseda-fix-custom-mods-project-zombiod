@@ -23,7 +23,7 @@ const daao = fs.readFileSync(
 );
 
 test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", () => {
-  assert.match(modInfo, /^modversion=2\.0\.159$/m);
+  assert.match(modInfo, /^modversion=2\.0\.167$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
   assert.match(viewpointInput, /return D\.items\(\{ h\.stack \}\)/);
