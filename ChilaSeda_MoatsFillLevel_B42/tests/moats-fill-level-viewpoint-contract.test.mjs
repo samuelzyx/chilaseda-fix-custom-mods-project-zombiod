@@ -39,7 +39,7 @@ function assertUniqueJsonKeys(filePath) {
 test("Moats fill status is read-only and exposed through Viewpoint's hoverable interaction row", () => {
   assert.match(modInfo, /^id=ChilaSeda_MoatsFillLevel_B42$/m);
   assert.match(modInfo, /^versionMin=42\.22$/m);
-  assert.match(modInfo, /^modversion=0\.1\.1$/m);
+  assert.match(modInfo, /^modversion=0\.1\.2$/m);
   assert.match(modInfo, /^loadModAfter=MoatsB42,Viewpoint,ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(viewpointInteract, /function ViewpointInteract\.build\(playerNum, worldobjects, sq\)/);
   assert.match(viewpointInteract, /enabled = not o\.notAvailable and not o\.isDisabled/);
@@ -143,6 +143,7 @@ local square = {
     getFloor = function() return moat end,
     getObjects = function() return { size = function() return 0 end } end,
 }
+local lastBuildWorldObjects = nil
 local function newContext()
     local menu = { numOptions = 1, options = {} }
     function menu:addOption(name, target, callback)
@@ -155,7 +156,13 @@ local function newContext()
 end
 ViewpointInteract = {
     build = function(playerNum, worldobjects, targetSquare)
-        assert(playerNum == 0 and worldobjects[1] ~= nil and targetSquare == square, "stub-build-args")
+        assert(playerNum == 0 and targetSquare == square, "stub-build-args")
+        for _, worldobject in ipairs(worldobjects) do
+            local sprite = worldobject:getSprite()
+            assert(sprite and type(sprite:getName()) == "string" and sprite:getName() ~= "",
+                "invalid-sprite-reached-original-build")
+        end
+        lastBuildWorldObjects = worldobjects
         return true, newContext()
     end,
     collect = function(menu, depth, prefix, out, state)
@@ -196,6 +203,27 @@ assert(fullContext.options[1].name == "Agua de zanja: 400 / 400 (100%; Faltan 0)
 spriteName = "floors_exterior_natural_01_0"
 local _, ordinaryContext = ViewpointInteract.build(0, { moat }, square)
 assert(ordinaryContext.numOptions == 1, "unrelated ground must not get a Moats status row")
+
+spriteName = Moats.WestSprite
+local spriteLess = { getSprite = function() return nil end }
+local originalWorldObjects = { spriteLess, moat }
+local _, mixedContext = ViewpointInteract.build(0, originalWorldObjects, square)
+assert(#lastBuildWorldObjects == 1 and lastBuildWorldObjects[1] == moat,
+    "a world object without a named sprite must be removed before native fetch")
+assert(originalWorldObjects[1] == spriteLess and originalWorldObjects[2] == moat,
+    "filtering must not mutate Viewpoint's source list")
+assert(mixedContext.numOptions == 2 and mixedContext.options[1].chilaSedaMoatsFillStatus,
+    "the valid Moats object must keep its fill status after filtering")
+
+local namelessSprite = { getName = function() return nil end }
+local noSpriteName = { getSprite = function() return namelessSprite end }
+local _, emptyContext = ViewpointInteract.build(0, { noSpriteName }, square)
+assert(#lastBuildWorldObjects == 0,
+    "an object whose sprite has no name must not reach native fetch")
+assert(emptyContext.numOptions == 2 and emptyContext.options[1].chilaSedaMoatsFillStatus,
+    "the Moats status must still be available from the square when the invalid object is omitted")
+assert(table.concat(logs, "\n"):find("build result=filtered%-invalid%-sprites omitted=1 retained=1"),
+    "the guarded path must leave a specific diagnostic marker")
 assert(#logs <= 24, "diagnostic trace must remain bounded")
 print("Moats fill status Viewpoint fixture passed")
 `;

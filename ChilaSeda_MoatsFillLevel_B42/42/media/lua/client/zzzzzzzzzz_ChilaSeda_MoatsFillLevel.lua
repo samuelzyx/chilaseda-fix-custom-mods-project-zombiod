@@ -25,6 +25,30 @@ local function safeRead(object, method)
     return ok and value or nil
 end
 
+local function hasNamedSprite(object)
+    local sprite = safeRead(object, "getSprite")
+    local name = safeRead(sprite, "getName")
+    return type(name) == "string" and name ~= ""
+end
+
+local function worldObjectsWithNamedSprites(worldobjects)
+    if type(worldobjects) ~= "table" then return worldobjects end
+    local valid = {}
+    local omitted = 0
+    for _, object in ipairs(worldobjects) do
+        if hasNamedSprite(object) then
+            valid[#valid + 1] = object
+        else
+            omitted = omitted + 1
+        end
+    end
+    if omitted > 0 then
+        trace("build result=filtered-invalid-sprites omitted=" .. tostring(omitted)
+            .. " retained=" .. tostring(#valid), "build-invalid-sprite")
+    end
+    return valid
+end
+
 local function isMoatSpriteName(name)
     if type(name) ~= "string" or type(Moats) ~= "table" then return false end
     return name == Moats.WestSprite
@@ -166,8 +190,9 @@ local function install()
     interaction.chilaSedaMoatsFillLevelWrapped = true
     local original = interaction.build
     interaction.build = function(playerNum, worldobjects, square)
-        local ok, context = original(playerNum, worldobjects, square)
-        if ok and context then addFillStatus(context, square, worldobjects) end
+        local validWorldObjects = worldObjectsWithNamedSprites(worldobjects)
+        local ok, context = original(playerNum, validWorldObjects, square)
+        if ok and context then addFillStatus(context, square, validWorldObjects) end
         return ok, context
     end
     trace("hook result=installed target=ViewpointInteract.build")
