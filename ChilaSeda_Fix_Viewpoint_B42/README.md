@@ -904,3 +904,8 @@ The game now suppresses an unmodified key binding whenever its base key is press
 ## 2.0.169 - Trace Mirage clothing changes and render bridges
 
 During a local player's clothing update, `[ChilaSeda_MirageWardrobeTrace]` records the worn-item list and whether Mirage has an active appearance capture or render bridge. For the next 240 ticks it records local render-bridge installs/restores and physical worn-weight normalization/restoration, capped at 160 lines per process. The trace is enabled by default for diagnosis and can be disabled with `ViewpointInvData.chilaSedaMirageWardrobeTrace.enabled = false`; re-enable it with `true`. These traces identify the transaction timing and fallback but do not themselves fix the visual flicker.
+
+
+## 2.0.170 - Focus diagnostics on Mirage world appearance
+
+The shared diagnostic focus flag is enabled for the current skin investigation. It keeps the Mirage world-appearance trace active and silences the old inventory-preview trace, Viewpoint carry-weight diagnostics, and unrelated Audit Suite diagnostic output/scans. Set `ChilaSedaDiagnosticTraceFocusMode = false` in `media/lua/shared/ChilaSeda_DiagnosticTraceFocus_B42.lua` and restart Project Zomboid to restore them. Error Magnifier remains enabled.

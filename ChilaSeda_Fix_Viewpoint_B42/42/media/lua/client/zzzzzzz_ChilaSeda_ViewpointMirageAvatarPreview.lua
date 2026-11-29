@@ -7,10 +7,17 @@ local MAX_TRACE_LINES = 24
 
 local traceState = inventory.chilaSedaMirageAvatarPreviewTrace
 if type(traceState) ~= "table" then
-    traceState = { enabled = true, lines = 0 }
+    traceState = {
+        enabled = not (type(ChilaSedaDiagnosticTraceFocused) == "function"
+            and ChilaSedaDiagnosticTraceFocused()),
+        lines = 0,
+    }
     inventory.chilaSedaMirageAvatarPreviewTrace = traceState
 end
-if type(traceState.enabled) ~= "boolean" then traceState.enabled = true end
+if type(traceState.enabled) ~= "boolean" then
+    traceState.enabled = not (type(ChilaSedaDiagnosticTraceFocused) == "function"
+        and ChilaSedaDiagnosticTraceFocused())
+end
 if type(traceState.lines) ~= "number" then traceState.lines = 0 end
 
 local function trace(message)
