@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.171
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.172
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.172 (local; Jill validation pending)
+
+- Removes the temporary Mirage wardrobe trace, including its clothing/tick hooks and worn-item scans. The 2.0.169 trace produced repeated `expected 1 argument, got 0` errors and severe lag in Jill. The physical weight bridge remains in place; Jill must confirm performance and skin appearance in a new process.
 
 ## Version 2.0.171 (local; Jill validation pending)
 
@@ -905,11 +909,6 @@ Mod Options now lets the player choose Ctrl, Alt, Shift, or combinations of thes
 The game now suppresses an unmodified key binding whenever its base key is pressed with Ctrl, Alt, or Shift. The custom chord action runs on key-down and consumes the matching key-up event, so `Ctrl+H` can collect bones without opening the Health panel or Hunter Expansion info. The default bone key is H again.
 
 
-## 2.0.169 - Trace Mirage clothing changes and render bridges
-
-During a local player's clothing update, `[ChilaSeda_MirageWardrobeTrace]` records the worn-item list and whether Mirage has an active appearance capture or render bridge. For the next 240 ticks it records local render-bridge installs/restores and physical worn-weight normalization/restoration, capped at 160 lines per process. The trace is enabled by default for diagnosis and can be disabled with `ViewpointInvData.chilaSedaMirageWardrobeTrace.enabled = false`; re-enable it with `true`. These traces identify the transaction timing and fallback but do not themselves fix the visual flicker.
-
-
 ## 2.0.170 - Focus diagnostics on Mirage world appearance
 
-The shared diagnostic focus flag is enabled for the current skin investigation. It keeps the Mirage world-appearance trace active and silences the old inventory-preview trace, Viewpoint carry-weight diagnostics, and unrelated Audit Suite diagnostic output/scans. Set `ChilaSedaDiagnosticTraceFocusMode = false` in `media/lua/shared/ChilaSeda_DiagnosticTraceFocus_B42.lua` and restart Project Zomboid to restore them. Error Magnifier remains enabled.
+The shared diagnostic focus flag silences the old inventory-preview trace, Viewpoint carry-weight diagnostics, and unrelated Audit Suite diagnostic output/scans. The temporary Mirage wardrobe trace from 2.0.169 was removed in 2.0.172 after it caused repeated read errors and severe lag. Error Magnifier remains enabled. Set `ChilaSedaDiagnosticTraceFocusMode = false` in `media/lua/shared/ChilaSeda_DiagnosticTraceFocus_B42.lua` and restart Project Zomboid to restore the silenced diagnostics.

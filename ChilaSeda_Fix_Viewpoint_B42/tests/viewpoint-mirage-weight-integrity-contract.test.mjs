@@ -22,11 +22,7 @@ test("Mirage render bridge preserves physical inventory weight and restores item
   assert.match(lua, /getEquippedWeight/);
   assert.match(lua, /adjustedActualWeight/);
   assert.match(lua, /core\.endAppearanceRenderBridges = function/);
-  assert.match(lua, /MAX_WARDROBE_TRACE_LINES = 160/);
-  assert.match(lua, /wardrobeTrace\.enabled ~= true/);
-  assert.match(lua, /event=physical-weight change=/);
-  assert.match(lua, /phase=normalize result=applied/);
-  assert.match(lua, /phase=restore result=/);
+  assert.doesNotMatch(lua, /wardrobeTrace|traceWardrobe|ChilaSeda_MirageWardrobeTrace/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
   const inventoryApis = execFileSync(
