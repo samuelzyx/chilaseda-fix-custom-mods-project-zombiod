@@ -2,7 +2,10 @@ require "LootTracker/LT_Core"
 
 LootTracker = LootTracker or {}
 local LT = LootTracker
-local TARGET_KEY = "IGUI_LootTracker_MyCar_LeftDays"
+local TARGET_KEYS = {
+    IGUI_LootTracker_MyCar_LeftDays = true,
+    IGUI_LootTracker_MyCar_LeftHours = true,
+}
 local MAX_TRACE_LINES = 8
 local traceLines = 0
 
@@ -18,7 +21,7 @@ local function trace(event, detail)
         .. (detail and (" detail=" .. tostring(detail)) or ""))
 end
 
-if LT.__ChilaSedaLeftDaysFormatGuardInstalled then
+if LT.__ChilaSedaCarTimeFormatGuardInstalled then
     trace("install", "already-installed")
     return
 end
@@ -29,13 +32,14 @@ if type(LT.text) ~= "function" then
 end
 
 local originalText = LT.text
-local resolvedText = nil
+local resolvedTextByKey = {}
 
 LT.text = function(key, fallback)
-    if key ~= TARGET_KEY then
+    if not TARGET_KEYS[key] then
         return originalText(key, fallback)
     end
 
+    local resolvedText = resolvedTextByKey[key]
     if resolvedText ~= nil then return resolvedText end
 
     local translated = nil
@@ -50,13 +54,14 @@ LT.text = function(key, fallback)
 
     if translated == nil or translated == "" then
         resolvedText = fallback or key
-        trace("resolve", "fallback")
+        trace("resolve", "key=" .. tostring(key) .. " result=fallback")
     else
         resolvedText = translated
-        trace("resolve", "translated")
+        trace("resolve", "key=" .. tostring(key) .. " result=translated")
     end
+    resolvedTextByKey[key] = resolvedText
     return resolvedText
 end
 
-LT.__ChilaSedaLeftDaysFormatGuardInstalled = true
+LT.__ChilaSedaCarTimeFormatGuardInstalled = true
 trace("install", "installed")

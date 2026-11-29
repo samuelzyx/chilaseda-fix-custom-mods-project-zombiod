@@ -1,8 +1,8 @@
 # ChilaSeda Fix - Loot Tracker
 
-Local compatibility patch for Loot Tracker 2.0 on Project Zomboid Build 42. It handles only `IGUI_LootTracker_MyCar_LeftDays`.
+Local compatibility patch for Loot Tracker 2.0 on Project Zomboid Build 42. It handles `IGUI_LootTracker_MyCar_LeftDays` and `IGUI_LootTracker_MyCar_LeftHours`.
 
-Loot Tracker calls `getTextOrNull(key)` for this label and replaces `%1` itself. Build 42's Translator treats `%1` as a format token and reports a missing argument. The patch passes `%1` as the format argument, then leaves the placeholder for Loot Tracker's existing day-count formatter. Other Loot Tracker text keys continue through the original function.
+Loot Tracker calls `getTextOrNull(key)` without a format argument for these labels and replaces `%1` itself. Build 42's Translator treats `%1` as a format token and reports a missing argument. The patch passes `%1` as the format argument, then leaves the placeholder for Loot Tracker's existing day/hour formatter. Each key has its own cached translation or fallback; other text keys continue through the original function.
 
 The patch loads after `LootTrackerB42`. It does not modify the Workshop copy.
 
