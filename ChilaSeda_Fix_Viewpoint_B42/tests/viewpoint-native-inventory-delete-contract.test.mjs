@@ -58,6 +58,7 @@ print = function(message) logs[#logs + 1] = tostring(message) end
 UIFont = { Small = "small" }
 local translations = {
   ContextMenu_Drop = "Soltar",
+  ContextMenu_Grab = "Grab",
   UI_chat_Clear = "Limpiar",
   UI_ChilaSeda_DeleteItem_Button = "Eliminar",
 }
@@ -142,14 +143,45 @@ assert(deleteHit and deleteHit.grid == mainGrid, "the delete button must have a 
 local previousSelection = screen.selected
 contractStage = "confirmation-click"
 ViewpointInvScreen.click(screen, deleteHit)
-contractStage = "confirmation-result"
+contractStage = "confirmation-api-call-count"
+assert(#apiCalls == 1, "own-inventory request did not reach the confirmation helper")
+contractStage = "confirmation-selected-items"
 assert(#apiCalls == 1 and apiCalls[1].playerIndex == 0
     and #apiCalls[1].items == 2 and apiCalls[1].items[1] == itemA and apiCalls[1].items[2] == itemB,
   "the footer must pass only deduplicated selected stack items to the confirmation API")
+contractStage = "confirmation-source"
 assert(apiCalls[1].source == "viewpoint-native-inventory-footer")
+contractStage = "confirmation-clears-selection"
 assert(screen.selected ~= previousSelection and type(screen.selected) == "table",
   "selection clears after a confirmation dialog opens")
+contractStage = "confirmation-avoids-original-click"
 assert(originalClickCalls == 0, "the custom action must not fall through to the vanilla click dispatcher")
+
+nearbyGrid.selectedStacks = { selectedStack }
+buttons = {}
+nearbyGrid.hits = {}
+ViewpointInvGrid.footer(nearbyGrid, {}, view, nearbyGrid.selectedStacks, 200)
+table.sort(buttons, function(a, b) return a.x < b.x end)
+assert(buttons[1].label == "Limpiar" and buttons[2].label == "Eliminar" and buttons[3].label == "Grab",
+  "Delete must also appear between Clear and Grab in the nearby-container footer")
+deleteHit = nil
+for _, hit in ipairs(nearbyGrid.hits) do
+  if hit.target.kind == "chilaSedaDeleteSelected" then deleteHit = hit.target end
+end
+assert(deleteHit and deleteHit.grid == nearbyGrid, "nearby loot must have a native Viewpoint delete hit target")
+screen.selected = { [container] = { itemA = true, itemB = true } }
+local nearbyPreviousSelection = screen.selected
+contractStage = "nearby-click"
+ViewpointInvScreen.click(screen, deleteHit)
+contractStage = "nearby-api-call-count"
+assert(#apiCalls == 2 and apiCalls[2].items[1] == itemA and apiCalls[2].items[2] == itemB,
+  "nearby selected items must route through the same confirmation API")
+contractStage = "nearby-confirmation-source"
+assert(apiCalls[2].source == "viewpoint-native-inventory-footer-nearby",
+  "nearby deletion requests must identify their source in diagnostics")
+contractStage = "nearby-clears-selection"
+assert(screen.selected ~= nearbyPreviousSelection and type(screen.selected) == "table",
+  "nearby selection clears only after the confirmation dialog opens")
 
 local beforeTraceOff = #logs
 ChilaSedaViewpointNativeInventoryDeleteTraceEnabled = false
@@ -191,9 +223,15 @@ assert(screen.selected[container] ~= nil,
 for _ = 1, 40 do ViewpointInvScreen.click(screen, deleteHit) end
 assert(#logs <= 24, "Viewpoint native-delete traces must stop at 24 lines")
 
-ViewpointInvGrid.footer(nearbyGrid, {}, view, {}, 200)
-contractStage = "nearby-footer-rendered"
-assert(originalFooterCalls == 1, "the nearby/ground inventory footer must remain unchanged")
+nearbyGrid.selectedStacks = {}
+buttons = {}
+nearbyGrid.hits = {}
+ViewpointInvGrid.footer(nearbyGrid, {}, view, nearbyGrid.selectedStacks, 200)
+local nearbyEmptyButton
+for _, button in ipairs(buttons) do if button.label == "Eliminar" then nearbyEmptyButton = button end end
+contractStage = "nearby-empty-footer-rendered"
+assert(nearbyEmptyButton and nearbyEmptyButton.off, "nearby Delete must be disabled without selected items")
+assert(originalFooterCalls == 0, "both native inventory footers must use the selected-item footer")
 end)
 assert(ok, "contract failure at " .. contractStage .. ": " .. tostring(err))
 `;

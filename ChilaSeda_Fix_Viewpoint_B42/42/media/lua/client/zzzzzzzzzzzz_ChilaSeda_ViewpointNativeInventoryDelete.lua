@@ -52,7 +52,6 @@ end
 
 local originalFooter = grid.footer
 grid.footer = function(self, ui, view, chosen, y)
-    if not self.mine then return originalFooter(self, ui, view, chosen, y) end
     if type(chosen) ~= "table" or type(self.hits) ~= "table" or type(self.m) ~= "table" then
         trace("footer", "fallback", 0, "invalid-grid-state")
         return originalFooter(self, ui, view, chosen, y)
@@ -71,7 +70,7 @@ grid.footer = function(self, ui, view, chosen, y)
 
     local apiReady = deleteApi() ~= nil
     local buttons = {
-        { kind = "sendSelected", label = getText("ContextMenu_Drop"), strong = true },
+        { kind = "sendSelected", label = getText(self.mine and "ContextMenu_Drop" or "ContextMenu_Grab"), strong = true },
         { kind = DELETE_KIND, label = deleteLabel(), off = selectedCount == 0 or not apiReady },
         { kind = "clearSelected", label = getText("UI_chat_Clear") },
     }
@@ -95,17 +94,19 @@ end
 local originalClick = screen.click
 screen.click = function(self, hit)
     if not hit or hit.kind ~= DELETE_KIND then return originalClick(self, hit) end
-    if not hit.grid or not hit.grid.mine then
-        trace("click", "fallback", 0, "not-player-inventory")
+    if not hit.grid then
+        trace("click", "fallback", 0, "missing-inventory-grid")
         return
     end
 
-    local okStacks, stacks = pcall(data.chosen, hit.grid, self.selected or {})
+    local okStacks, stacks = pcall(function()
+        return data.chosen(hit.grid, self.selected or {})
+    end)
     if not okStacks or type(stacks) ~= "table" then
         trace("click", "fallback", 0, "selected-stacks-unavailable")
         return
     end
-    local okItems, items = pcall(data.items, stacks)
+    local okItems, items = pcall(function() return data.items(stacks) end)
     if not okItems or type(items) ~= "table" then
         trace("click", "fallback", 0, "selected-items-unavailable")
         return
@@ -120,9 +121,10 @@ screen.click = function(self, hit)
         trace("click", "fallback", #items, "delete-api-unavailable")
         return
     end
-    local ok, opened, result, selected = pcall(
-        helper.confirmSelectedInventoryItems, PLAYER, items, DELETE_SOURCE
-    )
+    local source = hit.grid.mine and DELETE_SOURCE or (DELETE_SOURCE .. "-nearby")
+    local ok, opened, result, selected = pcall(function()
+        return helper.confirmSelectedInventoryItems(PLAYER, items, source)
+    end)
     if not ok then
         trace("click", "fallback", #items, "delete-api-error")
         return

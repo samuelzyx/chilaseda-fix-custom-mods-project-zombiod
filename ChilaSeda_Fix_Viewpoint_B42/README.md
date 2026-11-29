@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.168
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.171
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.171 (local; Jill validation pending)
+
+- Extends the native Viewpoint `Eliminar` footer action to both the player's inventory and nearby loot containers, including floor items. It keeps the existing confirmation dialog, removes only the selected items from their original containers, and leaves the action disabled when there is no selection or the confirmation API is unavailable.
 
 ## Version 2.0.168 (local; Jill validation pending)
 
