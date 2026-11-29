@@ -10,6 +10,8 @@ local traceEvents = 0
 local callerTraces = 0
 local limitLogged = false
 local missingApiLogged = false
+if type(ChilaSedaDiagnosticTraceFocused) == "function"
+		and ChilaSedaDiagnosticTraceFocused() then return end
 
 local function safeMethod(object, methodName, ...)
 	if object == nil then return nil end

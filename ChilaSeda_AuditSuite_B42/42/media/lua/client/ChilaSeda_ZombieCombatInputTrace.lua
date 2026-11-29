@@ -22,6 +22,8 @@ local trace = {
 	rightMouseTrack = nil,
 	lastCtrlDown = false,
 }
+if type(ChilaSedaDiagnosticTraceFocused) == "function"
+		and ChilaSedaDiagnosticTraceFocused() then return end
 
 local function nowMs()
 	if type(getTimestampMs) == "function" then

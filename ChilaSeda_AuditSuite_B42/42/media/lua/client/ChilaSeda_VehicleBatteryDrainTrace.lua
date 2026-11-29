@@ -15,6 +15,8 @@ local Trace = {
 	finished = false,
 	fileFallbackLogged = false,
 }
+if type(ChilaSedaDiagnosticTraceFocused) == "function"
+		and ChilaSedaDiagnosticTraceFocused() then return end
 
 local function safeText(value)
 	if value == nil then return "na" end

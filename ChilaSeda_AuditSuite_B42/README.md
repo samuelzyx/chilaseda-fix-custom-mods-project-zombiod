@@ -52,6 +52,10 @@ Activa solo `ChilaSeda_AuditSuite_B42` en el perfil Jill. Los puentes Java estan
 
 La suite conserva archivos locales de diagnostico; no los subas con reportes publicos si contienen rutas o datos de tu equipo. Black Box no mide frame presentado, GPU, duracion exacta de cargas de chunk ni todas las pausas internas de Java. Las paginas de cada modulo explican campos ausentes y como leer los registros.
 
+## Enfoque temporal de diagnostico
+
+`ChilaSeda_Fix_Viewpoint_B42` puede activar `ChilaSedaDiagnosticTraceFocusMode` desde sus scripts compartidos. Cuando esta activo, Audit Suite no carga el Weight Monitor, Mod Memory Audit ni las trazas eventuales de combate, inventario y vehiculos. Error Magnifier permanece disponible. Cambia el indicador compartido a `false` y reinicia Project Zomboid para restaurar las herramientas.
+
 ---
 
 ### Otros enlaces

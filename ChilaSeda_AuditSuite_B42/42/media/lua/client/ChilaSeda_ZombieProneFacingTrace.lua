@@ -3,6 +3,8 @@ local PREFIX = "[ChilaSeda ZombieProneTrace]"
 local MAX_HITS_PER_SESSION = 16
 local LAST_TICK = 10
 local trace = { pending = {}, hits = 0, nextId = 0 }
+if type(ChilaSedaDiagnosticTraceFocused) == "function"
+		and ChilaSedaDiagnosticTraceFocused() then return end
 
 local function read(object, method, ...)
 	if object == nil then return false, nil end

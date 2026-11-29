@@ -1,3 +1,5 @@
+if type(ChilaSedaDiagnosticTraceFocused) == "function"
+        and ChilaSedaDiagnosticTraceFocused() then return end
 if ChilaSedaModMemoryAudit and ChilaSedaModMemoryAudit.started then return end
 
 local okManifest, manifest = pcall(require, "ChilaSeda_ModMemoryAuditManifest_B42")

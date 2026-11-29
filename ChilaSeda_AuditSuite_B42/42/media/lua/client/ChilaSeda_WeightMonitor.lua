@@ -1,5 +1,8 @@
 require "ISUI/ISPanel"
 
+if type(ChilaSedaDiagnosticTraceFocused) == "function"
+        and ChilaSedaDiagnosticTraceFocused() then return end
+
 ChilaSedaWeightMonitor = ChilaSedaWeightMonitor or {}
 local M = ChilaSedaWeightMonitor
 if M.installed then return end
