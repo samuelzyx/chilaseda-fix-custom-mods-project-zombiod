@@ -10,12 +10,30 @@ const luaPath = path.join(modRoot, "42/media/lua/client/ChilaSeda_ConfirmItemDel
 const lua = fs.readFileSync(luaPath, "utf8");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const readme = fs.readFileSync(path.join(modRoot, "README.md"), "utf8");
+const enUiPath = path.join(modRoot, "42/media/lua/shared/Translate/EN/UI.json");
+const esUiPath = path.join(modRoot, "42/media/lua/shared/Translate/ES/UI.json");
+
+function parseUniqueTranslationJson(filePath) {
+  const source = fs.readFileSync(filePath, "utf8");
+  const keys = [...source.matchAll(/^\s*"([^"\\]+)"\s*:/gm)].map((match) => match[1]);
+  assert.equal(new Set(keys).size, keys.length, `${filePath} contains duplicate translation keys`);
+  return JSON.parse(source);
+}
+
+test("native inventory delete button translations are valid and unique", () => {
+  const en = parseUniqueTranslationJson(enUiPath);
+  const es = parseUniqueTranslationJson(esUiPath);
+  assert.equal(en.UI_ChilaSeda_DeleteItem_Button, "Delete");
+  assert.equal(es.UI_ChilaSeda_DeleteItem_Button, "Eliminar");
+});
 
 test("fresh-food deletion batches mixed selected item types and removes only the confirmed selection", () => {
-  assert.match(modInfo, /^modversion=1\.0\.54$/m);
-  assert.match(readme, /^# ChilaSeda - Acciones Accesibles \(Build 42\) 1\.0\.54$/m);
+  assert.match(modInfo, /^modversion=1\.0\.56$/m);
+  assert.match(readme, /^# ChilaSeda - Acciones Accesibles \(Build 42\) 1\.0\.56$/m);
   assert.match(lua, /local TRACE_FOOD_DELETE = true/);
   assert.match(lua, /MAX_FOOD_DELETE_TRACE_LINES = 32/);
+  assert.match(lua, /function M\.confirmSelectedInventoryItems\(playerIndex, items, source\)/);
+  assert.match(lua, /MAX_NATIVE_DELETE_TRACE_LINES = 24/);
   assert.match(lua, /reason=" \.\. tostring\(reason or "-"\)/);
 
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
@@ -235,6 +253,49 @@ confirmGeneric(genericOption)
 assert(genericFresh.container == nil and genericSkull.container == nil,
   "the general delete option must remove both the brain and normal skull")
 
+local nativeContainer = makeContainer("inventory")
+setPlayerInventory(nativeContainer)
+local nativeA = makeNormalItem(nativeContainer, "Native delete A", "Base.NativeA")
+local nativeB = makeNormalItem(nativeContainer, "Native delete B", "Base.NativeB")
+local opened, requestResult, requested = ChilaSedaConfirmItemDelete.confirmSelectedInventoryItems(
+  0, { nativeA, nativeB, nativeA }, "viewpoint-native-inventory-footer")
+assert(opened and requestResult == "confirmation-open" and requested == 2,
+  "the public native-inventory API must deduplicate selected items and open confirmation")
+local firstDialog = lastDialog
+local duplicateRequest, duplicateReason, duplicateCount =
+  ChilaSedaConfirmItemDelete.confirmSelectedInventoryItems(0, { nativeA, nativeB }, "second-click")
+assert(not duplicateRequest and duplicateReason == "dialog-active" and duplicateCount == 2
+    and lastDialog == firstDialog,
+  "a second request must not replace an active confirmation dialog")
+firstDialog.callback(firstDialog.target, { internal = "NO" })
+assert(nativeA.container == nativeContainer and nativeB.container == nativeContainer,
+  "canceling native inventory deletion must preserve selected items")
+
+local confirmed, confirmResult, confirmedCount =
+  ChilaSedaConfirmItemDelete.confirmSelectedInventoryItems(0, { nativeA, nativeB }, "viewpoint-native-inventory-footer")
+assert(confirmed and confirmResult == "confirmation-open" and confirmedCount == 2)
+lastDialog.callback(lastDialog.target, { internal = "YES" })
+assert(nativeA.container == nil and nativeB.container == nil,
+  "confirming native inventory deletion must remove only the normalized selection")
+
+local emptyRequest, emptyReason, emptyCount =
+  ChilaSedaConfirmItemDelete.confirmSelectedInventoryItems(0, {}, "viewpoint-native-inventory-footer")
+assert(not emptyRequest and emptyReason == "empty-selection" and emptyCount == 0,
+  "the native-inventory API must not open a dialog for an empty selection")
+
+local unavailableContainer = makeContainer("inventory")
+setPlayerInventory(unavailableContainer)
+local unavailableItem = makeNormalItem(unavailableContainer, "Unavailable dialog", "Base.Unavailable")
+getCore = function() return nil end
+local unavailable, unavailableReason, unavailableCount =
+  ChilaSedaConfirmItemDelete.confirmSelectedInventoryItems(0, { unavailableItem }, "viewpoint-native-inventory-footer")
+assert(not unavailable and unavailableReason == "confirmation-unavailable" and unavailableCount == 1
+    and unavailableItem.container == unavailableContainer,
+  "the native-inventory API must leave items intact when confirmation cannot be created")
+getCore = function()
+  return { getScreenWidth = function() return 1920 end, getScreenHeight = function() return 1080 end }
+end
+
 local changed = makeContainer("inventory")
 setPlayerInventory(changed)
 local changedItem = makeFood(changed, "Changing food", "Base.Food", "fresh")
@@ -305,7 +366,13 @@ local traceItem = makeFood(traceContainer, "Trace food", "Base.Food", "fresh")
 for _ = 1, 64 do
   callbacks.inventory[2](0, makeContext(), { { items = { traceItem } } })
 end
-assert(#logs == 33, "food-delete traces must stop at 32 lines plus the one load message")
+local foodTraceLines, nativeTraceLines = 0, 0
+for _, line in ipairs(logs) do
+  if line:find("food-delete event=", 1, true) then foodTraceLines = foodTraceLines + 1 end
+  if line:find("native-inventory-delete event=", 1, true) then nativeTraceLines = nativeTraceLines + 1 end
+end
+assert(foodTraceLines == 32, "food-delete traces must stop at 32 lines")
+assert(nativeTraceLines <= 24, "native-inventory-delete traces must stay within their 24-line cap")
 `;
     const fixturePath = path.join(tempDir, "food-delete-selected-batch.lua");
     fs.writeFileSync(fixturePath, fixture, "utf8");

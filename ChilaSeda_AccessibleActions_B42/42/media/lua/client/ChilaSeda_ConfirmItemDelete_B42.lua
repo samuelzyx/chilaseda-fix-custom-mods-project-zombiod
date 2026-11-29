@@ -12,6 +12,20 @@ local nextNotificationAt = 0
 local TRACE_FOOD_DELETE = true
 local MAX_FOOD_DELETE_TRACE_LINES = 32
 local foodDeleteTraceCount = 0
+local MAX_NATIVE_DELETE_TRACE_LINES = 24
+local nativeDeleteTraceCount = 0
+M.nativeInventoryDeleteTraceEnabled = M.nativeInventoryDeleteTraceEnabled ~= false
+
+local function traceNativeInventoryDelete(event, result, source, selected, reason)
+    if M.nativeInventoryDeleteTraceEnabled == false
+            or nativeDeleteTraceCount >= MAX_NATIVE_DELETE_TRACE_LINES then return end
+    nativeDeleteTraceCount = nativeDeleteTraceCount + 1
+    print(TAG .. "native-inventory-delete event=" .. tostring(event)
+        .. " result=" .. tostring(result)
+        .. " source=" .. tostring(source or "-")
+        .. " selected=" .. tostring(selected or 0)
+        .. " reason=" .. tostring(reason or "-"))
+end
 
 local function traceFoodDelete(event, category, entries, removed, reason)
     if not TRACE_FOOD_DELETE or foodDeleteTraceCount >= MAX_FOOD_DELETE_TRACE_LINES then return end
@@ -301,6 +315,26 @@ local function askToDelete(playerIndex, entries, category)
     activeDialog:addToUIManager()
     activeDialog:setAlwaysOnTop(true)
     activeDialog:bringToTop()
+end
+
+function M.confirmSelectedInventoryItems(playerIndex, items, source)
+    local entries = getSelectedItems(items)
+    if activeDialog then
+        traceNativeInventoryDelete("request", "skipped", source, #entries, "dialog-active")
+        return false, "dialog-active", #entries
+    end
+    if #entries == 0 then
+        traceNativeInventoryDelete("request", "skipped", source, 0, "empty-selection")
+        return false, "empty-selection", 0
+    end
+
+    askToDelete(playerIndex or 0, entries)
+    if activeDialog then
+        traceNativeInventoryDelete("request", "confirmation-open", source, #entries)
+        return true, "confirmation-open", #entries
+    end
+    traceNativeInventoryDelete("request", "fallback", source, #entries, "confirmation-unavailable")
+    return false, "confirmation-unavailable", #entries
 end
 
 local function onDeleteOption(playerIndex, entries)

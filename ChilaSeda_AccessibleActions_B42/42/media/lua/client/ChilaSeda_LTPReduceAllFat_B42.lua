@@ -20,9 +20,11 @@ if not ltpStateOK or not ltpActive then
 end
 
 RecipeCodeOnCreate = RecipeCodeOnCreate or {}
+local TRACE_LTP_FAT_DIAGNOSTICS = true
+local MAX_LTP_FAT_TRACE_LINES = 32
 local renderTraceCount = 0
 local function traceReduction(message)
-	if renderTraceCount >= 32 then return end
+	if not TRACE_LTP_FAT_DIAGNOSTICS or renderTraceCount >= MAX_LTP_FAT_TRACE_LINES then return end
 	renderTraceCount = renderTraceCount + 1
 	print("[ChilaSeda_LTPFatRendering] " .. message)
 end
@@ -168,6 +170,39 @@ local function isRottenReductionInput(item)
         and instanceof(item, "Food") and item:isRotten()
 end
 
+local function addRecipeContainer(containers, container)
+    if not containers or not container then return end
+
+    local containsOK, contains = pcall(function()
+        return containers:contains(container)
+    end)
+    if containsOK and contains then return end
+
+    pcall(function() containers:add(container) end)
+end
+
+local function recipeContainers(character, item)
+    local containers
+    local okContainers, result = pcall(function()
+        return ISInventoryPaneContextMenu.getContainers(character)
+    end)
+    if okContainers then containers = result end
+
+    if not containers and ArrayList then
+        local okNew, newContainers = pcall(function() return ArrayList.new() end)
+        if okNew then containers = newContainers end
+    end
+    if not containers then return nil end
+
+    local okInventory, inventory = pcall(function() return character:getInventory() end)
+    if okInventory then addRecipeContainer(containers, inventory) end
+
+    local okItemContainer, itemContainer = pcall(function() return item:getContainer() end)
+    if okItemContainer then addRecipeContainer(containers, itemContainer) end
+
+    return containers
+end
+
 -- Vanilla builds the individual recipe options from this list. Filter only
 -- LTP's fat recipes for rotten selected meat, leaving every other recipe intact.
 local previousDynamicRecipeMenu = ISInventoryPaneContextMenu.addNewCraftingDynamicalContextMenu
@@ -202,7 +237,13 @@ local function queueAll(item, recipe, playerNum)
 
     local logic = HandcraftLogic.new(character, nil, nil)
     logic:setIsoObject(logic:findCraftSurface(character, 2))
-    logic:setContainers(ISInventoryPaneContextMenu.getContainers(character, item))
+    local containers = recipeContainers(character, item)
+    if not containers then
+        traceReduction("stage=queue result=skipped input=" .. tostring(item:getFullType())
+            .. " fallback=recipe-containers-unavailable")
+        return
+    end
+    logic:setContainers(containers)
     logic:setRecipeFromContextClick(recipe, item)
 
     local quantity = math.max(0, math.floor(tonumber(logic:getPossibleCraftCount(true)) or 0))
@@ -230,15 +271,24 @@ local function addReduceAllOption(playerNum, context, entries)
     local character = getSpecificPlayer(playerNum)
     if not character or not entries then return end
 
-    local containers = ISInventoryPaneContextMenu.getContainers(character)
     for _, entry in ipairs(entries) do
         local item = instanceof(entry, "InventoryItem") and entry
             or (type(entry) == "table" and entry.items and entry.items[1])
-        local recipeName = item and RECIPE_BY_INPUT[item:getFullType()]
+        local itemType = item and item:getFullType()
+        local recipeName = itemType and RECIPE_BY_INPUT[itemType]
+        local alwaysShowTarget = itemType == "Base.Beef" or itemType == "Base.PorkChop"
         if recipeName and not isRottenReductionInput(item) then
             local recipe = getScriptManager():getCraftRecipe("Base." .. recipeName)
             local valid = false
-            if recipe and HandcraftLogic then
+            local fallback = "recipe-not-craftable"
+            local containers = recipeContainers(character, item)
+            if not recipe then
+                fallback = "recipe-unavailable"
+            elseif not HandcraftLogic then
+                fallback = "handcraft-logic-unavailable"
+            elseif not containers then
+                fallback = "recipe-containers-unavailable"
+            else
                 local ok, canPerform = pcall(function()
                     local logic = HandcraftLogic.new(character, nil, nil)
                     logic:setIsoObject(logic:findCraftSurface(character, 2))
@@ -247,14 +297,30 @@ local function addReduceAllOption(playerNum, context, entries)
                     return logic:canPerformCurrentRecipe()
                 end)
                 valid = ok and canPerform == true
+                if not ok then fallback = "recipe-eligibility-error" end
             end
-            if valid then
+
+            if valid or alwaysShowTarget then
                 local option = context:addOptionOnTop("Reducir todas las grasas disponibles", item,
                     queueAll, recipe, playerNum)
+                if option and not valid then option.notAvailable = true end
                 setCookingPotIcon(option)
                 ChilaSedaFoodMenuOrder.move(context, option)
+                local calories = "unavailable"
+                local okCalories, value = pcall(function() return item:getCalories() end)
+                if okCalories then calories = tostring(value) end
+                traceReduction("stage=menu result=" .. (valid and "ready" or "disabled")
+                    .. " item=" .. tostring(itemType) .. " recipe=" .. tostring(recipeName)
+                    .. " calories=" .. calories .. " fallback=" .. (valid and "none" or fallback))
                 return
             end
+            if alwaysShowTarget then
+                traceReduction("stage=menu result=skipped item=" .. tostring(itemType)
+                    .. " fallback=option-not-added")
+            end
+        elseif itemType == "Base.Beef" or itemType == "Base.PorkChop" then
+            traceReduction("stage=menu result=skipped item=" .. tostring(itemType)
+                .. " fallback=rotten-input")
         end
     end
 end

@@ -1,4 +1,13 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.54
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.56
+
+## Version 1.0.56
+
+- Exposes the existing selected-item deletion confirmation for Viewpoint's native inventory footer. It normalizes and deduplicates the selected items, keeps the existing container and equipment checks, and reports bounded request outcomes through `ChilaSedaConfirmItemDelete.nativeInventoryDeleteTraceEnabled`.
+- Adds a short localized `Delete` / `Eliminar` label for that native action.
+
+## Version 1.0.55
+
+- Keeps the fat reduction option visible for `Base.Beef` and `Base.PorkChop`, and includes the selected meat's container when checking the native recipe requirements. Low calories do not hide the option. It is disabled when the recipe cannot currently be performed, and bounded diagnostics can be toggled with `TRACE_LTP_FAT_DIAGNOSTICS` in `42/media/lua/client/ChilaSeda_LTPReduceAllFat_B42.lua`.
 
 ## Version 1.0.54
 

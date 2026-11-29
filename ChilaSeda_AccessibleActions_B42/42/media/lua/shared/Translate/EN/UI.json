@@ -1,4 +1,5 @@
 {
+    "UI_ChilaSeda_DeleteItem_Button": "Delete",
     "UI_ChilaSeda_DeleteItem_OptionOne":  "Delete item permanently...",
     "UI_ChilaSeda_DeleteItem_OptionMany":  "Delete selected items permanently (%1)...",
     "UI_ChilaSeda_DeleteItem_ConfirmOne":  "Permanently delete %1? This cannot be undone.",

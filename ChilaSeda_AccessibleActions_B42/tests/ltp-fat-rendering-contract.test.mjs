@@ -51,7 +51,7 @@ test("LTP fat routes use the exact rabbit and pork inputs and preserve native po
   assert.match(luaSource, /fallback=source-not-found/);
   assert.match(luaSource, /fallback=output-write-failed/);
   assert.match(luaSource, /stage=install result=ready/);
-  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.54[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
+  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.56[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
 });
 
 test("recipe translations parse and contain unique names in English and Spanish", () => {
@@ -63,7 +63,7 @@ test("recipe translations parse and contain unique names in English and Spanish"
   assert.equal(en.ChilaSedaReducePorkChopLard, "Render pork chop into lard");
 });
 
-test("Kahlua executes the fat callbacks and records success and fallback outcomes", () => {
+test("Kahlua renders low-calorie beef and pork chop options while retaining craft requirements", () => {
   const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
@@ -74,14 +74,74 @@ test("Kahlua executes the fat callbacks and records success and fallback outcome
     execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harnessSource]);
 
     const prelude = `local traces = {}
+local menuCallbacks = {}
+local queuedBatches = {}
+local currentPlayer = nil
+local playerInventory = nil
+local visibleContainers = nil
+local menuRecipes = {}
 print = function(message) traces[#traces + 1] = message end
 require = function(_) end
 ChilaSedaAccessibleActions = { isModActive = function(id) return id == "LongTermPreservationExtended" end }
 RecipeCodeOnCreate = {}
 ISBaseTimedAction = { derive = function(self, name) return {} end, stop = function(self) end }
-ISInventoryPaneContextMenu = { addNewCraftingDynamicalContextMenu = function() end }
-Events = { OnFillInventoryObjectContextMenu = { Add = function(_) end } }
-instanceof = function(item, className) return item and item.kind == className end
+ISInventoryPaneContextMenu = {
+    addNewCraftingDynamicalContextMenu = function() end,
+    getContainers = function(_) return visibleContainers end,
+}
+getSpecificPlayer = function(_) return currentPlayer end
+getScriptManager = function()
+    return {
+        getCraftRecipe = function(self, recipeName) return menuRecipes[recipeName] end,
+        FindItem = function() return nil end,
+    }
+end
+local function makeContainerList(items)
+    local result = { items = items or {} }
+    function result:contains(item)
+        for _, value in ipairs(self.items) do if value == item then return true end end
+        return false
+    end
+    function result:add(item) self.items[#self.items + 1] = item end
+    return result
+end
+HandcraftLogic = {
+    new = function(player)
+        local logic = { player = player }
+        function logic:findCraftSurface() return nil end
+        function logic:setIsoObject(value) self.isoObject = value end
+        function logic:setContainers(value) self.containers = value end
+        function logic:setRecipeFromContextClick(recipe, item)
+            self.recipe, self.item = recipe, item
+        end
+        function logic:canPerformCurrentRecipe()
+            if not self.item or self.item.rotten or not self.containers then return false end
+            if not self.containers:contains(playerInventory)
+                or not self.containers:contains(self.item.container) then return false end
+            local hasKnife, hasPot = false, false
+            for _, candidate in ipairs(playerInventory.items) do
+                if candidate.fullType == "Base.KitchenKnife" then hasKnife = true end
+                if candidate.fullType == "Base.Pot" then hasPot = true end
+            end
+            return hasKnife and hasPot
+        end
+        function logic:getPossibleCraftCount(_) return self:canPerformCurrentRecipe() and 1 or 0 end
+        return logic
+    end,
+}
+ChilaSedaFoodMenuOrder = { move = function() end }
+ChilaSedaAccessibleConsolidation = {
+    queueHandcraftBatch = function(player, logic, quantity)
+        queuedBatches[#queuedBatches + 1] = { player = player, logic = logic, quantity = quantity }
+        return true
+    end,
+}
+Events = { OnFillInventoryObjectContextMenu = { Add = function(callback)
+    menuCallbacks[#menuCallbacks + 1] = callback
+end } }
+instanceof = function(item, className)
+    return item and (item.kind == className or (className == "InventoryItem" and item.kind == "Food"))
+end
 ZombRandFloat = function(minimum, maximum) return (minimum + maximum) / 2 end
 `;
     const contract = `local function collection(items)
@@ -94,6 +154,9 @@ local function food(fullType, calories, carbs, lipids, proteins, hunger)
     local item = { kind = "Food", fullType = fullType, calories = calories,
         carbs = carbs, lipids = lipids, proteins = proteins, hunger = hunger }
     function item:getFullType() return self.fullType end
+    function item:getContainer() return self.container end
+    function item:getDisplayName() return self.fullType end
+    function item:isRotten() return self.rotten == true end
     function item:getCalories() return self.calories end
     function item:getCarbohydrates() return self.carbs end
     function item:getLipids() return self.lipids end
@@ -148,6 +211,73 @@ local fallbackFat = food("Base.Fat", 0, 0, 0, 0, 0)
 RecipeCodeOnCreate.ChilaSedaReduceDeadRabbitFat(recipeData(rabbit, fallbackFat), nil)
 assert(math.abs(fallbackFat.calories - 75) < 0.0001)
 assert(hasTrace("fallback=random-api-unavailable"))
+
+local knife = { fullType = "Base.KitchenKnife" }
+local pot = { fullType = "Base.Pot" }
+playerInventory = { items = { knife, pot } }
+function playerInventory:getItems() return collection(self.items) end
+currentPlayer = { getInventory = function() return playerInventory end }
+visibleContainers = makeContainerList({})
+menuRecipes = {
+    ["Base.ReduceTallow"] = { name = "ReduceTallow" },
+    ["Base.ChilaSedaReducePorkChopLard"] = { name = "ChilaSedaReducePorkChopLard" },
+}
+local function menuContext()
+    local context = { options = {} }
+    function context:addOptionOnTop(name, target, onSelect, recipe, playerNum)
+        local option = { name = name, target = target, onSelect = onSelect,
+            param1 = recipe, param2 = playerNum }
+        self.options[#self.options + 1] = option
+        return option
+    end
+    return context
+end
+local function menuItem(fullType, calories)
+    local item = food(fullType, calories, 0, 0, 0, -1)
+    item.container = { items = { item } }
+    return item
+end
+assert(#menuCallbacks == 1, "local fat menu callback registered")
+local lowCalorieBeef = menuItem("Base.Beef", 1)
+local beefContext = menuContext()
+menuCallbacks[1](0, beefContext, { lowCalorieBeef })
+assert(#beefContext.options == 1 and beefContext.options[1].notAvailable ~= true,
+    "low-calorie beef shows an enabled reduction option when required tools are available")
+assert(hasTrace("stage=menu result=ready item=Base.Beef recipe=ReduceTallow calories=1"))
+beefContext.options[1].onSelect(beefContext.options[1].target,
+    beefContext.options[1].param1, beefContext.options[1].param2)
+assert(#queuedBatches == 1 and queuedBatches[1].quantity == 1,
+    "beef option queues the native reduction recipe")
+
+local lowCaloriePorkChop = menuItem("Base.PorkChop", 2)
+local porkChopContext = menuContext()
+menuCallbacks[1](0, porkChopContext, { lowCaloriePorkChop })
+assert(#porkChopContext.options == 1 and porkChopContext.options[1].notAvailable ~= true,
+    "low-calorie pork chop shows an enabled reduction option when required tools are available")
+assert(hasTrace("stage=menu result=ready item=Base.PorkChop recipe=ChilaSedaReducePorkChopLard calories=2"))
+porkChopContext.options[1].onSelect(porkChopContext.options[1].target,
+    porkChopContext.options[1].param1, porkChopContext.options[1].param2)
+assert(#queuedBatches == 2 and queuedBatches[2].quantity == 1,
+    "pork chop option queues the local lard recipe")
+
+local rottenBeef = menuItem("Base.Beef", 1)
+rottenBeef.rotten = true
+local rottenContext = menuContext()
+menuCallbacks[1](0, rottenContext, { rottenBeef })
+assert(#rottenContext.options == 0, "rotten inputs remain excluded")
+assert(hasTrace("stage=menu result=skipped item=Base.Beef fallback=rotten-input"))
+
+playerInventory.items = { knife }
+local missingPotContext = menuContext()
+menuCallbacks[1](0, missingPotContext, { menuItem("Base.Beef", 1) })
+assert(#missingPotContext.options == 1 and missingPotContext.options[1].notAvailable == true,
+    "requested meat option remains visible but disabled when a required pot is missing")
+assert(#queuedBatches == 2, "disabled option does not queue crafting")
+local traceCount = 0
+for _, line in ipairs(traces) do
+    if line:find("[ChilaSeda_LTPFatRendering] ", 1, true) then traceCount = traceCount + 1 end
+end
+assert(traceCount <= 32, "LTP fat diagnostics remain bounded")
 `;
     const contractPath = path.join(tempDir, "ltp-fat-rendering-contract.lua");
     fs.writeFileSync(contractPath, `${prelude}\n${luaSource}\n${contract}`, "utf8");

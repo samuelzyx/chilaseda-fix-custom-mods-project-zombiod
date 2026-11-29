@@ -1,4 +1,5 @@
 {
+    "UI_ChilaSeda_DeleteItem_Button": "Eliminar",
     "UI_ChilaSeda_DeleteItem_ConfirmOne":  "Estas seguro de que deseas eliminar %1?",
     "UI_ChilaSeda_DeleteItem_ConfirmMany":  "Estas seguro de que deseas eliminar %1 objetos?",
     "UI_ChilaSeda_DeleteItem_OptionOne":  "Eliminar objeto",

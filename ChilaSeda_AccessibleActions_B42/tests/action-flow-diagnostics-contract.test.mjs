@@ -17,7 +17,7 @@ test("action traces correlate lifecycle events and aggregate repeated water-fill
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
   const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  assert.match(modInfo, /^modversion=1\.0\.54$/m);
+  assert.match(modInfo, /^modversion=1\.0\.56$/m);
   assert.match(fs.readFileSync(luaPath, "utf8"), /getLuaStackTraceStrings/);
   assert.match(fs.readFileSync(luaPath, "utf8"), /TRACE_WEAR_FLOW = true/);
   assert.match(fs.readFileSync(luaPath, "utf8"), /local TRACE_WATER_DIAGNOSTICS = true/);
