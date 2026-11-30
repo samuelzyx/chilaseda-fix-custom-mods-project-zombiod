@@ -1,4 +1,4 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.12
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.13
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Cambios en 1.5.13 (local; validacion Jill pendiente)
+
+- Repara caracteres de reemplazo en nombres de Lay's y mensajes de Check Around usando caracteres UTF-8 literales; conserva la eñe y evita las tildes de vocal que Chila pidio retirar.
 
 ## Cambios en 1.5.12 (local; validacion Jill pendiente)
 

@@ -47,7 +47,12 @@ test("Spanish translation values use no accented vowels", () => {
   });
   const files = roots.flatMap(filesUnder);
   for (const file of files) {
-    const source = fs.readFileSync(file, "utf8");
+    const bytes = fs.readFileSync(file);
+    const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    assert.ok(!source.includes("\uFFFD"), `${path.basename(file)} contains a replacement character`);
+    if (path.basename(file) === "ItemName.json") {
+      assert.doesNotMatch(source, /\\u[0-9a-f]{4}/i, "ItemName.json should use literal UTF-8 characters");
+    }
     if (file.endsWith(".json")) {
       assert.deepEqual(duplicateKeys(source), [], `${path.basename(file)} has duplicate keys`);
       for (const [key, value] of Object.entries(JSON.parse(source))) {
