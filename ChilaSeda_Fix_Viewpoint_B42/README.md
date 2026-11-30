@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.172
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.173
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.173 (local; Jill validation pending)
+
+- Keeps Mirage's last valid detached appearance snapshot active in Viewpoint's normal world render while Mirage waits for a replacement snapshot after a clothing change. The handoff runs only on `OnClothingUpdated`, reuses Mirage's existing source signature, and leaves capture retries, the inventory preview bridge, and physical weight accounting unchanged.
 
 ## Version 2.0.172 (local; Jill validation pending)
 
