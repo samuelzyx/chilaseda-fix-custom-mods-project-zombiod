@@ -49,7 +49,7 @@ test("Spanish translation values use no accented vowels", () => {
   for (const file of files) {
     const bytes = fs.readFileSync(file);
     const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    assert.ok(!source.includes("\uFFFD"), `${path.basename(file)} contains a replacement character`);
+    assert.ok(!source.includes("�"), `${path.basename(file)} contains a replacement character`);
     if (path.basename(file) === "ItemName.json") {
       assert.doesNotMatch(source, /\\u[0-9a-f]{4}/i, "ItemName.json should use literal UTF-8 characters");
     }
@@ -57,14 +57,14 @@ test("Spanish translation values use no accented vowels", () => {
       assert.deepEqual(duplicateKeys(source), [], `${path.basename(file)} has duplicate keys`);
       for (const [key, value] of Object.entries(JSON.parse(source))) {
         if (typeof value === "string") {
-          assert.doesNotMatch(value, /[\u00e1\u00e9\u00ed\u00f3\u00fa\u00c1\u00c9\u00cd\u00d3\u00da]/, `${path.basename(file)}:${key}`);
+          assert.doesNotMatch(value, /[áéíóúÁÉÍÓÚ]/, `${path.basename(file)}:${key}`);
         }
       }
     } else {
       for (const [index, line] of source.split(/\r?\n/).entries()) {
         const value = line.match(/=\s*"([^"]*)"/)?.[1];
         if (value !== undefined) {
-          assert.doesNotMatch(value, /[\u00e1\u00e9\u00ed\u00f3\u00fa\u00c1\u00c9\u00cd\u00d3\u00da]/, `${path.basename(file)}:${index + 1}`);
+          assert.doesNotMatch(value, /[áéíóúÁÉÍÓÚ]/, `${path.basename(file)}:${index + 1}`);
         }
       }
     }
