@@ -35,15 +35,46 @@ test("all audited translation catalogs parse and contain no duplicate keys", () 
   }
 });
 
+test("Spanish translation values use no accented vowels", () => {
+  const roots = [
+    translateRoot,
+    path.join(modRoot, "TraduccionesManuales"),
+  ];
+  const filesUnder = root => fs.readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(root, entry.name);
+    if (entry.isDirectory()) return filesUnder(file);
+    return [".json", ".txt"].includes(path.extname(entry.name)) ? [file] : [];
+  });
+  const files = roots.flatMap(filesUnder);
+  for (const file of files) {
+    const source = fs.readFileSync(file, "utf8");
+    if (file.endsWith(".json")) {
+      assert.deepEqual(duplicateKeys(source), [], `${path.basename(file)} has duplicate keys`);
+      for (const [key, value] of Object.entries(JSON.parse(source))) {
+        if (typeof value === "string") {
+          assert.doesNotMatch(value, /[\u00e1\u00e9\u00ed\u00f3\u00fa\u00c1\u00c9\u00cd\u00d3\u00da]/, `${path.basename(file)}:${key}`);
+        }
+      }
+    } else {
+      for (const [index, line] of source.split(/\r?\n/).entries()) {
+        const value = line.match(/=\s*"([^"]*)"/)?.[1];
+        if (value !== undefined) {
+          assert.doesNotMatch(value, /[\u00e1\u00e9\u00ed\u00f3\u00fa\u00c1\u00c9\u00cd\u00d3\u00da]/, `${path.basename(file)}:${index + 1}`);
+        }
+      }
+    }
+  }
+});
+
 test("catalog coverage and corrected English labels are present", () => {
   const igUi = JSON.parse(fs.readFileSync(catalogPath("IG_UI"), "utf8"));
   const ui = JSON.parse(fs.readFileSync(catalogPath("UI"), "utf8"));
   const contextMenu = JSON.parse(fs.readFileSync(catalogPath("ContextMenu"), "utf8"));
   const language = JSON.parse(fs.readFileSync(catalogPath("language"), "utf8"));
-  assert.equal(igUi.IGUI_SNT_DR_Yes, "Sí");
+  assert.equal(igUi.IGUI_SNT_DR_Yes, "Si");
   assert.equal(igUi.IGUI_VehicleName86fordE150slide, "'86 Ford Econoline E-150 con puerta corrediza");
   assert.equal(ui.UI_equipment_options_clean_header, "Encabezado limpio");
-  assert.equal(contextMenu.ContextMenu_MinimalDisplayBars_menu, "Menú");
+  assert.equal(contextMenu.ContextMenu_MinimalDisplayBars_menu, "Menu");
   assert.equal(language.language_name, "Español");
 });
 
@@ -55,6 +86,17 @@ test("Animal Remaster Canada goose egg has a Spanish ItemName entry", () => {
     false,
     "ItemName.json keys use the full type without the ItemName_ prefix",
   );
+});
+
+test("Authentic Z desert utility belts use the active item's namespace", () => {
+  const itemNames = JSON.parse(fs.readFileSync(catalogPath("ItemName"), "utf8"));
+  for (const item of ["Bag_UtilityBeltDesert", "Bag_UtilityBeltDesert_Loose"]) {
+    const fullType = `AuthenticZClothing.${item}`;
+    assert.equal(itemNames[fullType], "Cinturon de utilidad del desierto");
+    assert.equal(itemNames[`ItemName_${fullType}`], "Cinturon de utilidad del desierto");
+    assert.equal(itemNames[`AuthenticZLite.${item}`], undefined);
+    assert.equal(itemNames[`ItemName_AuthenticZLite.${item}`], undefined);
+  }
 });
 
 test("literal percent signs survive translation formatting", () => {
@@ -100,7 +142,7 @@ test("cooking labels parse cleanly in Spanish and English without duplicate keys
     IGUI_ChilaSeda_CookingRemaining: ["Cocinando: %d min restantes", "Cooking: %d min remaining"],
     IGUI_ChilaSeda_CookingPaused: ["Pausado: %d min restantes", "Paused: %d min remaining"],
     IGUI_ChilaSeda_CookingReady: ["Listo para retirar", "Ready to take off heat"],
-    IGUI_ChilaSeda_BurningRemaining: ["Quemándose: %d min para quemarse", "Burning: %d min until burnt"],
+    IGUI_ChilaSeda_BurningRemaining: ["Quemandose: %d min para quemarse", "Burning: %d min until burnt"],
     IGUI_ChilaSeda_CookingBurnt: ["Quemado", "Burnt"],
   };
   for (const [language, index] of [["ES", 0], ["EN", 1]]) {

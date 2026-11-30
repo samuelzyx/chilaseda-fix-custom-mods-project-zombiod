@@ -25,7 +25,7 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 const categories = [
   ["Weapons", "Armas"],
-  ["Ammunition", "Munición"],
+  ["Ammunition", "Municion"],
   ["Equipment", "Equipo"],
   ["Medical", "Medicina"],
   ["Food and drink", "Comida y bebida"],

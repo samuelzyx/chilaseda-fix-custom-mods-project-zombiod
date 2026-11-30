@@ -27,13 +27,13 @@ const viewpointEnglishPath = path.join(
 
 const translations = {
   IGUI_Viewpoint_AddJunk: "Marcar como basura",
-  IGUI_Viewpoint_CancelAction: "Cancelar acción",
+  IGUI_Viewpoint_CancelAction: "Cancelar accion",
   IGUI_Viewpoint_Choose: "Elegir",
   IGUI_Viewpoint_Click: "Clic",
   IGUI_Viewpoint_CloseDetails: "Cerrar detalles",
   IGUI_Viewpoint_CtlAcross: "Transferir",
   IGUI_Viewpoint_CtlActions: "Acciones",
-  IGUI_Viewpoint_CtlAdd: "Agregar a la selección",
+  IGUI_Viewpoint_CtlAdd: "Agregar a la seleccion",
   IGUI_Viewpoint_CtlEquip: "Equipar",
   IGUI_Viewpoint_CtlMove: "Mover",
   IGUI_Viewpoint_CtlSplit: "Dividir",
@@ -52,7 +52,7 @@ const translations = {
   IGUI_Viewpoint_Junk: "Basura",
   IGUI_Viewpoint_KeyAlt: "Alt",
   IGUI_Viewpoint_KeyCtrl: "Ctrl",
-  IGUI_Viewpoint_KeyShift: "Mayús",
+  IGUI_Viewpoint_KeyShift: "Mayus",
   IGUI_Viewpoint_Locked: "Bloqueado",
   IGUI_Viewpoint_MoveFree: "libre: %1",
   IGUI_Viewpoint_OneItem: "1 objeto",
@@ -79,7 +79,7 @@ const translations = {
   IGUI_Viewpoint_Unchoose: "Deseleccionar",
   IGUI_Viewpoint_Unfold: "Desplegar",
   IGUI_Viewpoint_Vicinity: "Alrededores",
-  IGUI_Viewpoint_Wheel: "Rueda del ratón",
+  IGUI_Viewpoint_Wheel: "Rueda del raton",
   IGUI_invpage_Loot_all: "Tomar todo",
 };
 
@@ -140,9 +140,9 @@ test("Viewpoint settings IGUI keys are in the catalog Project Zomboid actually r
   for (const [label, expected] of [
     ["Options", "Opciones"],
     ["UI", "Interfaz"],
-    ["Graphics", "Gráficos"],
+    ["Graphics", "Graficos"],
     ["Inventory screen", "Pantalla de inventario"],
-    ["Loot menu", "Menú de botín"],
+    ["Loot menu", "Menu de botin"],
     ["HUD", "HUD"],
     ["Fishing", "Pesca"],
     ["Vanilla UI", "Interfaz original"],

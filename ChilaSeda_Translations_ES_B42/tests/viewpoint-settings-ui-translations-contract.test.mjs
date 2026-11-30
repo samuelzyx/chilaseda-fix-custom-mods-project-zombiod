@@ -63,39 +63,43 @@ const expected = {
   "How large the line's tension gauge is, left of the crosshair while the line is out: 1 is the game's own gauge's size on a 1080p screen, and it grows with a larger screen.": "Tama\u00f1o del indicador de tensi\u00f3n, a la izquierda de la ret\u00edcula mientras el anzuelo est\u00e1 en el agua. El valor 1 equivale al tama\u00f1o del indicador original del juego en 1080p; aumenta en pantallas m\u00e1s grandes.",
   "UI/Vanilla UI": "Interfaz/Interfaz original",
   "Sidebar": "Barra lateral",
-  "Hide sidebar automatically": "Ocultar la barra lateral automáticamente",
+  "Hide sidebar automatically": "Ocultar la barra lateral automaticamente",
   "Held items": "Objetos en las manos",
   "Inventory": "Inventario",
   "Health": "Salud",
-  "Crafting": "Fabricación",
-  "Building": "Construcción",
+  "Crafting": "Fabricacion",
+  "Building": "Construccion",
   "Furniture": "Muebles",
-  "Search mode": "Modo de búsqueda",
+  "Search mode": "Modo de busqueda",
   "Zones": "Zonas",
   "Map": "Mapa",
-  "Debug menu": "Menú de depuración",
+  "Debug menu": "Menu de depuracion",
   "Animation recorder": "Grabador de animaciones",
-  "The two circles showing what each hand holds, on which items dropped are held.": "Los dos círculos muestran lo que llevas en cada mano y los objetos que tienes en ellas.",
+  "The two circles showing what each hand holds, on which items dropped are held.": "Los dos circulos muestran lo que llevas en cada mano y los objetos que tienes en ellas.",
   "Opens the inventory screen.": "Abre la pantalla de inventario.",
   "Opens the inventory screen on its Health tab.": "Abre la pantalla de inventario en la pestaña Salud.",
   "Opens the game's crafting window.": "Abre la ventana de fabricacion del juego.",
   "Opens the game's build window.": "Abre la ventana de construccion del juego.",
   "Furniture mode's modes, and the furniture tool's while it is out.": "Muestra los modos de muebles y las opciones de la herramienta mientras la tienes equipada.",
-  "Opens the game's search mode window.": "Abre la ventana del modo de búsqueda del juego.",
+  "Opens the game's search mode window.": "Abre la ventana del modo de busqueda del juego.",
   "The game's designated zones, for animals among others.": "Muestra las zonas definidas por el juego, entre ellas las destinadas a animales.",
   "Opens the game's map, and its mini map from the button's popup.": "Abre el mapa del juego y su minimapa desde el menu emergente del boton.",
-  "The game's debug menu, in debug mode alone.": "Muestra el menú de depuración del juego, solo en modo de depuración.",
+  "The game's debug menu, in debug mode alone.": "Muestra el menu de depuracion del juego, solo en modo de depuracion.",
   "The game's animation recorder, in debug mode alone.": "Muestra el grabador de animaciones del juego, solo en modo de depuracion.",
   "In first and third person, the game's sidebar at the screen's left: what the hands hold and its buttons. Off hides it whole; on shows the parts below that are on, moved up together. The isometric view always has the game's own.": "En primera y tercera persona, muestra a la izquierda de la pantalla la barra lateral del juego, con lo que llevas en las manos y sus botones. Desactivada, se oculta por completo; activada, muestra los elementos habilitados abajo y los acomoda juntos. En vista isométrica siempre se muestra la barra lateral original del juego.",
-  "Hides the sidebar's icons while Viewpoint's inventory screen is up (Tab), and shows them again as it closes, as set below.": "Oculta los iconos de la barra lateral mientras está abierta la pantalla de inventario de Viewpoint (Tab) y los vuelve a mostrar al cerrarla, según las opciones de abajo.",
+  "Hides the sidebar's icons while Viewpoint's inventory screen is up (Tab), and shows them again as it closes, as set below.": "Oculta los iconos de la barra lateral mientras esta abierta la pantalla de inventario de Viewpoint (Tab) y los vuelve a mostrar al cerrarla, segun las opciones de abajo.",
 };
 
 test("Viewpoint 0.1.7 UI setting labels and descriptions are translated", () => {
   assert.ok(!catalogText.startsWith("\uFEFF"), "IG_UI.json must be UTF-8 without a BOM");
   assert.deepEqual(duplicateKeys(catalogText), [], "IG_UI.json must not have duplicate keys");
   const catalog = JSON.parse(catalogText);
+  const expectedAscii = value => value.replace(/[\u00e1\u00e9\u00ed\u00f3\u00fa\u00c1\u00c9\u00cd\u00d3\u00da]/g, character => ({
+    "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u",
+    "Á": "A", "É": "E", "Í": "I", "Ó": "O", "Ú": "U",
+  })[character]);
   for (const [label, value] of Object.entries(expected)) {
-    assert.equal(catalog[prefix + label], value, label + " must have a Mexican Spanish translation");
+    assert.equal(catalog[prefix + label], expectedAscii(value), label + " must have a Mexican Spanish translation");
   }
 });
 

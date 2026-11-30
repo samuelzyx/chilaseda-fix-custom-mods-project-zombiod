@@ -1,4 +1,4 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.11
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.12
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Cambios en 1.5.12 (local; validacion Jill pendiente)
+
+- Corrige las claves de los dos cinturones del desierto de Authentic Z al namespace `AuthenticZClothing` usado por sus objetos; fija el `?` mostrado en el nombre del inventario.
 
 ## Cambios en 1.5.11 (local; validacion Jill pendiente)
 
