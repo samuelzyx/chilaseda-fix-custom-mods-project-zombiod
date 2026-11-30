@@ -57,10 +57,17 @@ local function makeWorn(items)
 end
 require = function() return true end
 local physical = { actual = 7, contents = 0 }
+local failNextWeightSet = false
 function physical:getActualWeight() return self.actual end
 function physical:getEquippedWeight() return (self.actual + self.contents) * 0.1 end
 function physical:getContentsWeight() return self.contents end
-function physical:setActualWeight(value) self.actual = math.max(0, value) end
+function physical:setActualWeight(value)
+    if failNextWeightSet then
+        failNextWeightSet = false
+        error("temporary-weight-set-failure")
+    end
+    self.actual = math.max(0, value)
+end
 local donor = { actual = 42 }
 local worn = makeWorn({ { location = "jacket", item = physical } })
 local player = { worn = worn }
@@ -119,10 +126,34 @@ assert(worn.items[1].item == physical and math.abs(player:getInventoryWeight() -
 
 physical.actual = 1
 physical.contents = 5
-assert(MirageWardrobeCore.beginAppearanceRenderBridge(player) == false,
-    "negative normalized item weights must fall back by ending the appearance bridge")
-assert(physical.actual == 1 and worn.items[1].item == physical,
-    "fallback must restore the physical item and its actual weight")
+local began, reason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(began == true and reason == "physical-worn-weight-normalization-deferred",
+    "unavailable normalization must defer the weight adjustment without rejecting the skin bridge")
+assert(MirageWardrobeCore.appearanceRenderBridges[player] == bridge
+        and physical.actual == 1 and worn.items[1].item == donor,
+    "a failed normalization must preserve Mirage's render snapshot and physical weight")
+assert(bridge.chilaSedaPhysicalWeightNormalizationPending == true,
+    "the bridge must expose its deferred normalization state for retry")
+MirageWardrobeCore.endAppearanceRenderBridges()
+assert(worn.items[1].item == physical and physical.actual == 1,
+    "ending a deferred bridge must restore physical clothing and weight")
+
+physical.actual = 7
+physical.contents = 0
+failNextWeightSet = true
+local retryBegan, retryReason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(retryBegan == true and retryReason == "physical-worn-weight-normalization-deferred",
+    "a transient setter failure must keep the visual bridge active")
+assert(MirageWardrobeCore.appearanceRenderBridges[player] == bridge
+        and worn.items[1].item == donor and physical.actual == 7,
+    "a setter failure must not flash the physical vanilla appearance")
+MirageWardrobeCore.endAppearanceRenderBridges()
+local recovered = MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(recovered == true and math.abs(physical.actual - 0.7) < 0.0001,
+    "the next normal bridge cycle must retry and apply the physical weight normalization")
+MirageWardrobeCore.endAppearanceRenderBridges()
+assert(physical.actual == 7 and worn.items[1].item == physical,
+    "a recovered normalization must restore exact physical state after rendering")
 print("Mirage weight-integrity Kahlua contract passed")
 `;
     const fixturePath = path.join(tempDir, "ViewpointMirageWeightIntegrityFixture.lua");

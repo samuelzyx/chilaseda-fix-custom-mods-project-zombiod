@@ -23,6 +23,9 @@ validación en Jill solo se considera confirmada cuando se comprueba dentro del 
 
 ### ChilaSeda Fix - Viewpoint Workshop Fixes
 
+- **2.0.178 (2026-11-30)** - Chila confirmo en Jill que la skin de Mirage aparece al entrar al mundo y se mantiene durante el cambio de mascara. La captura inicial queda lista antes del primer frame del mundo; si la normalizacion temporal de peso se difiere, Mirage conserva el puente visual y reintenta sin mostrar la apariencia vanilla.
+
+
 - **2.0.167 (2026-11-28)** - Chila reporto que, con Mirage Wardrobe y Viewpoint activos, la oscilacion de peso y HeavyLoad parece corregida. La traza de Jill registra el cambio a Viewpoint y no vuelve a mostrar el salto 16.967 a 59.577 durante el periodo observado. El parche conserva el aporte de peso equipado durante el puente de apariencia y restaura el peso original al terminar.
 
 - **2.0.40 (2026-11-11)** - Chila confirmo que la barra naranja queda alineada con la barra vanilla y que la barra vanilla se oculta durante la accion.

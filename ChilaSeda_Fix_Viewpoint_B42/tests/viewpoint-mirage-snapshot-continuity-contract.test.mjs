@@ -25,9 +25,30 @@ test("normal Viewpoint render retains the last Mirage snapshot until replacement
   assert.match(mirageCore, /snapshot\.revision == revision and\s+snapshot\.clean == desiredClean[\s\S]*?snapshot\.sourceSignature == sourceSignature/);
   assert.match(mirageCore, /pending\.requiresModelReset ~= false/);
   assert.match(mirageCore, /captureCleanAppearanceTextures\([\s\S]*?pending\.requiresModelReset ~= false/);
+  assert.match(mirageCore, /if resetWholeModel then\s+player:resetModel\(\)/);
+  assert.match(mirageCore, /onWardrobeGameStart = function \(\)[\s\S]*?applyWardrobeAppearance\(player\)/);
   assert.match(mirageCore, /Events\.OnClothingUpdated\.Add\(MirageWardrobeCore\.onWardrobeClothingUpdated\)/);
   assert.match(lua, /Events\.OnClothingUpdated\.Add\(keepLastValidSnapshot\)/);
-  assert.doesNotMatch(lua, /OnTick|OnRenderTick|OnPostRender|trace|print\(/);
+  assert.match(lua, /Events\.OnGameStart\.Add/);
+  assert.match(lua, /Events\.OnTickEvenPaused\.Add\(advanceStartupCapture\)/);
+  assert.match(lua, /pcall\(core\.onCleanAppearanceTick\)/);
+  assert.match(lua, /normal OnTick still owns the render bridge/);
+  assert.match(lua, /event=clothing-update result=cache-kept/);
+  assert.match(lua, /event=capture result=ready snapshot=/);
+  assert.match(lua, /event=world-bridge result=/);
+  assert.match(lua, /mode=" \.\. cameraMode\(\)/);
+  assert.match(lua, /viewpoint" or "isometric/);
+  assert.match(lua, /ChilaSedaViewpointMirageTraceEnabled == true/);
+  assert.doesNotMatch(lua, /ChilaSedaDiagnosticTraceFocused\(\)/);
+  assert.doesNotMatch(lua, /pending\.requiresModelReset\s*=\s*false/);
+  assert.doesNotMatch(lua, /Events\.OnTick\.Add/);
+  assert.doesNotMatch(lua, /OnRenderTick|OnPostRender/);
+  const traceConfig = fs.readFileSync(
+    path.join(modRoot, "42/media/lua/shared/ChilaSeda_DiagnosticTraceFocus_B42.lua"),
+    "utf8",
+  );
+  assert.match(traceConfig, /ChilaSedaViewpointMirageTraceEnabled = false/);
+  assert.match(traceConfig, /Set true temporarily to collect up to 48 Mirage startup\/bridge trace lines/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-mirage-continuity-"));
@@ -42,13 +63,21 @@ local function makeEvent()
     function event.Add(callback) table.insert(event.callbacks, callback) end
     return event
 end
-Events = { OnClothingUpdated = makeEvent() }
+Events = { OnClothingUpdated = makeEvent(), OnGameStart = makeEvent(), OnTickEvenPaused = makeEvent() }
 local player = {}
 local otherPlayer = {}
 getPlayer = function() return player end
 local signature = "new-physical-outfit"
 local calls = { signature = 0, revision = 0, tracking = 0, clean = 0 }
 local worn, body, attached = {}, {}, {}
+local traceLogs = {}
+local captureResult = true
+local viewpointMode = false
+local startupNativeQueue = true
+local startupApplyQueues = true
+local startupApplyCalls = 0
+local startupTickCalls = 0
+local bridgeAttempts = 0
 local snapshot = {
     revision = 4,
     sourceSignature = "old-outfit",
@@ -63,6 +92,40 @@ MirageWardrobeCore = {
     activeAppearanceSnapshots = { [player] = snapshot },
     appearanceRenderBridges = {},
     appearanceCapturePlayers = {},
+    beginAppearanceRenderBridge = function(currentPlayer)
+        assert(currentPlayer == player)
+        bridgeAttempts = bridgeAttempts + 1
+        MirageWardrobeCore.appearanceRenderBridges[player] = { snapshot = snapshot }
+        if bridgeAttempts == 1 then
+            return true, "physical-worn-weight-normalization-deferred"
+        end
+        return true
+    end,
+    applyWardrobeAppearance = function(currentPlayer)
+        assert(currentPlayer == player)
+        startupApplyCalls = startupApplyCalls + 1
+        if startupApplyQueues then
+            MirageWardrobeCore.cleanAppearancePending[player] = pending
+            return true
+        end
+        return false
+    end,
+    captureCleanAppearanceTextures = function(currentPlayer, desired, requiresReset)
+        assert(currentPlayer == player and desired == true)
+        calls.captureReset = requiresReset
+        if captureResult then
+            MirageWardrobeCore.activeAppearanceSnapshots[player] = {
+                revision = 5,
+                sourceSignature = "new-physical-outfit",
+                clean = true,
+                wornItems = { "new-shirt" },
+                bodyVisuals = {},
+                attachedItems = {},
+            }
+            return true
+        end
+        return false, "capture-not-ready"
+    end,
     getAppearanceRevision = function(currentPlayer)
         assert(currentPlayer == player)
         calls.revision = calls.revision + 1
@@ -83,6 +146,21 @@ MirageWardrobeCore = {
         calls.tracking = calls.tracking + 1
         return true
     end,
+    onCleanAppearanceTick = function()
+        startupTickCalls = startupTickCalls + 1
+        MirageWardrobeCore.cleanAppearancePending[player] = nil
+        MirageWardrobeCore.activeAppearanceSnapshots[player] = snapshot
+    end,
+}
+Events.OnGameStart.Add(function()
+    if startupNativeQueue then MirageWardrobeCore.cleanAppearancePending[player] = pending end
+end)
+print = function(message) table.insert(traceLogs, tostring(message)) end
+ChilaSedaDiagnosticTraceFocused = function() return true end
+ChilaSedaViewpointMirageTraceEnabled = true
+ChilaSedaViewpointFogJ = {
+    available = function() return true end,
+    active = function() return viewpointMode end,
 }
 ` + fs.readFileSync(luaPath, "utf8") + String.raw`
 assert(MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityInstalled == true)
@@ -91,13 +169,85 @@ assert(#Events.OnClothingUpdated.callbacks == 1,
 Events.OnClothingUpdated.callbacks[1](player)
 assert(snapshot.revision == 5 and snapshot.sourceSignature == "new-physical-outfit",
     "the last valid snapshot identity must track the changed physical outfit")
-assert(pending.requiresModelReset == false,
-    "a normal clothing change must reuse the native queued model reset")
+assert(pending.requiresModelReset == true,
+    "Mirage must retain ownership of its normal model-reset request")
 assert(snapshot.wornItems == worn and snapshot.bodyVisuals == body
         and snapshot.attachedItems == attached,
     "continuity must retain the cached skin and detached clothing objects")
 assert(calls.signature == 1 and calls.revision == 1 and calls.tracking == 1,
     "one clothing event should perform one bounded cache handoff")
+assert(string.find(table.concat(traceLogs, "\n"), "event=clothing-update result=cache-kept", 1, true),
+    "the bounded trace must report retaining the previous appearance")
+assert(string.find(traceLogs[#traceLogs], "mode=isometric", 1, true),
+    "the trace must identify the native isometric render mode")
+assert(MirageWardrobeCore.beginAppearanceRenderBridge(player) == true,
+    "the bridge observer must preserve Mirage's normal successful result")
+assert(string.find(traceLogs[#traceLogs], "event=world-bridge result=installed", 1, true),
+    "the trace must confirm the cached appearance reached the world render bridge")
+assert(MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace.observeBridge == true,
+    "keep observing after a visible bridge is retained with weight normalization deferred")
+MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(string.find(traceLogs[#traceLogs], "event=world-bridge result=installed", 1, true)
+        and MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace.observeBridge == false,
+    "observe and finish the next bridge retry after normalization recovers")
+local captured = MirageWardrobeCore.captureCleanAppearanceTextures(player, true,
+    pending.requiresModelReset)
+local replacement = MirageWardrobeCore.activeAppearanceSnapshots[player]
+assert(captured == true and calls.captureReset == true,
+    "Mirage must receive its normal model-reset request during replacement capture")
+assert(replacement ~= snapshot and replacement.wornItems[1] == "new-shirt",
+    "the new snapshot must replace the temporary last-valid cache after capture")
+assert(string.find(traceLogs[#traceLogs], "event=capture result=ready snapshot=replaced", 1, true),
+    "the bounded trace must report the successful replacement capture")
+viewpointMode = true
+MirageWardrobeCore.appearanceRenderBridges[player] = nil
+Events.OnClothingUpdated.callbacks[1](player)
+assert(string.find(traceLogs[#traceLogs], "mode=viewpoint", 1, true),
+    "the same clothing event trace must identify Viewpoint render mode")
+captureResult = false
+local failedCapture, captureError = MirageWardrobeCore.captureCleanAppearanceTextures(
+    player, true, pending.requiresModelReset)
+assert(failedCapture == false and captureError == "capture-not-ready",
+    "failed Mirage capture should keep its fallback reason")
+assert(string.find(traceLogs[#traceLogs], "event=capture result=fallback", 1, true),
+    "the bounded trace must report a capture fallback")
+local continuityTrace = MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace
+assert(continuityTrace.lines <= 48, "snapshot continuity traces must remain bounded")
+assert(continuityTrace.enabled == true,
+    "Mirage diagnostics must remain enabled even while general trace focus is active")
+
+assert(#Events.OnGameStart.callbacks == 2,
+    "the startup fallback must register after Mirage's game-start apply")
+for _, callback in ipairs(Events.OnGameStart.callbacks) do callback() end
+assert(startupApplyCalls == 0,
+    "do not queue a duplicate initial capture when Mirage already queued one")
+assert(string.find(traceLogs[#traceLogs], "event=startup-capture result=armed", 1, true),
+    "keep Mirage's first startup capture eligible while OnTick is paused")
+Events.OnTickEvenPaused.callbacks[1]()
+assert(startupTickCalls == 1 and MirageWardrobeCore.cleanAppearancePending[player] == nil,
+    "advance Mirage's queued startup capture from the paused tick without replacing its API")
+Events.OnTickEvenPaused.callbacks[1]()
+assert(string.find(traceLogs[#traceLogs], "event=startup-capture result=complete", 1, true),
+    "trace completion of the first startup capture")
+MirageWardrobeCore.cleanAppearancePending[player] = nil
+MirageWardrobeCore.activeAppearanceSnapshots[player] = nil
+startupNativeQueue = false
+for _, callback in ipairs(Events.OnGameStart.callbacks) do callback() end
+assert(startupApplyCalls == 1 and type(MirageWardrobeCore.cleanAppearancePending[player]) == "table",
+    "retry Mirage's normal apply once if startup produced neither a fresh snapshot nor a pending capture")
+assert(string.find(table.concat(traceLogs, "\n"), "event=initial-appearance result=queued", 1, true),
+    "the bounded trace must report the startup fallback result")
+
+startupApplyQueues = false
+startupApplyCalls = 0
+MirageWardrobeCore.cleanAppearancePending[player] = nil
+MirageWardrobeCore.activeAppearanceSnapshots[player] = nil
+MirageWardrobeCore.shouldTrackAppearance = function() return false end
+for _, callback in ipairs(Events.OnGameStart.callbacks) do callback() end
+assert(startupApplyCalls == 0,
+    "startup must not invoke Wardrobe apply when its source state says the player is untracked")
+assert(string.find(traceLogs[#traceLogs], "event=initial-appearance result=fallback reason=not-tracked", 1, true),
+    "the trace must identify a startup not-tracked exit instead of silently skipping it")
 
 local beforeNoPending = calls.signature
 MirageWardrobeCore.cleanAppearancePending[player] = nil

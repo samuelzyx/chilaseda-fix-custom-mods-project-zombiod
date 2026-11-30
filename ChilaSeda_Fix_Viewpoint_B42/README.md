@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.174
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.178
 
 <div align="center">
 
@@ -7,6 +7,18 @@
 </div>
 
 ---
+
+## Version 2.0.178 (confirmed by Chila in Jill; local release package prepared)
+
+- Applies the skin during world startup, before the first world frame, and keeps Mirage's render snapshot installed when physical worn-weight normalization is deferred. The adjustment retries on the next normal render-bridge cycle. Traces are off by default after confirmation; set `ChilaSedaViewpointMirageTraceEnabled = true` temporarily to collect up to 48 startup/bridge lines.
+
+## Version 2.0.177 (local startup appearance fix; Jill validation pending)
+
+- Advances Mirage's already queued first appearance capture from `OnTickEvenPaused` while the normal `OnTick` has not advanced. Mirage's ordinary `OnTick` remains responsible for opening the world render bridge, so capture scheduling and render installation stay on their existing lifecycle boundaries. A bounded trace records arming, completion, and API fallback.
+
+## Version 2.0.176 (local diagnostic build; Jill data pending)
+
+- Adds a bounded `[ChilaSeda_ViewpointMirageSnapshotContinuity]` diagnostic for Mirage apply requests, startup state, clothing updates, world-bridge installation, and capture replacement/fallback, tagged with the verified `viewpoint`, `isometric` or `unknown` camera mode. Its switch, `ChilaSedaViewpointMirageTraceEnabled`, remains independent from the general diagnostic focus. This build gathers evidence in Viewpoint and isometric modes; the earlier cached-snapshot behavior is not yet confirmed as a fix.
 
 ## Version 2.0.174 (local; Jill validation pending)
 

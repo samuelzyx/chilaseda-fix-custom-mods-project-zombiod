@@ -122,10 +122,19 @@ if type(originalBeginBridge) == "function"
             local bridge = type(bridges) == "table" and bridges[player] or nil
             if type(bridge) == "table" and bridge.wornTouched == true then
                 if type(beforeState) ~= "table" or not applyWeightState(beforeState) then
-                    pcall(core.endAppearanceRenderBridges)
-                    return false, "physical-worn-weight-normalization-failed"
+                    -- A transient worn-item read/setter failure must not tear
+                    -- down Mirage's already installed render snapshot. Keep the
+                    -- skin bridge for this frame; the normal next-frame bridge
+                    -- cycle will retry weight normalization from physical gear.
+                    if type(beforeState) == "table" then
+                        restoreWeightState(beforeState)
+                    end
+                    activeWeightAdjustments[player] = nil
+                    bridge.chilaSedaPhysicalWeightNormalizationPending = true
+                    return true, "physical-worn-weight-normalization-deferred"
                 end
                 bridge.chilaSedaPhysicalWeightState = beforeState
+                bridge.chilaSedaPhysicalWeightNormalizationPending = nil
                 activeWeightAdjustments[player] = beforeState
             end
         end
