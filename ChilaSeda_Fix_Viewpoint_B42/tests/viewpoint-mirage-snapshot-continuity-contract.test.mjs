@@ -23,6 +23,8 @@ test("normal Viewpoint render retains the last Mirage snapshot until replacement
   assert.match(modInfo, /^loadModAfter=.*MirageWardrobe42/m);
   assert.match(mirageCore, /MirageWardrobeCore\.beginAppearanceRenderBridge = function \(player\)[\s\S]*?snapshotFresh/);
   assert.match(mirageCore, /snapshot\.revision == revision and\s+snapshot\.clean == desiredClean[\s\S]*?snapshot\.sourceSignature == sourceSignature/);
+  assert.match(mirageCore, /pending\.requiresModelReset ~= false/);
+  assert.match(mirageCore, /captureCleanAppearanceTextures\([\s\S]*?pending\.requiresModelReset ~= false/);
   assert.match(mirageCore, /Events\.OnClothingUpdated\.Add\(MirageWardrobeCore\.onWardrobeClothingUpdated\)/);
   assert.match(lua, /Events\.OnClothingUpdated\.Add\(keepLastValidSnapshot\)/);
   assert.doesNotMatch(lua, /OnTick|OnRenderTick|OnPostRender|trace|print\(/);
@@ -55,7 +57,7 @@ local snapshot = {
     bodyVisuals = body,
     attachedItems = attached,
 }
-local pending = { desired = true, delay = 2 }
+local pending = { desired = true, delay = 2, requiresModelReset = true }
 MirageWardrobeCore = {
     cleanAppearancePending = { [player] = pending },
     activeAppearanceSnapshots = { [player] = snapshot },
@@ -89,6 +91,8 @@ assert(#Events.OnClothingUpdated.callbacks == 1,
 Events.OnClothingUpdated.callbacks[1](player)
 assert(snapshot.revision == 5 and snapshot.sourceSignature == "new-physical-outfit",
     "the last valid snapshot identity must track the changed physical outfit")
+assert(pending.requiresModelReset == false,
+    "a normal clothing change must reuse the native queued model reset")
 assert(snapshot.wornItems == worn and snapshot.bodyVisuals == body
         and snapshot.attachedItems == attached,
     "continuity must retain the cached skin and detached clothing objects")
@@ -125,10 +129,20 @@ assert(calls.signature == beforeRemote,
     "an active render bridge must not stamp its detached signature as physical")
 MirageWardrobeCore.appearanceRenderBridges[player] = nil
 
+pending.requiresModelReset = true
 MirageWardrobeCore.isCleanAppearanceEnabled = function() return false end
 Events.OnClothingUpdated.callbacks[1](player)
-assert(snapshot.revision == 5 and snapshot.sourceSignature == "new-physical-outfit",
+assert(freshSnapshot.revision == 6 and freshSnapshot.sourceSignature == "captured-outfit",
     "a snapshot from another Clean Appearance mode must not be relabeled")
+assert(pending.requiresModelReset == true,
+    "a mode mismatch must not suppress a reset needed for another appearance state")
+
+pending.requiresModelReset = true
+MirageWardrobeCore.isCleanAppearanceEnabled = function() return true end
+MirageWardrobeCore.getAppearanceSourceSignature = function() return nil end
+Events.OnClothingUpdated.callbacks[1](player)
+assert(pending.requiresModelReset == true,
+    "if the replacement source signature is unavailable, retain Mirage's reset fallback")
 print("Mirage snapshot continuity fixture passed")
 `;
     const fixturePath = path.join(tempDir, "ViewpointMirageSnapshotContinuityFixture.lua");

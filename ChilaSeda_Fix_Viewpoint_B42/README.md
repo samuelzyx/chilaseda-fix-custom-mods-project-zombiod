@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.173
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.174
 
 <div align="center">
 
@@ -8,9 +8,13 @@
 
 ---
 
-## Version 2.0.173 (local; Jill validation pending)
+## Version 2.0.174 (local; Jill validation pending)
 
-- Keeps Mirage's last valid detached appearance snapshot active in Viewpoint's normal world render while Mirage waits for a replacement snapshot after a clothing change. The handoff runs only on `OnClothingUpdated`, reuses Mirage's existing source signature, and leaves capture retries, the inventory preview bridge, and physical weight accounting unchanged.
+- Reuses the native clothing action's already queued model reset during Mirage's post-change capture. It refreshes textures on the existing model, so Mirage does not discard Jill's current world-model texture a second time while preparing the replacement. The event-driven snapshot continuity fallback remains in place; no tick scans or new runtime traces are added.
+
+## Version 2.0.173 (superseded; Jill confirmed the skin flash remained)
+
+- The first snapshot-continuity attempt relabeled Mirage's previous detached snapshot after `OnClothingUpdated`, but Jill still saw the skin flash in normal Viewpoint. The attempt is retained as a fallback, and 2.0.174 also avoids Mirage's redundant full-model reset during the post-clothing texture capture.
 
 ## Version 2.0.172 (local; Jill validation pending)
 

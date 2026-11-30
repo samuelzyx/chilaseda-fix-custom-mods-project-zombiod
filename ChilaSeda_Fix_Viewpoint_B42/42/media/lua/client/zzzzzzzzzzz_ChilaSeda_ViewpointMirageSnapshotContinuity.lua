@@ -53,6 +53,12 @@ local function keepLastValidSnapshot(player)
 
     snapshot.revision = revision
     snapshot.sourceSignature = signature
+
+    -- Native clothing actions already queue ModelManager.ResetNextFrame. Let
+    -- that reset rebuild the model with Mirage's detached snapshot; avoid the
+    -- capture's extra resetModel(), which discards the current world texture
+    -- while its replacement is prepared. Texture refresh remains enabled.
+    pending.requiresModelReset = false
 end
 
 if Events and Events.OnClothingUpdated
