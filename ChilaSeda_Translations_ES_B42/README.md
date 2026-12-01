@@ -1,4 +1,4 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.13
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.14
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Cambios en 1.5.14 (local; validacion Jill pendiente)
+
+- Completa etiquetas y descripciones emergentes de las paginas de opciones de Viewpoint 0.1.7, incluidas Camara, Graficos, Sonido, Interfaz, Mundo, relieve y memoria. Contrato cotejado con las cadenas de la version instalada y las 60 capturas del 28-11-2026.
 
 ## Cambios en 1.5.13 (local; validacion Jill pendiente)
 
