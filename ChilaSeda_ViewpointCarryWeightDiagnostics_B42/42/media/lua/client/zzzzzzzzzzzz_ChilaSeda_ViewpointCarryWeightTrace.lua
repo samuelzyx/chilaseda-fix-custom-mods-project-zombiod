@@ -18,7 +18,7 @@ local EVENT_LINE_LIMITS = {
     ["inventory-weight"] = 128,
     ["key-weight"] = 16,
 }
-local TRACE_ENABLED = rawget(_G, "ChilaSedaViewpointCarryWeightTraceEnabled") ~= false
+local TRACE_ENABLED = false
 local traceLines = 0
 local eventLines = {}
 local updateCount = 0
