@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.188
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.190
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.190 (local; Jill validation pending)
+
+- Recipe and tool lookup now includes every unlocked container shown in Viewpoint's native inventory and nearby grids, including nested bags. This lets batch recipes find tools stored beside the items being processed. The bounded `[ChilaSeda_ViewpointInventoryBatch]` trace reports when Viewpoint containers are added; disable `TRACE_ENABLED` in `zzzzzzzzzz_ChilaSeda_ViewpointInventoryBatchMenus.lua` after Jill confirms the batch menu and action work.
 
 ## Version 2.0.188 (local; Jill validation pending)
 

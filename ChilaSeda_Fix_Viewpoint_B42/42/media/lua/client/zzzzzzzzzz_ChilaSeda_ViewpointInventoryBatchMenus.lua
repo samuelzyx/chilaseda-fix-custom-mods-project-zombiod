@@ -1,4 +1,4 @@
-local TRACE_ENABLED = false
+local TRACE_ENABLED = true
 local MAX_TRACE_LINES = 24
 local traceLines = 0
 
@@ -14,9 +14,11 @@ local actions = rawget(_G, "ViewpointInvActions")
 local contextMenu = rawget(_G, "ISInventoryPaneContextMenu")
 
 if not screen or type(screen.itemsOf) ~= "function"
+        or type(screen.isUp) ~= "function"
         or not data or type(data.shown) ~= "function"
         or not actions or type(actions.menu) ~= "function"
-        or not contextMenu or type(contextMenu.createMenu) ~= "function" then
+        or not contextMenu or type(contextMenu.createMenu) ~= "function"
+        or type(contextMenu.getContainers) ~= "function" then
     trace("install result=fallback reason=missing-viewpoint-or-vanilla-api")
     return
 end
@@ -77,6 +79,51 @@ screen.itemsOf = function(self, hit)
         items.chilaSedaViewpointStackGroups = groups
     end
     return items
+end
+
+-- Viewpoint lists nested bag containers in its native grid, but vanilla's
+-- getContainers() only walks the containers registered by the two inventory
+-- pages. Make the native grid's visible sections available to recipe lookup
+-- and HandcraftLogic while Viewpoint is open. This matters for recipes whose
+-- knife/tool is in the same nested container as the items being processed.
+local originalGetContainers = contextMenu.getContainers
+contextMenu.getContainers = function(character)
+    local containers = originalGetContainers(character)
+    local instance = screen.instance
+    if not containers or not instance or not screen.isUp()
+            or type(containers.size) ~= "function"
+            or type(containers.get) ~= "function"
+            or type(containers.add) ~= "function" then
+        return containers
+    end
+
+    local baseCount = containers:size()
+    local added = 0
+    local grids = { instance.inventory, instance.nearby }
+    for _, grid in ipairs(grids) do
+        for _, section in ipairs(grid and grid.sections or {}) do
+            local container = section.container
+            if container and not section.locked then
+                local found = false
+                for index = 0, containers:size() - 1 do
+                    if containers:get(index) == container then
+                        found = true
+                        break
+                    end
+                end
+                if not found then
+                    containers:add(container)
+                    added = added + 1
+                end
+            end
+        end
+    end
+
+    if added > 0 then
+        trace("recipe-containers extended base=" .. tostring(baseCount)
+            .. " added=" .. tostring(added) .. " total=" .. tostring(containers:size()))
+    end
+    return containers
 end
 
 local originalCreateMenu = contextMenu.createMenu

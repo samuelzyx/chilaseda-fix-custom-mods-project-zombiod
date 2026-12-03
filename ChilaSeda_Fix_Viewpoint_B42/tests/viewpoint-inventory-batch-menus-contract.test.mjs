@@ -27,12 +27,16 @@ test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", (
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
   assert.match(modInfo, /^loadModAfter=.*DismantleAllAtOnce/m);
-  assert.match(modInfo, /^modversion=2\.0\.189$/m);
+  assert.match(modInfo, /^modversion=2\.0\.190$/m);
   assert.match(viewpointInput, /return D\.items\(\{ h\.stack \}\)/);
   assert.match(viewpointData, /function D\.items\(stacks\)/);
   assert.match(viewpointData, /table\.insert\(list, item\)/);
   assert.match(daao, /if #group >= 2 then/);
   assert.match(lua, /chilaSedaViewpointStackGroups/);
+  assert.match(lua, /recipe-containers extended base=/);
+  assert.match(lua, /instance\.inventory, instance\.nearby/);
+  assert.match(lua, /if container and not section\.locked then/);
+  assert.match(lua, /local originalGetContainers = contextMenu\.getContainers/);
   assert.match(lua, /result=stack-groups-restored/);
   assert.match(lua, /result=fallback reason=/);
   assert.match(lua, /result=skipped reason=invalid-items/);
@@ -67,6 +71,8 @@ Events = { OnFillInventoryObjectContextMenu = { Add = function(fn) table.insert(
 getText = function(key) return key == "ContextMenu_DismantleAllAtOnce" and "Procesar en lote" or key end
 local container = {}
 local otherContainer = {}
+local baseContainer = {}
+local lockedContainer = {}
 local player = {}
 function container:isInCharacterInventory(value) return value == player end
 function otherContainer:isInCharacterInventory(value) return value == player end
@@ -86,6 +92,7 @@ local stackB = { key = "B", name = "B", items = { c, d }, count = 2 }
 local section = { container = container, folded = false, visible = { stackA, stackB } }
 local singleStack = { key = "single", name = "single", items = { e }, count = 1 }
 local otherSection = { container = otherContainer, folded = false, visible = { singleStack } }
+local lockedSection = { container = lockedContainer, locked = true, folded = false, visible = {} }
 local grid = { sections = { section, otherSection }, query = "", order = {}, filter = nil }
 function grid:lists(value) return value == section or value == otherSection end
 function grid:narrowed() return false end
@@ -93,7 +100,10 @@ function grid:narrowed() return false end
 ViewpointInvData = {
   shown = function(value) return value.visible end,
 }
+local viewpointIsUp = true
 ViewpointInvScreen = {
+  instance = { inventory = grid, nearby = { sections = { otherSection, lockedSection } } },
+  isUp = function() return viewpointIsUp end,
   itemsOf = function(self, hit)
     local selected = self.selected[container]
     if selected and (selected[hit.stack.key]
@@ -105,6 +115,13 @@ ViewpointInvScreen = {
     return items
   end,
 }
+local function makeContainerList(values)
+  local result = { values = values or {} }
+  function result:size() return #self.values end
+  function result:get(index) return self.values[index + 1] end
+  function result:add(value) table.insert(self.values, value) end
+  return result
+end
 local receivedItems
 local nativeMenuCalls = 0
 ISInventoryPaneContextMenu = {
@@ -114,7 +131,7 @@ ISInventoryPaneContextMenu = {
     receivedItems = items
     return { items = items }
   end,
-  getContainers = function() return {} end,
+  getContainers = function() return makeContainerList({ baseContainer, container }) end,
 }
 local surfaceAvailable = false
 HandcraftLogic = {
@@ -143,6 +160,20 @@ ViewpointInvActions = {
   end,
 }
 ` + lua + String.raw`
+local recipeContainers = ISInventoryPaneContextMenu.getContainers(player)
+assert(recipeContainers:size() == 3,
+  "recipe inputs should include visible Viewpoint inventory/nearby sections once each")
+assert(recipeContainers:get(0) == baseContainer
+    and recipeContainers:get(1) == container
+    and recipeContainers:get(2) == otherContainer,
+  "native Viewpoint containers should be appended without replacing vanilla containers or duplicating them")
+viewpointIsUp = false
+local vanillaOnlyContainers = ISInventoryPaneContextMenu.getContainers(player)
+assert(vanillaOnlyContainers:size() == 2 and vanillaOnlyContainers:get(0) == baseContainer
+    and vanillaOnlyContainers:get(1) == container,
+  "closed Viewpoint should preserve vanilla container lookup")
+viewpointIsUp = true
+
 local view = { selected = {}, inventory = grid, nearby = { sections = {} } }
 local hit = { kind = "tile", stack = stackA, section = section }
 
@@ -222,7 +253,11 @@ assert(ViewpointInvActions.menu({}, 1, 2) == nil,
   "an empty selection must not open the native menu")
 assert(nativeMenuCalls == beforeInvalid, "invalid selections must be skipped before vanilla doGrabMenu")
 assert(#logs <= 24, "inventory menu diagnostics must remain bounded")
-assert(logs[1]:find("event=loaded result=ready", 1, true), logs[1])
+local loadedTrace = false
+for _, entry in ipairs(logs) do
+  if entry:find("event=loaded result=ready", 1, true) then loadedTrace = true end
+end
+assert(loadedTrace, "the bounded batch trace should report that the integration loaded")
 local disabledRecipe, enabledRecipe = false, false
 for _, entry in ipairs(logs) do
   if entry:find("option state=disabled reason=requirements-unavailable recipe=Hacer cordel", 1, true) then
