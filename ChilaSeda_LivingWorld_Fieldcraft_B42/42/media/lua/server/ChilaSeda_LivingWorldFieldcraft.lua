@@ -1,6 +1,6 @@
 -- Small integration layer: reuse Living World's fishing job and shelter action.
 local PREFIX = "[ChilaSeda_LivingWorldFieldcraft] "
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 local TRACE_LIMIT = 128
 local traceCount = 0
 local lastStormState = {}

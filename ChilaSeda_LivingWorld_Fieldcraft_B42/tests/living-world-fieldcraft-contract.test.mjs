@@ -35,7 +35,7 @@ test("red storm warning and rain reuse native shelter routing without sending th
 });
 
 test("diagnostics are bounded, toggleable, and documented", () => {
-  assert.match(source, /local TRACE_ENABLED = true/);
+  assert.match(source, /local TRACE_ENABLED = false/);
   assert.match(source, /local TRACE_LIMIT = 128/);
   assert.match(source, /traceCount >= TRACE_LIMIT/);
   assert.match(source, /catchTraces < 32/);
