@@ -1,3 +1,6 @@
+local DIAGNOSTIC_CAPTURE_ENABLED = false
+if not DIAGNOSTIC_CAPTURE_ENABLED then return end
+
 -- Bounded, read-only diagnostics for reports of an oversized HUD during a storm.
 local PREFIX = "[Anomalous Storm HUD Trace]"
 local MOD_DATA_KEY = "AnomalousStorm"
