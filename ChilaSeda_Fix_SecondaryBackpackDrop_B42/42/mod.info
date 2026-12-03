@@ -1,7 +1,7 @@
-name=ChilaSeda Fix - Keep secondary backpack when equipping flashlight (B42)
+name=ChilaSeda Fix - Secondary backpack hand changes (B42)
 id=ChilaSeda_Fix_SecondaryBackpackDrop_B42
 authors=ChilaSeda
-description=Keeps a held backpack in the player's inventory when equipping a flashlight in the secondary hand instead of letting the heavy-item equip hook drop it.
-loadModAfter=BetterFlashlightsFixed,ChilaSeda_Fix_Project_Zomboid_AutoTools_B42_Vanilla
+description=Preserves a held backpack when equipping a one-handed flashlight, and drops it to the floor when Viewpoint replaces the secondary hand with a two-handed or heavy item.
+loadModAfter=BetterFlashlightsFixed,ChilaSeda_Fix_Project_Zomboid_AutoTools_B42_Vanilla,Viewpoint
 versionMin=42.21
-modversion=0.1.0
+modversion=0.2.0
