@@ -1,0 +1,7 @@
+name=ChilaSeda Fix - WayMoreCars Skeleton Warnings (B42)
+id=ChilaSeda_Fix_WayMoreCars_B42
+authors=ChilaSeda
+description=Removes unsupported helper-bone animation channels from the two WayMoreCars Chevalier D6 pickup bed entry animations while preserving their models and supported bone tracks.
+loadModAfter=WayMoreCars
+versionMin=42.21
+modversion=0.1.0
