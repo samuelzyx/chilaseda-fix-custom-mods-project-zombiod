@@ -30,6 +30,13 @@ Requiere `PZCustomIntros` y `ZombieBuddy`. No modifica los archivos de Workshop.
   por proceso; se pueden apagar con `setTraceEnabled(false)` en cada clase.
 - Contrato local: `node --test tests/custom-intros-loading-contract.test.mjs`.
 
+## Cambios en 1.0.3
+
+- Hace publicos todos los helpers que ZombieBuddy inserta en `GameLoadingState.update()`. La version
+  1.0.2 podia cerrar el juego con `IllegalAccessError` al llegar al clic final de la carga.
+- El contrato local compila el advice y usa `javap` para verificar que los helpers insertados sigan
+  publicos tanto en la salida de compilacion como en el JAR seleccionado por `mod.info`.
+
 
 ---
 

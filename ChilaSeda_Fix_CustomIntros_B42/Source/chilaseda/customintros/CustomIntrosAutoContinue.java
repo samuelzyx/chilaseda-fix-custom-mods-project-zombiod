@@ -49,37 +49,37 @@ public final class CustomIntrosAutoContinue {
         }
     }
 
-    static boolean shouldAutoContinue(boolean originalRemains, boolean activeIntro,
+    public static boolean shouldAutoContinue(boolean originalRemains, boolean activeIntro,
             boolean introClosed, boolean loadingReady, boolean trouble) {
         return originalRemains && activeIntro && introClosed && loadingReady && !trouble;
     }
 
-    private static Object readStatic(Class<?> type, String name) throws ReflectiveOperationException {
+    public static Object readStatic(Class<?> type, String name) throws ReflectiveOperationException {
         Field field = type.getDeclaredField(name);
         field.setAccessible(true);
         return field.get(null);
     }
 
-    private static boolean readBoolean(Class<?> type, Object target, String name)
+    public static boolean readBoolean(Class<?> type, Object target, String name)
             throws ReflectiveOperationException {
         Field field = type.getDeclaredField(name);
         field.setAccessible(true);
         return field.getBoolean(target);
     }
 
-    private static boolean worldStreamBusy() throws ReflectiveOperationException {
+    public static boolean worldStreamBusy() throws ReflectiveOperationException {
         Class<?> type = Class.forName("zombie.iso.WorldStreamer");
         Object instance = type.getField("instance").get(null);
         return (Boolean) type.getMethod("isBusy").invoke(instance);
     }
 
-    private static boolean animationsLoading() throws ReflectiveOperationException {
+    public static boolean animationsLoading() throws ReflectiveOperationException {
         Class<?> type = Class.forName("zombie.core.skinnedmodel.ModelManager");
         Object instance = type.getField("instance").get(null);
         return (Boolean) type.getMethod("isLoadingAnimations").invoke(instance);
     }
 
-    private static void trace(String message) {
+    public static void trace(String message) {
         if (!TRACE_ENABLED) return;
         int line = TRACE_LINES.getAndIncrement();
         if (line < MAX_TRACE_LINES) {
