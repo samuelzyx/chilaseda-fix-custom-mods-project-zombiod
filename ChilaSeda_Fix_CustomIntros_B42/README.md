@@ -26,8 +26,8 @@ Requiere `PZCustomIntros` y `ZombieBuddy`. No modifica los archivos de Workshop.
 - Superpone los métodos vanilla de animación de progreso y tips después del render de Custom Intros.
 - Avanza desde `GameLoadingState` solo cuando el clic es la única condición pendiente, la sesión de
   intro terminó y ya no se cargan mundo ni animaciones. Ante errores de lectura o carga, deja el
-  clic vanilla intacto. Las trazas `[ChilaSeda_CustomIntrosLoading]` están limitadas a 24 líneas por
-  proceso y se pueden apagar con `setTraceEnabled(false)` en cada clase.
+  clic vanilla intacto. Cada hook limita las trazas `[ChilaSeda_CustomIntrosLoading]` a 24 líneas
+  por proceso; se pueden apagar con `setTraceEnabled(false)` en cada clase.
 - Contrato local: `node --test tests/custom-intros-loading-contract.test.mjs`.
 
 
