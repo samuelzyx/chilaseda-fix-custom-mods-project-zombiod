@@ -12,6 +12,7 @@ local SCANNED_ITEM_LISTS = {
     "weaponItemsNotInInventory", "ammoItems",
 }
 
+local DRINK_TRACE_ENABLED = false
 local DRINK_TRACE_MAX = 48
 local drinkTraceLines = 0
 local activeDrinkRadialContext = nil
@@ -65,7 +66,7 @@ local function drinkMaskName(playerNum)
 end
 
 local function traceDrink(eventName, playerNum, item, extra)
-    if drinkTraceLines >= DRINK_TRACE_MAX then return end
+    if not DRINK_TRACE_ENABLED or drinkTraceLines >= DRINK_TRACE_MAX then return end
     drinkTraceLines = drinkTraceLines + 1
     print("[" .. MOD_ID .. "] drink-trace event=" .. tostring(eventName)
         .. " player=" .. tostring(playerNum)
