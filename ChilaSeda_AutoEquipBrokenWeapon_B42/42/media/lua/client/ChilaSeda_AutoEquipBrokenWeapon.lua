@@ -15,7 +15,7 @@ local DEFAULT_MODIFIER = 1
 local MAX_TRACE_LINES = 80
 local MAX_EQUIP_RESUME_TRACE_LINES = 24
 local MAX_WEAPON_SELECTION_TRACE_LINES = 32
-local TRACE_EQUIP_RESUME = true
+local TRACE_EQUIP_RESUME = false
 
 local traceCount = 0
 local equipResumeTraceCount = 0
