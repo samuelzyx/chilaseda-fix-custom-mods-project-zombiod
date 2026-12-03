@@ -10,7 +10,7 @@ local MAX_TRACE_LINES = 8
 local traceLines = 0
 
 if LT.TRACE_FORMAT_GUARD == nil then
-    LT.TRACE_FORMAT_GUARD = true
+    LT.TRACE_FORMAT_GUARD = false
 end
 
 local function trace(event, detail)
