@@ -1,11 +1,11 @@
 name=ChilaSeda Fix - PZ Custom Intros (B42)
 id=ChilaSeda_Fix_CustomIntros_B42
 authors=ChilaSeda
-description=Compatibility bridge for PZ Custom Intros on B42.22.2: replaces its incompatible Core.gameMode String descriptor with the current GameMode API while preserving the original loading intro flow.
+description=Compatibility and loading-screen bridge for PZ Custom Intros: keeps vanilla zombie animation and quick tips over the custom intro, then continues automatically after both intro and world loading finish.
 require=ZombieBuddy,PZCustomIntros
 loadModAfter=ZombieBuddy,PZCustomIntros
 versionMin=42.21
-modversion=1.0.1
+modversion=1.0.2
 ZBVersionMin=2.3.4
-javaJarFile=media/java/client/ChilaSedaCustomIntrosFix.jar
+javaJarFile=media/java/client/ChilaSedaCustomIntrosFix_1_0_2.jar
 javaPkgName=chilaseda.customintros

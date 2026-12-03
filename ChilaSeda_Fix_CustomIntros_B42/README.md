@@ -8,7 +8,9 @@ La intro de carga del mod de Workshop accedía a `Core.gameMode` como `String`, 
 ese campo como `GameMode`; la diferencia de descriptor producía `NoSuchFieldError`. El addon
 reemplaza únicamente `Boot.beginLoading()` y usa `Core.getInstance().getGameMode()` para comprobar el
 modo Tutorial. Conserva la selección, la historia, el canvas, el control de carga, la música y el
-fallback vanilla originales.
+fallback vanilla originales. Durante la intro de carga, dibuja sobre el canvas custom la animación
+vanilla del zombi y los tips. Cuando la carga y la intro terminaron, elimina el clic final de
+Continuar; los errores y la carga de mundo en curso conservan el comportamiento vanilla.
 
 ## Dependencias y alcance
 
@@ -18,6 +20,15 @@ Requiere `PZCustomIntros` y `ZombieBuddy`. No modifica los archivos de Workshop.
 
 - Dirige el advice integrado de ZombieBuddy a través de una entrada puente pública. Evita
   `IllegalAccessError` cuando se ejecuta dentro de `Boot` y llama a los helpers del addon local.
+
+## Cambios en 1.0.2
+
+- Superpone los métodos vanilla de animación de progreso y tips después del render de Custom Intros.
+- Avanza desde `GameLoadingState` solo cuando el clic es la única condición pendiente, la sesión de
+  intro terminó y ya no se cargan mundo ni animaciones. Ante errores de lectura o carga, deja el
+  clic vanilla intacto. Las trazas `[ChilaSeda_CustomIntrosLoading]` están limitadas a 24 líneas por
+  proceso y se pueden apagar con `setTraceEnabled(false)` en cada clase.
+- Contrato local: `node --test tests/custom-intros-loading-contract.test.mjs`.
 
 
 ---
