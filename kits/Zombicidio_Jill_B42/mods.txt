@@ -255,13 +255,15 @@ mods
     mod = ChilaSeda_Fix_Viewpoint_Foraging_PinHeight_B42_3814994364,
     mod = ChilaSeda_Fix_CustomIntros_B42,
     mod = ChilaSeda_Recovery_CarBatteryCharger_B42,
-    mod = ChilaSeda_Recovery_SpiffoKeys_B42,
     mod = ChilaSeda_RecentMapSymbols_ExtraMapSymbols_B42,
     mod = ChilaSeda_MapSymbolSizeSlider_ExtraMapSymbolsFix_B42,
     mod = ChilaSeda_OptionsSearch_B42,
     mod = ChilaSeda_Fix_ExpandedBelt_B42,
     mod = ChilaSeda_AutoEquipBrokenWeapon_B42,
     mod = ChilaSeda_LivingWorld_Fieldcraft_B42,
+    mod = ChilaSeda_Fix_WayMoreCars_B42,
+    mod = ChilaSeda_Fix_Project_Zomboid_MeleeDamage_B42_Vanilla,
+    mod = ChilaSeda_Fix_StatsWidgetsSync_B42,
     mod = ZeroWeightKeys_B42,
 }
 
