@@ -220,3 +220,65 @@ copia el backup sobre el destino y verifica que el SHA-256 vuelva al valor
 original, que el encabezado siga intacto, que no haya BOM y que
 `ZeroWeightKeys_B42` quede al final. La carga del juego y la activacion de ambos
 recursos en las opciones de Viewpoint se verifican en Jill.
+## Overlay OBS Zombicidio: incrementos de progreso - 2026-11-30
+
+Estado: instalado en el destino OBS autorizado. El HTML no tenia una version declarada. Durante la preparacion, el progreso de "A puro empujon" cambio de 27 a 31; se conservo ese dato en el archivo preparado.
+
+La fuente actual es `D:\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`, SHA-256 `5A06F407A70165F21559F811D2C391F7F37E91B74161F134A8C90E5AA8AECA64`. La revision `progress-steps-2026-11-30-01` muestra todos los incrementos en tarjetas consecutivas con el nombre del desafio y campos `ANTES`, `SUMA` y `AHORA`; reemplaza el resumen que mostraba dos y ocultaba el resto como `+ mas`. Cada tarjeta dura 7 segundos. `node --check` del JavaScript embebido paso. El HTML copiado tuvo SHA-256 `C0932FEC345EB80504722377829D95C2E87421F4F47D107250E9728E42A5342D`; despues, Chila actualizo el progreso de "A puro empujon" a `32/110 bajas` sin quitar la revision visual. El archivo actual tiene SHA-256 `697C252539C99C0FAF1DD0843CE1B073D999B6AE055C53C15979D5B2BB8C969C`.
+
+- Backup previo a la revision: `C:\Users\zyxsa\Zomboid\mods\backups\2026-11-30_19-27-10-0600\D\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`.
+- SHA-256 de la fuente y backup: `5A06F407A70165F21559F811D2C391F7F37E91B74161F134A8C90E5AA8AECA64`.
+- Se conserva tambien el primer backup, de antes del avance 27 -> 31: `C:\Users\zyxsa\Zomboid\mods\backups\2026-11-30_19-20-16-0600\D\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`, SHA-256 `8CD87BFB7626CBCF946F010836B565D6723F1DF7314E5E8944D3DF4FCD3E6145`.
+- Archivo preparado: `C:\Users\zyxsa\Zomboid\mods\.tmp\OverlayChilaSedaZombicidio.review.html`.
+- Destino autorizado: `D:\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`.
+
+El destino se verifico antes de copiar y el hash del archivo instalado coincidio con la revision preparada. Para revertir solo la revision visual, restaura el backup de 19:27 (hash `5A06F407A70165F21559F811D2C391F7F37E91B74161F134A8C90E5AA8AECA64`) y vuelve a poner el progreso de "A puro empujon" en `32/110 bajas`, que Chila actualizo despues. El preview visual quedo bloqueado: Computer Use devolvio `Computer Use native pipe is unavailable` dos veces y repitio el error tras reiniciar.
+### Revision 02 preparada: duracion de suma y tarjeta
+
+Instalada en el destino autorizado. Revision `progress-steps-2026-11-30-02`, basada en la fuente actual SHA-256 `1E132D5AAE60848276017934F787CB82E71D1BA05F9AB1D4A4C5FF941CFF2E8F` y conserva el avance `32/110` de "A puro empujon". La tarjeta dura 15 segundos; la suma y el resultado permanecen visibles durante todo ese tiempo, y `=` tiene visibilidad explicita. Se quito el timer de 2.3 segundos que borraba la clase de animacion antes de ocultar la tarjeta. `node --check` pasa. HTML instalado y verificado en el destino: SHA-256 `856082C906376869F241F16BEB1A8CB97ABAF7B951FCAF003F150D599E3FE5F9`. Conserva `32/110` para "A puro empujon".
+
+Backup previo: `C:\Users\zyxsa\Zomboid\mods\backups\2026-11-30_19-39-12-0600\D\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`, SHA-256 `1E132D5AAE60848276017934F787CB82E71D1BA05F9AB1D4A4C5FF941CFF2E8F`. Destino: `D:\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`. La copia se verifico: hash destino igual al esperado. Para revertir, restaurar ese backup; conserva `32/110`.
+
+## Retos 09 y 23 del overlay - 2026-12-01
+
+Estado: instalado en el destino OBS autorizado. El archivo fuente no declara version. SHA-256 instalado `81475BDCE39687A0C246EB57477FBAF7A87A461607165D95217DCD3F34AF9CA1`.
+
+El reto 09 `Rescate sobre ruedas` permite que Chila elija la variante al asignarlo: reparar, abastecer y conducir un vehiculo averiado fuera de la zona; o recuperar un trailer, engancharlo y remolcarlo fuera. Se migraron las tres asignaciones sin progreso (`Pierre rosario`, `N i`, `Oscar Emanuel Sifu`) a `0/1 rescate`. El reto 23 ahora ofrece tres rutas: lanza con punta de cuchillo, punta de piedra tallada, o ambas; cada tipo requiere 5 bajas y el objetivo puede crecer en incrementos de 2 hasta 9 por tipo. Todas requieren obtener comida y ramas con Trees Have Loot y salir del bosque con vida.
+
+`node --check` del JavaScript embebido pasa. La revision estructural confirma que no quedan referencias al reto de bombero, hay tres filas activas migradas, ambas variantes de rescate estan presentes y el HTML final no tiene BOM UTF-8.
+
+- Destino: `D:\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`.
+- Backup previo: `C:\Users\zyxsa\Zomboid\mods\backups\2026-12-01_14-38-45-0600\D\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`.
+- SHA-256 del original y backup: `A06207C21F6DE694CD9A5416CD95C3DF84978911DAEAED3D1C0D0A817D299C04`.
+- SHA-256 instalado: `81475BDCE39687A0C246EB57477FBAF7A87A461607165D95217DCD3F34AF9CA1`.
+
+Para revertir, restaura el backup sobre el destino si no hubo cambios posteriores en el overlay y verifica que el SHA-256 vuelva al original. Antes de reemplazar cualquier edicion posterior, conserva y combina sus cambios de estado.
+
+## Parche WayMoreCars para huesos de animacion - 2026-12-01
+
+El mod local `ChilaSeda_Fix_WayMoreCars_B42` version `0.1.0` reemplaza dos FBX de la carpeta B42 de `WayMoreCars` (Workshop 3520758551): `Bob_ClimbCar_Pickup_Left.fbx` y `Bob_ClimbCar_Pickup_Right.fbx`. La copia local elimina las curvas dirigidas a 23 huesos auxiliares que el esqueleto de Project Zomboid no reconoce; preserva los 60 nodos `Model`, la malla, los deformadores y las curvas de los huesos principales. El Workshop permanece intacto. El `mod.info` declara `loadModAfter=WayMoreCars`.
+
+La fuente original no declara `modversion`. Los SHA-256 de los FBX fuente son `654C9A55612A07FC67FA89B80CC6737BBE889F1D11EBB8528D2FDF3EFFF2AF35` (Left) y `7DA08FA5A6468831097D3BACCBEB3FDF26AF14361E788E8DFB0FEE5F3756CD8D` (Right). El contrato FBX pasa 2/2 y la traza Lua compila con Kahlua. La validacion de inicio y de `DebugLog` en Jill sigue pendiente; no tratar los avisos como resueltos hasta esa confirmacion.
+
+El ID `ChilaSeda_Fix_WayMoreCars_B42` se agrego despues de los mods de terceros y antes de `ZeroWeightKeys_B42` en estas listas:
+
+- Plantilla: `C:\Users\zyxsa\Zomboid\mods\kits\Zombicidio_Jill_B42\mods.txt`; resultado SHA-256 `EC58170714FC46D72061B4C89BE15C20AD721726E270C9B85ED641036C6FF076`.
+- Save activo: `C:\Users\zyxsa\Zomboid\Saves\Sandbox\Jill_Valantine_30_11_2026_4PM\mods.txt`; resultado SHA-256 `E4FE9F4ABE705E4A8A907B993BD356B885142B7C568FDD7010A319D1EDD1BD8F`.
+
+Ambas listas conservan `VERSION = 1,` como primeros bytes, estan en UTF-8 sin BOM, mantienen `WayMoreCars` antes del parche y `ZeroWeightKeys_B42` como ultima entrada. Para desactivar el parche, quita su ID de ambas listas. Los backups previos son `backups/2026-12-01_15-46-47-0600/mods/kits/Zombicidio_Jill_B42/mods.txt` (SHA-256 `F30ECE086A88145CC8340ED621F5A3333D19D62F7CB17EAE38C1D40CAED40A1C`) y `backups/2026-12-01_15-46-47-0600/Saves/Sandbox/Jill_Valantine_30_11_2026_4PM/mods.txt` (SHA-256 `1DEC863567E84883E395DEACCDD7FDE5D1DF97A4527FDA19D7F8DA060A37580C`). Si no hubo cambios posteriores en esas listas, tambien puedes restaurar los backups; verifica encabezado, BOM y orden tras revertir.
+
+## Sincronizacion de contadores y reloj de Jill - 2026-12-02
+
+El mod local `ChilaSeda_Fix_StatsWidgetsSync_B42` 1.0.0 integra `WKCS_UI` (Workshop 3674605106, version 1.0.0) y `SurvivorBriefing` (Workshop 3808944882, version 1.13.0). Coloca el parche despues de ambos en `mods.txt`; `ZeroWeightKeys_B42` debe seguir al final. El parche alinea el contador WKCS con `player:getZombieKills()` y actualiza en pantalla el reloj de la tarjeta Cyberpunk mediante `Card:liveClock()`. No cambia Workshop. El contador 48 del icono de lesiones es una metrica distinta y debe permanecer como lesiones.
+
+Activacion realizada en:
+
+- Plantilla: `C:\Users\zyxsa\Zomboid\mods\kits\Zombicidio_Jill_B42\mods.txt`.
+- Save: `C:\Users\zyxsa\Zomboid\Saves\Sandbox\Jill_Valantine_2_12_2026_4PM\mods.txt`.
+
+Backups previos verificados y hashes resultantes:
+
+- Plantilla backup `backups/2026-12-02_16-38-09-0600/mods/kits/Zombicidio_Jill_B42/mods.txt`, SHA-256 previo/backup `C39B2C1920441857E1650924D6B9B7CEC2CEEA1BB8837878146E84F30AB5E376`; resultado `D4ABF37F234158D5CFF9504DA02DB44BD4D1E7E8AAFE2918A6A4426228D6563B`.
+- Save backup `backups/2026-12-02_16-38-09-0600/Saves/Sandbox/Jill_Valantine_2_12_2026_4PM/mods.txt`, SHA-256 previo/backup `69B749D366B0DBFC034C0A2DC1013A5FE0C13DA64114281FC18940C67349BC59`; resultado `24820A5FC5B0C160BA80551A151F14082E2EB60C0D5B10628021B6882142A3A0`.
+
+Ambas listas conservan UTF-8 sin BOM, `VERSION = 1,` como primeros bytes, el parche despues de sus dependencias y `ZeroWeightKeys_B42` al final. Para revertir, quita `ChilaSeda_Fix_StatsWidgetsSync_B42` de ambas listas. Se pueden restaurar los backups exactos solo si no hubo ediciones posteriores; luego verifica encabezado, BOM, duplicados y orden. Requiere iniciar un proceso nuevo de Jill para cargar el parche.
