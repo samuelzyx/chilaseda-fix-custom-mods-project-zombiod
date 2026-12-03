@@ -17,12 +17,13 @@ const gameJar = path.join(gameRoot, 'projectzomboid.jar');
 const zombieBuddyJar = 'J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar';
 const customIntrosJar = 'J:/SteamLibrary/steamapps/workshop/content/108600/3830292718/mods/PZCustomIntros/42/media/java/client/PZCustomIntros.jar';
 
-test('vanilla zombie animation and quick tips draw after the custom loading canvas', () => {
-  assert.match(overlay, /@Patch\(className = "pzcustomintros\.Boot", methodName = "renderLoading"/);
+test('vanilla zombie animation and quick tips draw inside the custom intro UI frame', () => {
+  assert.match(overlay, /@Patch\(className = "pzcustomintros\.GameCanvas", methodName = "end"/);
   assert.match(overlay, /@Patch\.OnExit/);
-  assert.match(overlay, /if \(introRendered\) drawVanillaLoadingDetails\(\)/);
+  assert.match(overlay, /before PZ Custom Intros closes its UI frame, after the custom canvas draws/);
   assert.match(overlay, /invoke\(type, state, "renderProgressIndicator"\)/);
   assert.match(overlay, /invoke\(type, state, "doQuickTips"\)/);
+  assert.match(overlay, /event=overlay-draw-issued frame=custom-intro-ui/);
 });
 
 test('automatic Continue changes only the final vanilla click wait after an intro', () => {
@@ -38,9 +39,12 @@ test('automatic Continue changes only the final vanilla click wait after an intr
 test('ZombieBuddy-inlined helpers are public in compiled classes and packaged JAR', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'custom-intros-access-'));
   try {
-    const sourcePath = path.join(modRoot, 'Source/chilaseda/customintros/CustomIntrosAutoContinue.java');
+    const sourcePaths = [
+      path.join(modRoot, 'Source/chilaseda/customintros/CustomIntrosAutoContinue.java'),
+      path.join(modRoot, 'Source/chilaseda/customintros/CustomIntrosLoadingOverlay.java'),
+    ];
     const classPath = [zombieBuddyJar, gameJar, customIntrosJar].join(';');
-    execFileSync(path.join(jdkBin, 'javac.exe'), ['-classpath', classPath, '-d', tempDir, sourcePath]);
+    execFileSync(path.join(jdkBin, 'javac.exe'), ['-classpath', classPath, '-d', tempDir, ...sourcePaths]);
 
     const compiled = execFileSync(path.join(jdkBin, 'javap.exe'), [
       '-p', '-classpath', tempDir, 'chilaseda.customintros.CustomIntrosAutoContinue',
@@ -52,8 +56,10 @@ test('ZombieBuddy-inlined helpers are public in compiled classes and packaged JA
     const jarTool = path.join(jdkBin, 'jar.exe');
     const archiveEntries = execFileSync(jarTool, ['tf', packagedJar], { encoding: 'utf8' });
     assert.match(archiveEntries, /chilaseda\/customintros\/CustomIntrosAutoContinue\.class/);
+    assert.match(archiveEntries, /chilaseda\/customintros\/CustomIntrosLoadingOverlay\.class/);
     execFileSync(jarTool, [
       'xf', packagedJar, 'chilaseda/customintros/CustomIntrosAutoContinue.class',
+      'chilaseda/customintros/CustomIntrosLoadingOverlay.class',
     ], { cwd: tempDir });
     const extracted = execFileSync(path.join(jdkBin, 'javap.exe'), [
       '-p', '-classpath', tempDir, 'chilaseda.customintros.CustomIntrosAutoContinue',
@@ -67,6 +73,28 @@ test('ZombieBuddy-inlined helpers are public in compiled classes and packaged JA
       assert.match(compiled, publicSignature, `${method} must be public in javac output`);
       assert.match(extracted, publicSignature, `${method} must be public in the selected JAR`);
     }
+
+    const workshop = execFileSync(path.join(jdkBin, 'javap.exe'), [
+      '-p', '-c', '-classpath', customIntrosJar, 'pzcustomintros.GameCanvas',
+    ], { encoding: 'utf8' });
+    assert.match(workshop, /void end\(\);/);
+
+    const boot = execFileSync(path.join(jdkBin, 'javap.exe'), [
+      '-p', '-c', '-classpath', customIntrosJar, 'pzcustomintros.Boot',
+    ], { encoding: 'utf8' });
+    const frameStart = boot.indexOf('frame(pzcustomintros.Session, float)');
+    const frameEnd = boot.indexOf('\n  private static', frameStart + 1);
+    const frame = boot.slice(frameStart, frameEnd < 0 ? undefined : frameEnd);
+    const customDraw = frame.indexOf('Session.draw');
+    const canvasEnd = frame.indexOf('GameCanvas.end');
+    const uiFrameEnd = frame.indexOf('Core.EndFrameUI');
+    assert.ok(customDraw >= 0 && customDraw < canvasEnd, 'custom intro must draw before GameCanvas.end');
+    assert.ok(canvasEnd >= 0 && canvasEnd < uiFrameEnd, 'GameCanvas.end must run before the UI frame closes');
+
+    const overlayClass = execFileSync(path.join(jdkBin, 'javap.exe'), [
+      '-p', '-classpath', tempDir, 'chilaseda.customintros.CustomIntrosLoadingOverlay',
+    ], { encoding: 'utf8' });
+    assert.match(overlayClass, /public static void drawVanillaLoadingDetails\(\)/);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

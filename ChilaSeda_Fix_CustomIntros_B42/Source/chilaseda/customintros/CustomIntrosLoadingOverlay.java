@@ -7,19 +7,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** Draws the vanilla loading zombie and quick tips above the custom intro canvas. */
-@Patch(className = "pzcustomintros.Boot", methodName = "renderLoading", warmUp = true)
+@Patch(className = "pzcustomintros.GameCanvas", methodName = "end", warmUp = true)
 public final class CustomIntrosLoadingOverlay {
     public static volatile boolean TRACE_ENABLED = true;
     private static final int MAX_TRACE_LINES = 24;
     private static final AtomicInteger TRACE_LINES = new AtomicInteger();
     private static volatile boolean overlayReadyLogged;
 
+    /** Runs before PZ Custom Intros closes its UI frame, after the custom canvas draws. */
     @Patch.OnExit
-    public static void drawVanillaLoadingDetails(@Patch.Return boolean introRendered) {
-        if (introRendered) drawVanillaLoadingDetails();
-    }
-
-    /** Public because ZombieBuddy inlines the advice into pzcustomintros.Boot. */
     public static void drawVanillaLoadingDetails() {
         try {
             Object state = currentLoadingState();
@@ -29,7 +25,7 @@ public final class CustomIntrosLoadingOverlay {
             invoke(type, state, "doQuickTips");
             if (!overlayReadyLogged) {
                 overlayReadyLogged = true;
-                trace("event=overlay-ready methods=vanilla-zombie,vanilla-quick-tips");
+                trace("event=overlay-draw-issued frame=custom-intro-ui methods=vanilla-zombie,vanilla-quick-tips");
             }
         } catch (Throwable error) {
             trace("event=overlay-fallback result=custom-intro-only reason="

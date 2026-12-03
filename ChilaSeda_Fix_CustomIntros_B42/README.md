@@ -30,6 +30,11 @@ Requiere `PZCustomIntros` y `ZombieBuddy`. No modifica los archivos de Workshop.
   por proceso; se pueden apagar con `setTraceEnabled(false)` en cada clase.
 - Contrato local: `node --test tests/custom-intros-loading-contract.test.mjs`.
 
+## Cambios en 1.0.4
+
+- Ejecuta el overlay al final de `pzcustomintros.GameCanvas.end()`, dentro del frame UI y despues de dibujar la intro, antes de que PZ Custom Intros cierre ese frame. `Boot.renderLoading()` terminaba el frame antes de ejecutar el overlay y por eso los dibujos no se veian.
+- El contrato usa `javap` contra el JAR instalado para comprobar que el hook corre entre `Session.draw()` y `Core.EndFrameUI()`.
+
 ## Cambios en 1.0.3
 
 - Hace publicos todos los helpers que ZombieBuddy inserta en `GameLoadingState.update()`. La version
