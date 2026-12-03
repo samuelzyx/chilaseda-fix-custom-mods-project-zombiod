@@ -1,3 +1,6 @@
+local DIAGNOSTIC_CAPTURE_ENABLED = false
+if not DIAGNOSTIC_CAPTURE_ENABLED then return end
+
 -- Bounded, read-only samples for nearby Spiffo vans and their towing partners.
 local PREFIX = "[ChilaSedaVehicleBatteryTrace]"
 local TARGET_SCRIPT = "Base.VanSpiffo"

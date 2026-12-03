@@ -1,6 +1,9 @@
+local DIAGNOSTIC_CAPTURE_ENABLED = false
+if not DIAGNOSTIC_CAPTURE_ENABLED then return end
+
 -- Bounded, read-only trace for items transferred between Jill's inventory and the floor.
 local PREFIX = "[ChilaSeda_InventoryItemDropTrace]"
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 local MAX_TRACE_LINES = 192
 local MAX_CALLER_TRACES = 8
 local MAX_CARRIED_ITEMS = 2000

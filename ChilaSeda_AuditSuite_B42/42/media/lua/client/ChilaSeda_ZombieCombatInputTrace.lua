@@ -1,3 +1,6 @@
+local DIAGNOSTIC_CAPTURE_ENABLED = false
+if not DIAGNOSTIC_CAPTURE_ENABLED then return end
+
 -- Bounded, read-only capture of right-mouse hold, Ctrl/Shift, and melee state transitions.
 local PREFIX = "[ChilaSeda ZombieCombatInputTrace]"
 local MAX_ATTEMPTS_PER_SESSION = 24

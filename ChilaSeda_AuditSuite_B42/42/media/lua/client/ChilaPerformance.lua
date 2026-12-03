@@ -1,5 +1,9 @@
 -- Observation only. No Workshop code replaced or monkey-patched.
 if ChilaPerf then return end
+-- Performance capture is disabled after the recent lag diagnosis. Set this
+-- flag to true to re-enable the recorder and its hooks for a future diagnosis.
+local PERFORMANCE_CAPTURE_ENABLED = false
+if not PERFORMANCE_CAPTURE_ENABLED then return end
 ChilaPerf = {ready=false, autoTest=true, contextAt=0, lastWarn=0, states={}, scanned=0}
 local P=ChilaPerf
 local function warn(s)

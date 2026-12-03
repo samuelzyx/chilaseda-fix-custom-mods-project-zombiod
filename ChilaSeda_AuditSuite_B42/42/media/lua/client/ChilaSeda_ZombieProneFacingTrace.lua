@@ -1,3 +1,6 @@
+local DIAGNOSTIC_CAPTURE_ENABLED = false
+if not DIAGNOSTIC_CAPTURE_ENABLED then return end
+
 -- Bounded, read-only trace for melee knockdown facing reports.
 local PREFIX = "[ChilaSeda ZombieProneTrace]"
 local MAX_HITS_PER_SESSION = 16
