@@ -1,0 +1,8 @@
+name=ChilaSeda Fix - Stats Widgets Sync
+id=ChilaSeda_Fix_StatsWidgetsSync_B42
+authors=ChilaSeda
+description=Keeps the WKCS zombie counter aligned with the character statistic and refreshes the Cyberpunk briefing clock while visible.
+require=WKCS_UI,SurvivorBriefing
+loadModAfter=WKCS_UI,SurvivorBriefing
+versionMin=42.20
+modversion=1.0.0
