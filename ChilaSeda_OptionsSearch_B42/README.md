@@ -2,11 +2,11 @@
 
 Agrega un filtro de busqueda a cada pestana de la ventana Opciones. Busca por texto visible en los controles de Project Zomboid y de los mods, incluidas etiquetas, descripciones, categorias, tooltips y opciones. El filtro se actualiza al confirmar cada cambio de texto y compara sin distinguir mayusculas, minusculas ni tildes. Mientras filtras, las coincidencias se compactan para evitar huecos; al limpiar, cada control recupera su posicion original. Los controles de busqueda permanecen fijos fuera del desplazamiento de opciones.
 
-La categoria de cada mod conserva el orden original de la lista de opciones. El filtro de texto encuentra tanto la categoria como sus ajustes. Si el resultado pertenece a una sola categoria, `Ver otras opciones de esta categoria` cambia la busqueda al nombre de la categoria y muestra todos sus ajustes; tambien limpia un filtro de tecla activo. Los resultados filtrados empiezan en la parte superior del area desplazable, aunque la lista original tenga filas fuera del viewport.
+La categoria de cada mod conserva el orden original de la lista de opciones. El filtro de texto encuentra tanto la categoria como sus ajustes. Cuando un filtro de texto o de tecla deja opciones ocultas dentro de una categoria, `Mostrar todas las opciones de la categoria` aparece junto al titulo de cada categoria afectada. Al pulsarlo, reemplaza el texto de busqueda por el titulo completo, limpia el filtro de tecla y muestra todas las opciones de esa categoria. El boton no aparece cuando la categoria ya esta completa. Los resultados filtrados empiezan en la parte superior del area desplazable, aunque la lista original tenga filas fuera del viewport.
 
 Al filtrar por un ajuste, conserva visible el titulo de la categoria a la que pertenece, aunque el texto del titulo no coincida con la busqueda.
 
-En Pantalla, Interfaz de usuario, Sonido, Accesibilidad y Multijugador, centra horizontalmente el bloque de controles dentro del panel. Los titulos de seccion, divisores y avisos de busqueda conservan su posicion.
+En todas las pestanas de Opciones, alinea el bloque de controles con el margen izquierdo del panel, debajo de los filtros. Los titulos de seccion, divisores y avisos de busqueda conservan su posicion.
 
 En `Teclas`, el filtro de texto busca la accion y la tecla mostrada. El control `Filtrar al presionar una tecla` captura la siguiente tecla pulsada y muestra solo las acciones asignadas a ella, comparando sus palabras en orden con el boton de asignacion (incluye nombres como `Left Shift`). `Esc` tambien se puede seleccionar como filtro. Usa `Limpiar tecla`, junto al selector, para quitarlo sin cerrar Opciones. El mismo filtro por tecla esta disponible en `Mods` para las opciones que usan asignaciones de teclas; cada pestana conserva su propio estado. La `X` junto al campo borra el texto sin borrar el filtro de tecla. Las filas se descubren desde los hijos reales del panel, se compactan al filtrar y se restauran al limpiar. El buscador conserva el orden nativo de los mods y no modifica sus datos compartidos.
 
@@ -14,6 +14,8 @@ La normalizacion ignora tildes al comparar los textos.
 
 ## Historial
 
+- 1.0.14: mueve la accion de categoria desde la cabecera de filtros hasta cada titulo que tenga resultados parciales; funciona con filtro de texto o tecla, limpia el filtro por tecla al cambiar a texto y oculta la accion cuando la categoria ya esta completa.
+- 1.0.13: alinea a la izquierda los controles de todas las pestanas de Opciones para que coincidan con el buscador; agrega contrato Kahlua y traza acotada por pestana.
 - 1.0.12: centra el bloque de controles de las cinco pestanas nativas sin mover titulos, divisores ni el aviso de busqueda; agrega una traza del desplazamiento aplicado.
 - 1.0.11: conserva el titulo de la primera categoria de Mods al filtrar uno de sus ajustes; agrega un contrato Kahlua para el encabezado y una traza acotada del resultado.
 - 1.0.10: evita recortar la primera coincidencia si el panel tenia filas por encima del viewport; agrega un boton para cambiar de una opcion a todas las opciones de su categoria.

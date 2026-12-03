@@ -64,7 +64,7 @@ test("filter preserves original hidden state and restores row layout when cleare
   assert.match(filter, /local rowVisible = textMatches and keyMatches/);
   assert.match(filter, /setChildVisible\(child, childInfo\.baseVisible\)/);
   assert.match(filter, /setChildVisible\(state\.noResults, searching and visibleResultRows == 0\)/);
-  assert.match(filter, /setChildY\(child, compactY \+ childInfo\.baseY - row\.baseY\)/);
+  assert.match(filter, /setChildY\(child, rowY \+ childInfo\.baseY - row\.baseY\)/);
   assert.match(filter, /contentBottom \+ state\.bottomPadding/);
   assert.match(filter, /setScrollHeight\(state\.panel, state\.originalScrollHeight\)/);
   const attach = section(lua, "local function attachSearch(", "function MainOptions:onChilaSedaBeginKeyFilter(button)");
@@ -245,14 +245,15 @@ assert(not secondHeader.visible and not unrelatedSetting.visible,
   }
 });
 
-test("Kahlua centers native option controls without moving section titles or dividers", () => {
+test("Kahlua aligns the native option block left without moving section titles or dividers", () => {
   const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
 
   const helpers = section(lua, "local function safeField(", "local function readRows(");
-  const fixture = `${helpers}
+  const fixture = `local FILTER_MARGIN = 10
+${helpers}
 local function child(x, width)
   local value = { x = x, width = width }
   function value:setX(newX) self.x = newX end
@@ -268,20 +269,20 @@ local checkbox = child(720, 30)
 local panel = { width = 1000, children = { title, divider, noResults, label, combo, checkboxLabel, checkbox } }
 function panel:getWidth() return self.width end
 function panel:getChildren() return self.children end
-local count, delta, result = centerNativeOptionControls(panel)
-assert(count == 4 and result == "centered" and delta == -310,
-  "the right-shifted options block is moved to the panel center")
-assert(label.x == 390 and combo.x == 410 and checkboxLabel.x == 390 and checkbox.x == 410,
+local count, delta, result = alignNativeOptionControlsLeft(panel)
+assert(count == 4 and result == "aligned-left" and delta == -690,
+  "the right-shifted options block starts at the shared left margin")
+assert(label.x == 10 and combo.x == 30 and checkboxLabel.x == 10 and checkbox.x == 30,
   "all native option rows share one horizontal offset")
 assert(title.x == 50 and divider.x == 0 and noResults.x == 10,
   "section title, full-width divider, and no-results label stay in place")
-local secondCount, secondDelta, secondResult = centerNativeOptionControls(panel)
-assert(secondCount == 4 and secondDelta == 0 and secondResult == "already-centered",
-  "centering is idempotent")
+local secondCount, secondDelta, secondResult = alignNativeOptionControlsLeft(panel)
+assert(secondCount == 0 and secondDelta == 0 and secondResult == "already-aligned-left",
+  "repeated layout callbacks do not move the native controls again")
 `;
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "options-search-native-centering-kahlua-"));
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "options-search-native-alignment-kahlua-"));
   try {
-    const fixtureFile = path.join(tempDir, "native-centering-contract.lua");
+    const fixtureFile = path.join(tempDir, "native-alignment-contract.lua");
     fs.writeFileSync(fixtureFile, fixture, "utf8");
     const harness = path.join(modRoot, "tests/LuaCompileContract.java");
     execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
@@ -295,23 +296,22 @@ assert(secondCount == 4 and secondDelta == 0 and secondResult == "already-center
   }
 });
 
-test("native horizontal centering is limited to the five reported settings tabs", () => {
-  const builders = section(lua, "local pageBuilders = {", "local originalCreate = MainOptions.create");
-  const centering = section(lua, "local function centerNativeOptionControls(", "local function readRows(");
-  assert.match(builders, /addDisplayPanel = true/);
-  assert.match(builders, /addUIPanel = true/);
-  assert.match(builders, /addSoundPanel = true/);
-  assert.match(builders, /addAccessibilityPanel = true/);
-  assert.match(builders, /addMultiplayerPanel = true/);
-  assert.match(builders, /centerNativeOptions = nativeOptionTabsToCenter\[methodName\] == true/);
-  assert.match(centering, /x >= panelWidth \* 0\.25/);
-  assert.match(centering, /width < panelWidth \* 0\.75/);
-  assert.match(lua, /trace\("native-options-center"/);
+test("every Options tab receives the shared left alignment after Vanilla layout", () => {
+  const builders = section(lua, "local pageBuilders = {", "for _, methodName in ipairs(pageBuilders) do");
+  const alignment = section(lua, "local function alignNativeOptionControlsLeft(", "local function readRows(");
+  for (const builder of ["addDisplayPanel", "addUIPanel", "addSoundPanel", "addKeybindingPanel",
+    "addAccessibilityPanel", "addControllerPanel", "addMultiplayerPanel", "addModOptionsPanel"]) {
+    assert.ok(builders.includes(`"${builder}"`), `${builder} is covered`);
+  }
+  assert.match(alignment, /local deltaX = FILTER_MARGIN - minX/);
+  assert.match(alignment, /width < panelWidth \* 0\.75/);
+  assert.match(lua, /trace\("native-options-align-left"/);
+  assert.match(lua, /alignNativeOptionControlsLeft\(panel\)/);
 });
 
 test("filter header and scrolling options area are separate blocks", () => {
   const attach = section(lua, "local function attachSearch(", "function MainOptions:onChilaSedaClearTextFilter(button)");
-  assert.match(lua, /local TRACE_ENABLED = true/);
+  assert.match(lua, /local TRACE_ENABLED = false/);
   assert.match(lua, /TRACE_MAX_LINES, traceLines = 24, 0/);
   assert.match(lua, /if not TRACE_ENABLED or traceLines >= TRACE_MAX_LINES then return end/);
   assert.match(attach, /translated\("UI_ChilaSeda_OptionsSearch_Filters", "Filters"\)/);
@@ -324,14 +324,14 @@ test("filter header and scrolling options area are separate blocks", () => {
   assert.match(attach, /divider\.background = true/);
   assert.match(attach, /trace\("filter-layout-ready"[\s\S]*?scroll=separate/);
   assert.match(attach, /trace\("filter-layout-fallback"[\s\S]*?reason=panel-too-narrow/);
-  assert.match(fs.readFileSync(modInfoFile, "utf8"), /^modversion=1\.0\.12$/m);
+  assert.match(fs.readFileSync(modInfoFile, "utf8"), /^modversion=1\.0\.14$/m);
 });
 
 test("fixed filter header has a Spanish translation", () => {
   const catalog = JSON.parse(fs.readFileSync(spanishUiFile, "utf8"));
   assert.equal(catalog.UI_ChilaSeda_OptionsSearch_Filters, "Filtros");
   assert.equal(catalog.UI_ChilaSeda_OptionsSearch_ShowCategory,
-    "Ver otras opciones de esta categoria");
+    "Mostrar todas las opciones de la categoria");
 });
 
 test("filter header layout reserves non-overlapping rows and an options viewport", () => {
@@ -343,8 +343,8 @@ assert(regular.clearSearchY == regular.entryY, "text clear stays beside its sear
 assert(regular.dividerY >= regular.entryY + FILTER_HEIGHT, "divider must follow text filter")
 assert(regular.contentOffset == regular.dividerY + FILTER_DIVIDER_HEIGHT + FILTER_BLOCK_BOTTOM_GAP,
   "options viewport starts after the fixed filter block")
-assert(regular.categoryButtonY == regular.entryY and regular.categoryButtonWidth >= MIN_CATEGORY_BUTTON_WIDTH,
-  "category action shares the search row when enough horizontal space is available")
+assert(regular.categoryButtonX == nil and regular.categoryButtonY == nil,
+  "the category action is not placed beside the search input")
 local wide = filterControlLayout(900, true)
 assert(wide.entryY + FILTER_HEIGHT <= wide.buttonY, "key filter starts below text filter")
 assert(wide.clearSearchY == wide.entryY and wide.clearButtonY == wide.buttonY,
@@ -355,8 +355,6 @@ assert(narrow.clearButtonY >= narrow.buttonY + FILTER_HEIGHT,
   "narrow clear-key control gets its own row")
 assert(narrow.dividerY >= narrow.clearButtonY + FILTER_HEIGHT,
   "divider must follow the wrapped narrow controls")
-assert(narrow.categoryButtonY >= narrow.clearButtonY + FILTER_HEIGHT + FILTER_CONTENT_GAP,
-  "a narrow panel puts the category action on its own row after the key controls")
 `;
   const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
@@ -402,7 +400,9 @@ local function widget(x, y, width, height, text)
   function value:getX() return self.x end
   function value:getY() return self.y end
   function value:setY(v) self.y = v end
+  function value:setX(v) self.x = v end
   function value:setHeight(v) self.height = v end
+  function value:setWidth(v) self.width = v end
   function value:getScrollHeight() return self.scrollHeight end
   function value:setScrollHeight(v) self.scrollHeight = v end
   function value:setYScroll(v) self.yScroll = v end
@@ -430,14 +430,26 @@ local instance = { tabs = tabs }
 local panel = widget(0, 22, 900, 300)
 panel.scrollHeight = 420
 panel.scrollChildren = true
-local clippedHeader = widget(0, -28, 200, 10, "Mods")
-local clippedOption = widget(0, -12, 200, 10, "Hide vanilla HUD")
-local otherOption = widget(0, 8, 200, 10, "Show tooltips")
-panel:addChild(clippedHeader)
-panel:addChild(clippedOption)
-panel:addChild(otherOption)
+local replaceHeader = widget(0, -28, 190, 10, "Reemplazar armas")
+local sameWeapon = widget(0, -12, 220, 10, "Misma arma; Ctrl + A")
+sameWeapon.isModBind = true
+sameWeapon.title = "Ctrl + A"
+local otherWeapon = widget(0, 8, 220, 10, "Mostrar reemplazo de arma; Ctrl + F")
+otherWeapon.isModBind = true
+otherWeapon.title = "Ctrl + F"
+local hudHeader = widget(0, 28, 190, 10, "HUD")
+local showFps = widget(0, 44, 220, 10, "Mostrar FPS; Ctrl + A")
+showFps.isModBind = true
+showFps.title = "Ctrl + A"
+local hideFps = widget(0, 64, 220, 10, "Ocultar FPS; Ctrl + H")
+hideFps.isModBind = true
+hideFps.title = "Ctrl + H"
+for _, child in ipairs({ replaceHeader, sameWeapon, otherWeapon, hudHeader, showFps, hideFps }) do
+  panel:addChild(child)
+end
 local overlay = attachSearch(instance, panel, "Mods", {
-  { search = "mods", display = "Mods" },
+  { search = "reemplazar armas", display = "Reemplazar armas" },
+  { search = "hud", display = "HUD" },
 }, true, nil)
 local state = panel.chilaSedaOptionsSearchState
 local title, divider
@@ -457,21 +469,44 @@ assert(state.noResults.parent == panel and state.noResults.y == FILTER_MARGIN,
 assert(state.originalScrollHeight == 420 and panel.scrollHeight == 420,
   "the options panel preserves its independent content scroll height")
 assert(state.searchStartY == 0, "a list that starts above its viewport is normalized to the top")
-applyFilter(state, "hide")
-assert(clippedHeader.y == 0 and clippedHeader.visible and clippedOption.y >= 10 and clippedOption.visible,
-  "the first matching section title and setting start fully inside the results viewport")
-assert(state.categoryButton.visible and state.categoryCandidate.search == "mods",
-  "one matching category exposes the show-rest-of-category action")
-state.keyFilter = "Ctrl"
-MainOptions:onChilaSedaShowCategory(state.categoryButton)
-assert(state.panel.chilaSedaOptionsSearchEntry:getText() == "Mods",
-  "the category action replaces the text query with the category name")
-assert(state.keyFilter == "" and clippedHeader.visible and clippedOption.visible and otherOption.visible,
-  "the category action clears the key filter and restores every option in that category")
-assert(not state.categoryButton.visible,
-  "the category action hides itself once the full category is already displayed")
+local replaceButton = state.categoryButtons["reemplazar armas"].button
+local hudButton = state.categoryButtons.hud.button
+state.keyFilter = "A"
+applyFilter(state, "")
+assert(replaceHeader.visible and sameWeapon.visible and not otherWeapon.visible,
+  "key filtering keeps the matching setting and its category title")
+assert(hudHeader.visible and showFps.visible and not hideFps.visible,
+  "key filtering keeps a second matching category and hides its unrelated setting")
+assert(replaceButton.visible and hudButton.visible,
+  "each partially filtered category gets its action beside its title")
+assert(replaceButton.parent == panel and hudButton.parent == panel,
+  "category actions belong to the scrolling results panel")
+assert(replaceButton.x == replaceHeader.x + replaceHeader.width + CATEGORY_BUTTON_GAP
+  and replaceButton.y == replaceHeader.y,
+  "button=" .. tostring(replaceButton.x) .. "," .. tostring(replaceButton.y)
+    .. " header=" .. tostring(replaceHeader.x) .. "," .. tostring(replaceHeader.y)
+    .. " width=" .. tostring(replaceHeader.width))
+MainOptions:onChilaSedaShowCategory(replaceButton)
+assert(state.panel.chilaSedaOptionsSearchEntry:getText() == "Reemplazar armas",
+  "the category action copies its full displayed title into the text field")
+assert(state.keyFilter == "" and replaceHeader.visible and sameWeapon.visible and otherWeapon.visible,
+  "the category action clears the key filter and shows every option in that category")
+assert(not replaceButton.visible and not hudButton.visible,
+  "category actions disappear when their category is already complete or has no results")
+state.panel.chilaSedaOptionsSearchEntry:setText("mostrar")
+state.lastQuery = "mostrar"
+applyFilter(state, "mostrar")
+assert(replaceButton.visible and hudButton.visible,
+  "text filtering also offers an action for every partially matching category")
+state.panel.chilaSedaOptionsSearchEntry:setText("HUD")
+state.lastQuery = "HUD"
+applyFilter(state, "HUD")
+assert(not hudButton.visible,
+  "searching by category title shows the full category without a redundant action")
 assert(#tabs.children == 1 and tabs.children[1] == overlay,
-  "only the fixed filter block is attached to the tab panel")
+  "the fixed filter block is the only child attached to the tab strip")
+assert(replaceButton.parent == panel and hudButton.parent == panel,
+  "category actions are attached to results rather than the fixed filter block")
 applyFilter(state, "no-match")
 assert(state.noResults.visible, "no-results message appears inside results area")
 assert(overlay.scrollHeight == 0, "filter interaction does not change header scroll")

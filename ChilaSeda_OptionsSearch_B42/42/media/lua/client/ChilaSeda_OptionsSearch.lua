@@ -5,17 +5,17 @@ require "ISUI/ISButton"
 require "ISUI/ISPanelJoypad"
 
 local TAG = "[ChilaSeda_OptionsSearch] "
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 local TRACE_MAX_LINES, traceLines = 24, 0
 local FILTER_HEIGHT, FILTER_TOP = 24, 5
 local FILTER_WIDTH, FILTER_MARGIN = 360, 10
 local CLEAR_SEARCH_WIDTH, CLEAR_SEARCH_GAP = 24, 4
 local KEY_FILTER_WIDTH, CLEAR_KEY_WIDTH, KEY_FILTER_GAP = 230, 90, 8
 local MIN_KEY_FILTER_WIDTH = 180
-local MIN_CATEGORY_BUTTON_WIDTH = 180
 local FILTER_TITLE_HEIGHT, NO_RESULTS_HEIGHT = 18, 18
 local FILTER_CONTENT_GAP, FILTER_BLOCK_BOTTOM_GAP = 4, 6
 local FILTER_DIVIDER_HEIGHT = 2
+local CATEGORY_BUTTON_WIDTH, CATEGORY_BUTTON_GAP = 340, 8
 
 local function trace(event, details)
 	if not TRACE_ENABLED or traceLines >= TRACE_MAX_LINES then return end
@@ -58,16 +58,6 @@ local function filterControlLayout(panelWidth, supportsKeyFilter)
 		if layout.clearButtonY == layout.buttonY then
 			controlsBottom = layout.buttonY + FILTER_HEIGHT
 		end
-	end
-	layout.categoryButtonX = layout.clearSearchX + CLEAR_SEARCH_WIDTH + KEY_FILTER_GAP
-	layout.categoryButtonY = controlsY
-	layout.categoryButtonWidth = math.max(0,
-		panelWidth - FILTER_MARGIN - layout.categoryButtonX)
-	if layout.categoryButtonWidth < MIN_CATEGORY_BUTTON_WIDTH then
-		layout.categoryButtonX = FILTER_MARGIN
-		layout.categoryButtonY = controlsBottom + FILTER_CONTENT_GAP
-		layout.categoryButtonWidth = availableWidth
-		controlsBottom = layout.categoryButtonY + FILTER_HEIGHT
 	end
 	layout.dividerY = controlsBottom + FILTER_CONTENT_GAP
 	layout.contentOffset = layout.dividerY + FILTER_DIVIDER_HEIGHT + FILTER_BLOCK_BOTTOM_GAP
@@ -211,11 +201,14 @@ local function numericChildValue(child, field, getterName)
 	return nil
 end
 
-local function centerNativeOptionControls(panel)
+local function alignNativeOptionControlsLeft(panel)
+	if panel and panel.chilaSedaNativeOptionsAlignedLeft then
+		return 0, 0, "already-aligned-left"
+	end
 	local panelWidth = panel and panel:getWidth() or 0
 	if panelWidth <= 0 then return 0, 0, "invalid-panel-width" end
 	local children = panel:getChildren() or panel.children or {}
-	local candidates, minX, maxRight = {}, math.huge, -math.huge
+	local candidates, minX = {}, math.huge
 	for _, child in pairs(children) do
 		if child ~= panel.vscroll and child ~= panel.hscroll then
 			local x = numericChildValue(child, "x", "getX")
@@ -224,17 +217,20 @@ local function centerNativeOptionControls(panel)
 				and width > 0 and width < panelWidth * 0.75 then
 				candidates[#candidates + 1] = { element = child, x = x }
 				minX = math.min(minX, x)
-				maxRight = math.max(maxRight, x + width)
 			end
 		end
 	end
 	if #candidates < 2 then return #candidates, 0, "insufficient-controls" end
-	local deltaX = panelWidth / 2 - (minX + maxRight) / 2
-	if math.abs(deltaX) < 0.5 then return #candidates, 0, "already-centered" end
+	local deltaX = FILTER_MARGIN - minX
+	if math.abs(deltaX) < 0.5 then
+		panel.chilaSedaNativeOptionsAlignedLeft = true
+		return #candidates, 0, "already-aligned-left"
+	end
 	for _, candidate in ipairs(candidates) do
 		candidate.element:setX(candidate.x + deltaX)
 	end
-	return #candidates, deltaX, "centered"
+	panel.chilaSedaNativeOptionsAlignedLeft = true
+	return #candidates, deltaX, "aligned-left"
 end
 
 local function readRows(panel)
@@ -285,7 +281,8 @@ local function applyFilter(state, queryText)
 	local previousVisibleRow
 	local compactBottom = compactY
 	local searching = query ~= "" or state.keyFilter ~= ""
-	local rowMatches, categoryHasMatches, matchedCategories = {}, {}, {}
+	local rowMatches, categoryHasMatches = {}, {}
+	local categoryTotals, categoryMatches = {}, {}
 	for index, row in ipairs(state.rows) do
 		local textMatches = matchesQuery(row.text, query)
 		if row.category ~= "" and matchesQuery(row.category, query) then textMatches = true end
@@ -310,33 +307,28 @@ local function applyFilter(state, queryText)
 			end
 		end
 		end
-		local rowVisible = textMatches and keyMatches
-		if rowVisible then
-			local hasBaseVisibleChild = false
-			for _, childInfo in ipairs(row.children) do
-				if childInfo.baseVisible then hasBaseVisibleChild = true; break end
-			end
-			rowVisible = hasBaseVisibleChild
+		local hasBaseVisibleChild = false
+		for _, childInfo in ipairs(row.children) do
+			if childInfo.baseVisible then hasBaseVisibleChild = true; break end
 		end
+		local rowVisible = textMatches and keyMatches and hasBaseVisibleChild
 		rowMatches[index] = rowVisible
-		if rowVisible and not row.isCategoryHeader and row.category ~= "" then
-			categoryHasMatches[row.category] = true
-			matchedCategories[row.category] = row.categoryDisplay or row.category
+		if not row.isCategoryHeader and row.category ~= "" and hasBaseVisibleChild then
+			categoryTotals[row.category] = (categoryTotals[row.category] or 0) + 1
+			if rowVisible then
+				categoryHasMatches[row.category] = true
+				categoryMatches[row.category] = (categoryMatches[row.category] or 0) + 1
+			end
 		end
 	end
-	local categorySearch, categoryDisplay, categoryCount = nil, nil, 0
-	for search, display in pairs(matchedCategories) do
-		categorySearch, categoryDisplay = search, display
-		categoryCount = categoryCount + 1
+	local categoryPartial = {}
+	for category, total in pairs(categoryTotals) do
+		local matches = categoryMatches[category] or 0
+		categoryPartial[category] = searching and matches > 0 and matches < total
 	end
-	if not searching or categoryCount ~= 1 or query == categorySearch then
-		categorySearch, categoryDisplay = nil, nil
+	for _, info in pairs(state.categoryButtons or {}) do
+		setChildVisible(info.button, false)
 	end
-	state.categoryCandidate = categorySearch and {
-		search = categorySearch,
-		display = categoryDisplay or categorySearch,
-	} or nil
-	setChildVisible(state.categoryButton, state.categoryCandidate ~= nil)
 	for index, row in ipairs(state.rows) do
 		local rowVisible = rowMatches[index]
 		if row.isCategoryHeader then
@@ -354,10 +346,11 @@ local function applyFilter(state, queryText)
 				local originalGap = row.baseY - previousVisibleRow.bottomY
 				compactY = compactY + math.min(16, math.max(0, originalGap))
 			end
+			local rowY = compactY
 			for _, childInfo in ipairs(row.children) do
 				local child = childInfo.element
 				setChildVisible(child, childInfo.baseVisible)
-				setChildY(child, compactY + childInfo.baseY - row.baseY)
+				setChildY(child, rowY + childInfo.baseY - row.baseY)
 			end
 			compactBottom = compactY + row.height
 			compactY = compactBottom
@@ -365,6 +358,19 @@ local function applyFilter(state, queryText)
 			visibleRows = visibleRows + 1
 			if row.isCategoryHeader then
 				visibleCategoryHeaders = visibleCategoryHeaders + 1
+				local info = state.categoryButtons and state.categoryButtons[row.category]
+				if info and categoryPartial[row.category] then
+					local titleX = numericChildValue(info.title.element, "x", "getX") or FILTER_MARGIN
+					local titleWidth = numericChildValue(info.title.element, "width", "getWidth") or 0
+					local buttonX = titleX + titleWidth + CATEGORY_BUTTON_GAP
+					local availableWidth = math.max(0,
+						state.panel:getWidth() - buttonX - FILTER_MARGIN)
+					local buttonWidth = math.min(CATEGORY_BUTTON_WIDTH, availableWidth)
+					info.button:setX(buttonX)
+					info.button:setY(rowY + info.title.baseY - row.baseY)
+					info.button:setWidth(buttonWidth)
+					setChildVisible(info.button, buttonWidth > 0)
+				end
 			else
 				visibleResultRows = visibleResultRows + 1
 			end
@@ -505,6 +511,55 @@ local function annotateKeyBindingCategories(rows, entries)
 	return headersMapped, bindingsMapped
 end
 
+local function categoryTitleInfo(row)
+	local fallback
+	for _, childInfo in ipairs(row.children or {}) do
+		if childInfo.baseVisible and childInfo.text ~= "" then
+			fallback = fallback or childInfo
+			if row.category ~= "" and childInfo.text:find(row.category, 1, true) then
+				return childInfo
+			end
+		end
+	end
+	return fallback
+end
+
+local function attachCategoryActionButtons(instance, panel, rows, state)
+	state.categoryButtons = {}
+	local count = 0
+	for _, row in ipairs(rows) do
+		if row.isCategoryHeader and row.category ~= ""
+				and not state.categoryButtons[row.category] then
+			local titleInfo = categoryTitleInfo(row)
+			if titleInfo then
+				local button = ISButton:new(0, 0, CATEGORY_BUTTON_WIDTH, FILTER_HEIGHT,
+					translated("UI_ChilaSeda_OptionsSearch_ShowCategory",
+						"Mostrar todas las opciones de la categoria"),
+					instance, MainOptions.onChilaSedaShowCategory)
+				button:initialise()
+				button:instantiate()
+				button:setVisible(false)
+				panel:addChild(button)
+				button.chilaSedaOptionsSearchState = state
+				button.chilaSedaOptionsCategory = {
+					search = row.category,
+					display = row.categoryDisplay or row.category,
+				}
+				state.categoryButtons[row.category] = {
+					button = button,
+					row = row,
+					title = titleInfo,
+				}
+				count = count + 1
+			else
+				trace("category-button-fallback", "tab=" .. tostring(state.pageName)
+					.. " category=" .. tostring(row.category) .. " reason=title-not-found")
+			end
+		end
+	end
+	return count
+end
+
 local function refreshSearchOverlays(self, tabs)
 	if not self or not tabs or not self.chilaSedaOptionsSearchPageSpecs then return end
 	local activePanel = tabs:getActiveView()
@@ -513,15 +568,13 @@ local function refreshSearchOverlays(self, tabs)
 	end
 end
 
-local function attachSearch(self, panel, pageName, categories, supportsKeyFilter, keyBindingEntries, centerNativeOptions)
+local function attachSearch(self, panel, pageName, categories, supportsKeyFilter, keyBindingEntries)
 	if not panel or panel.chilaSedaOptionsSearch then return end
-	if centerNativeOptions then
-		local count, deltaX, result = centerNativeOptionControls(panel)
-		trace("native-options-center", "tab=" .. tostring(pageName)
-			.. " controls=" .. tostring(count)
-			.. " dx=" .. tostring(deltaX)
-			.. " result=" .. tostring(result))
-	end
+	local count, deltaX, result = alignNativeOptionControlsLeft(panel)
+	trace("native-options-align-left", "tab=" .. tostring(pageName)
+		.. " controls=" .. tostring(count)
+		.. " dx=" .. tostring(deltaX)
+		.. " result=" .. tostring(result))
 	local rows = readRows(panel)
 	local originalContentBottom = 0
 	for _, row in ipairs(rows) do originalContentBottom = math.max(originalContentBottom, row.bottomY) end
@@ -623,15 +676,6 @@ local function attachSearch(self, panel, pageName, categories, supportsKeyFilter
 		clearKeyButton:initialise()
 		overlay:addChild(clearKeyButton)
 	end
-	local categoryButton = ISButton:new(controls.categoryButtonX, controls.categoryButtonY,
-		controls.categoryButtonWidth, FILTER_HEIGHT,
-		translated("UI_ChilaSeda_OptionsSearch_ShowCategory", "Ver otras opciones de esta categoria"),
-		self, MainOptions.onChilaSedaShowCategory)
-	categoryButton:initialise()
-	categoryButton:instantiate()
-	categoryButton:setVisible(false)
-	overlay:addChild(categoryButton)
-
 	local state = {
 		panel = panel,
 		overlay = overlay,
@@ -645,13 +689,12 @@ local function attachSearch(self, panel, pageName, categories, supportsKeyFilter
 		keyFilter = "",
 		keyFilterButton = keyFilterButton,
 		clearKeyButton = clearKeyButton,
-		categoryButton = categoryButton,
 		clearSearchButton = clearSearchButton,
 		lastQuery = entry:getText() or "",
 	}
 	clearSearchButton.chilaSedaOptionsSearchState = state
-	categoryButton.chilaSedaOptionsSearchState = state
 	if clearKeyButton then clearKeyButton.chilaSedaOptionsKeySearchState = state end
+	local categoryButtonCount = attachCategoryActionButtons(self, panel, rows, state)
 	local function applyCommittedText()
 		if panel.chilaSedaOptionsSearchEntry ~= entry then return end
 		local query = entry:getText() or ""
@@ -689,8 +732,7 @@ local function attachSearch(self, panel, pageName, categories, supportsKeyFilter
 		.. " first-row-y=" .. tostring(rows[1] and rows[1].baseY or 0)
 		.. " search-start-y=" .. tostring(state.searchStartY)
 		.. " category-headers=" .. tostring(categoryHeadersMapped)
-		.. " category-button=" .. tostring(controls.categoryButtonX) .. ","
-		.. tostring(controls.categoryButtonY) .. "," .. tostring(controls.categoryButtonWidth)
+		.. " category-buttons=" .. tostring(categoryButtonCount)
 		.. " scroll=separate")
 	return overlay
 end
@@ -707,7 +749,7 @@ end
 
 function MainOptions:onChilaSedaShowCategory(button)
 	local state = button and button.chilaSedaOptionsSearchState
-	local candidate = state and state.categoryCandidate
+	local candidate = button and button.chilaSedaOptionsCategory
 	local entry = state and state.panel.chilaSedaOptionsSearchEntry
 	if not candidate or not entry then return end
 	self.chilaSedaOptionsKeyCaptureActive = false
@@ -816,14 +858,6 @@ local pageBuilders = {
 	"addDisplayPanel", "addUIPanel", "addSoundPanel", "addKeybindingPanel",
 	"addAccessibilityPanel", "addControllerPanel", "addMultiplayerPanel", "addModOptionsPanel",
 }
-local nativeOptionTabsToCenter = {
-	addDisplayPanel = true,
-	addUIPanel = true,
-	addSoundPanel = true,
-	addAccessibilityPanel = true,
-	addMultiplayerPanel = true,
-}
-
 for _, methodName in ipairs(pageBuilders) do
 	local original = MainOptions[methodName]
 	if type(original) == "function" then
@@ -855,7 +889,6 @@ for _, methodName in ipairs(pageBuilders) do
 				categories = categories,
 				supportsKeyFilter = supportsKeyFilter,
 				keyBindingEntries = keyBindingEntries,
-				centerNativeOptions = nativeOptionTabsToCenter[methodName] == true,
 			}
 			return result
 		end
@@ -866,11 +899,11 @@ local originalCreate = MainOptions.create
 MainOptions.create = function(self, ...)
 	self.chilaSedaOptionsSearchPageSpecs = {}
 	local result = originalCreate(self, ...)
-	-- Vanilla centers several tab contents after building every page. Add our
-	-- controls only after that pass so they cannot change the native centering.
+	-- Add search controls after Vanilla's layout pass, then move each page's
+	-- option block to the same left edge as the fixed search header.
 	for _, spec in ipairs(self.chilaSedaOptionsSearchPageSpecs) do
 		spec.overlay = attachSearch(self, spec.panel, spec.pageName, spec.categories,
-			spec.supportsKeyFilter, spec.keyBindingEntries, spec.centerNativeOptions)
+			spec.supportsKeyFilter, spec.keyBindingEntries)
 	end
 	refreshSearchOverlays(self, self.tabs)
 	return result
