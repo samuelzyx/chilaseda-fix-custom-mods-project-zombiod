@@ -1,0 +1,6 @@
+name=ChilaSeda Fix - Building Menu Refresh and Recent Recipes (B42)
+id=ChilaSeda_Fix_BuildingMenu_B42_Vanilla
+authors=ChilaSeda
+description=Refreshes building material requirements after movement and sorts recipes by most recently used.
+versionMin=42.22
+modversion=0.1.0
