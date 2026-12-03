@@ -1,0 +1,11 @@
+name=ChilaSeda Fix - Project Zomboid Melee Damage (B42, Vanilla)
+id=ChilaSeda_Fix_Project_Zomboid_MeleeDamage_B42_Vanilla
+authors=ChilaSeda
+description=Prevents stomp damage from crashing when the Shoes worn-item slot returns a non-Clothing item; preserves the Vanilla no-shoes fallback and writes bounded diagnostics.
+require=ZombieBuddy
+loadModAfter=ZombieBuddy
+versionMin=42.22.2
+modversion=0.1.0
+ZBVersionMin=2.3.4
+javaJarFile=media/java/client/ChilaSedaMeleeDamageGuard.jar
+javaPkgName=chilaseda.pzfix.meleedamage
