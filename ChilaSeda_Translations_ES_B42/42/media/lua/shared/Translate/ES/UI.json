@@ -1509,7 +1509,7 @@
   "UI_ChilaSeda_OptionsSearch_KeyWaiting": "Presiona una tecla (Esc tambien filtra)",
   "UI_ChilaSeda_OptionsSearch_KeySelected": "Tecla: %1 (clic para cambiar)",
   "UI_ChilaSeda_OptionsSearch_ClearKey": "Limpiar tecla",
-  "UI_ChilaSeda_OptionsSearch_ShowCategory": "Ver otras opciones de esta categoria",
+  "UI_ChilaSeda_OptionsSearch_ShowCategory": "Mostrar todas las opciones de la categoria",
   "UI_TME_Emote_dance_moves": "Pasos de baile",
   "UI_TME_Emote_death_pose": "Pose de muerte",
   "UI_TME_Emote_dust_off_hands": "Quitarse el polvo de las manos",

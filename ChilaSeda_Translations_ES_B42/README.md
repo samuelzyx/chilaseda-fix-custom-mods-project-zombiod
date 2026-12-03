@@ -1,4 +1,4 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.14
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.15
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Cambios en 1.5.15 (local; validacion Jill pendiente)
+
+- Ajusta el texto de Options Search para indicar que el boton junto al titulo muestra todas las opciones de esa categoria.
 
 ## Cambios en 1.5.14 (local; validacion Jill pendiente)
 
