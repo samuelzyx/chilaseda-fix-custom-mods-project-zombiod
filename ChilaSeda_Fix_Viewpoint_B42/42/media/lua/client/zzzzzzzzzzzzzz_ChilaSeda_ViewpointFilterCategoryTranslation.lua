@@ -4,7 +4,7 @@ local traceLines = 0
 local traced = {}
 
 if ChilaSedaViewpointFilterCategoryTraceEnabled == nil then
-    ChilaSedaViewpointFilterCategoryTraceEnabled = true
+    ChilaSedaViewpointFilterCategoryTraceEnabled = false
 end
 
 local function traceOnce(key, message)

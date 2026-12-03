@@ -11,7 +11,7 @@ end
 if viewpointInventory.chilaSedaEquippedBagRefreshLoaded then return end
 viewpointInventory.chilaSedaEquippedBagRefreshLoaded = true
 if viewpointInventory.chilaSedaEquippedBagRefreshTraceEnabled == nil then
-    viewpointInventory.chilaSedaEquippedBagRefreshTraceEnabled = true
+    viewpointInventory.chilaSedaEquippedBagRefreshTraceEnabled = false
 end
 
 local function traceEnabled()

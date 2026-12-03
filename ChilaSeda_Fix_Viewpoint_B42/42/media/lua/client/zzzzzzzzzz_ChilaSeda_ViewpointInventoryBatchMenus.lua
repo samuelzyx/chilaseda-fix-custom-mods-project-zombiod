@@ -1,4 +1,4 @@
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 local MAX_TRACE_LINES = 24
 local traceLines = 0
 
@@ -135,3 +135,64 @@ actions.menu = function(items, x, y)
 end
 
 trace("install result=wrapped viewpoint inventory context menu")
+
+local BATCH_AVAILABILITY_TRACE_ENABLED = true
+local batchAvailabilityTraceLines = 0
+local MAX_BATCH_AVAILABILITY_TRACE_LINES = 20
+
+local function traceBatchAvailability(message)
+    if not BATCH_AVAILABILITY_TRACE_ENABLED
+            or batchAvailabilityTraceLines >= MAX_BATCH_AVAILABILITY_TRACE_LINES then return end
+    batchAvailabilityTraceLines = batchAvailabilityTraceLines + 1
+    print("[ChilaSeda_ViewpointBatchRecipeAvailability] " .. tostring(message))
+end
+
+local function markBatchRecipeAvailability(playerObj, option)
+    if not option or not option.onSelect or option.target ~= playerObj then return end
+    local recipe = option.param2
+    local items = option.param1
+    if not recipe or type(items) ~= "table" or not items[1] then return end
+
+    local ok, canPerform = pcall(function()
+        local logic = HandcraftLogic.new(playerObj, nil, nil)
+        logic:setIsoObject(logic:findCraftSurface(playerObj, 2))
+        logic:setContainers(ISInventoryPaneContextMenu.getContainers(playerObj))
+        logic:setRecipeFromContextClick(recipe, items[1])
+        return logic:canPerformCurrentRecipe()
+    end)
+    option.notAvailable = not ok or not canPerform
+    local recipeName = "unknown"
+    pcall(function() recipeName = recipe:getTranslationName() end)
+    if option.notAvailable then
+        traceBatchAvailability("option state=disabled reason=" .. (ok and "requirements-unavailable" or "precheck-failed")
+            .. " recipe=" .. tostring(recipeName))
+    else
+        option.notAvailable = nil
+        traceBatchAvailability("option state=enabled recipe=" .. tostring(recipeName))
+    end
+end
+
+local function updateBatchRecipeAvailability(player, context)
+    if not context or type(context.options) ~= "table" then return end
+    local playerObj = getSpecificPlayer(player)
+    if not playerObj then
+        traceBatchAvailability("event=fallback reason=player-unavailable")
+        return
+    end
+
+    local batchLabel = getText("ContextMenu_DismantleAllAtOnce")
+    local foundBatchMenu = false
+    for _, option in ipairs(context.options) do
+        local subMenu = option and option.subOption
+        if option and option.name == batchLabel and subMenu and type(subMenu.options) == "table" then
+            foundBatchMenu = true
+            for _, subOption in ipairs(subMenu.options) do
+                markBatchRecipeAvailability(playerObj, subOption)
+            end
+        end
+    end
+    if foundBatchMenu then traceBatchAvailability("event=checked result=complete") end
+end
+
+Events.OnFillInventoryObjectContextMenu.Add(updateBatchRecipeAvailability)
+traceBatchAvailability("event=loaded result=ready")

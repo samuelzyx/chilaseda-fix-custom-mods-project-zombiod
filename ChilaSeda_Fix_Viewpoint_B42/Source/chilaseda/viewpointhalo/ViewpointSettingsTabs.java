@@ -10,7 +10,7 @@ import java.lang.reflect.Method;
 /** Translates visible tab labels while leaving page-and-index widget IDs intact. */
 @Patch(className = "viewpoint.platform.Widgets", methodName = "pages", warmUp = true)
 public final class ViewpointSettingsTabs {
-    public static volatile boolean TRACE_ENABLED = true;
+    public static volatile boolean TRACE_ENABLED = false;
     private static final int MAX_TRACE_LINES = 24;
     private static int traceLines;
     private static final Method THEME_SCALE = themeScaleMethod();

@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Patch(className = "viewpoint.packs.ModelPacks", methodName = "bind", warmUp = true, strictMatch = false)
 public final class BatteryCharger3DModel {
     private static final String MOD_ID = "ChilaSeda_Fix_Viewpoint_B42";
-    private static final boolean TRACE_BIND_SUCCESS = true;
+    private static final boolean TRACE_BIND_SUCCESS = false;
     private static final AtomicBoolean WARNED = new AtomicBoolean();
     private static final AtomicBoolean EMPTY_BIND_REPORTED = new AtomicBoolean();
     private static final AtomicBoolean CONNECTED_BIND_REPORTED = new AtomicBoolean();

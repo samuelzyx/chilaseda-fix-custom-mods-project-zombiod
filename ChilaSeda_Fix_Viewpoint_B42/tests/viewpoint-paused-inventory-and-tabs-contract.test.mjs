@@ -90,5 +90,5 @@ test("Viewpoint tabs are localized before measuring and centering", () => {
   assert.match(tabPatch, /MAX_TRACE_LINES = 24/);
   assert.match(translationPatch, /MAX_TRANSLATION_TRACE_LINES = 48/);
   assert.match(translationPatch, /ChilaSeda_ViewpointSettingsTranslation/);
-  assert.match(translationPatch, /TRACE_ENABLED = true/);
+  assert.match(translationPatch, /TRACE_ENABLED = false/);
 });

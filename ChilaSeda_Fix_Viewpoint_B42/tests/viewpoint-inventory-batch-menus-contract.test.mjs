@@ -26,6 +26,8 @@ test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", (
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
+  assert.match(modInfo, /^loadModAfter=.*DismantleAllAtOnce/m);
+  assert.match(modInfo, /^modversion=2\.0\.189$/m);
   assert.match(viewpointInput, /return D\.items\(\{ h\.stack \}\)/);
   assert.match(viewpointData, /function D\.items\(stacks\)/);
   assert.match(viewpointData, /table\.insert\(list, item\)/);
@@ -34,6 +36,11 @@ test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", (
   assert.match(lua, /result=stack-groups-restored/);
   assert.match(lua, /result=fallback reason=/);
   assert.match(lua, /result=skipped reason=invalid-items/);
+  assert.match(lua, /ContextMenu_DismantleAllAtOnce/);
+  assert.match(lua, /option\.notAvailable = not ok or not canPerform/);
+  assert.match(lua, /logic:findCraftSurface\(playerObj, 2\)/);
+  assert.match(lua, /logic:canPerformCurrentRecipe\(\)/);
+  assert.match(lua, /ChilaSeda_ViewpointBatchRecipeAvailability/);
   assert.match(lua, /MAX_TRACE_LINES = 24/);
 
   const gameJar = path.join(gameRoot, "projectzomboid.jar");
@@ -55,6 +62,9 @@ test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", (
     const fixture = String.raw`
 local logs = {}
 print = function(message) logs[#logs + 1] = tostring(message) end
+local fillListeners = {}
+Events = { OnFillInventoryObjectContextMenu = { Add = function(fn) table.insert(fillListeners, fn) end } }
+getText = function(key) return key == "ContextMenu_DismantleAllAtOnce" and "Procesar en lote" or key end
 local container = {}
 local otherContainer = {}
 local player = {}
@@ -103,6 +113,27 @@ ISInventoryPaneContextMenu = {
     assert(playerNum == 0 and inInventory == true)
     receivedItems = items
     return { items = items }
+  end,
+  getContainers = function() return {} end,
+}
+local surfaceAvailable = false
+HandcraftLogic = {
+  new = function(playerObj)
+    local logic = { player = playerObj }
+    function logic:findCraftSurface(_, radius)
+      assert(radius == 2)
+      return surfaceAvailable and { kind = "workbench" } or nil
+    end
+    function logic:setIsoObject(object) self.isoObject = object end
+    function logic:setContainers(_) end
+    function logic:setRecipeFromContextClick(recipe, item)
+      self.recipe = recipe
+      self.item = item
+    end
+    function logic:canPerformCurrentRecipe()
+      return not self.recipe.requiresSurface or self.isoObject ~= nil
+    end
+    return logic
   end,
 }
 ViewpointInvActions = {
@@ -158,6 +189,32 @@ local mixed = ViewpointInvScreen.itemsOf(view, hit)
 ViewpointInvActions.menu(mixed, 1, 2)
 assert(#receivedItems == 2 and receivedItems[1] == stackA and receivedItems[2] == e,
   "a multi-item stack should stay grouped while a singleton from another container stays flat")
+
+local workbenchRecipe = { requiresSurface = true, getTranslationName = function() return "Hacer cordel" end }
+local openRecipe = { requiresSurface = false, getTranslationName = function() return "Hacer venda" end }
+local batchMenu = {
+  name = "Procesar en lote",
+  subOption = { options = {
+    { name = "Hacer cordel (2)", target = player, onSelect = function() end, param1 = { a, b }, param2 = workbenchRecipe },
+    { name = "Hacer venda (2)", target = player, onSelect = function() end, param1 = { a, b }, param2 = openRecipe },
+  } },
+}
+fillListeners[1](0, { options = { batchMenu } }, { a, b })
+assert(batchMenu.subOption.options[1].notAvailable == true,
+  "surface craft must be disabled when the same recipe precheck used on click fails")
+assert(batchMenu.subOption.options[2].notAvailable == nil,
+  "a recipe that does not need a surface must remain enabled")
+surfaceAvailable = true
+local availableBatch = {
+  name = "Procesar en lote",
+  subOption = { options = {
+    { name = "Hacer cordel (2)", target = player, onSelect = function() end, param1 = { a, b }, param2 = workbenchRecipe },
+  } },
+}
+fillListeners[1](0, { options = { availableBatch } }, { a, b })
+assert(availableBatch.subOption.options[1].notAvailable == nil,
+  "surface recipe must remain enabled when a nearby workbench satisfies the precheck")
+
 local beforeInvalid = nativeMenuCalls
 assert(ViewpointInvActions.menu(nil, 1, 2) == nil,
   "a missing selection must not open the native menu")
@@ -165,8 +222,15 @@ assert(ViewpointInvActions.menu({}, 1, 2) == nil,
   "an empty selection must not open the native menu")
 assert(nativeMenuCalls == beforeInvalid, "invalid selections must be skipped before vanilla doGrabMenu")
 assert(#logs <= 24, "inventory menu diagnostics must remain bounded")
-assert(logs[1]:find("install result=wrapped", 1, true), logs[1])
-assert(logs[2]:find("stack-groups-restored", 1, true), logs[2])
+assert(logs[1]:find("event=loaded result=ready", 1, true), logs[1])
+local disabledRecipe, enabledRecipe = false, false
+for _, entry in ipairs(logs) do
+  if entry:find("option state=disabled reason=requirements-unavailable recipe=Hacer cordel", 1, true) then
+    disabledRecipe = true
+  end
+  if entry:find("option state=enabled recipe=Hacer cordel", 1, true) then enabledRecipe = true end
+end
+assert(disabledRecipe and enabledRecipe, "diagnostics must record blocked and available batch recipes")
 `;
     const fixturePath = path.join(tempDir, "viewpoint-inventory-batch.lua");
     fs.writeFileSync(fixturePath, fixture, "utf8");

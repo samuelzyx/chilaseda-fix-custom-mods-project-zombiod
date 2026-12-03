@@ -78,7 +78,8 @@ local donorClothes = { weight = 0 }
 local worn = makeWorn({ { location = "jacket", item = donorClothes } })
 local player = { worn = worn }
 getPlayer = function() return player end
-function player:getWornItems() return self.worn end
+local wornReads = 0
+function player:getWornItems() wornReads = wornReads + 1; return self.worn end
 function player:getInventoryWeight() return totalWeight(self.worn) + 20 end
 function player:getMaxWeight() return 12 end
 local bridge = {
@@ -119,6 +120,8 @@ assert(ViewpointInvData.chilaSedaMirageWardrobeTrace == nil,
 assert(#Events.OnClothingUpdated.callbacks == 0 and #Events.OnTick.callbacks == 0,
     "the weight bridge must not register clothing or tick trace callbacks")
 MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(wornReads == 0,
+    "a declined render bridge must not scan the physical worn-item list")
 MirageWardrobeCore.endAppearanceRenderBridges()
 MirageWardrobeCore.appearanceRenderBridges[player] = bridge
 worn:clear()

@@ -12,7 +12,7 @@ import zombie.debug.DebugLog;
 /** Lets Viewpoint claim its own inventory input during pause, when its UI is enabled. */
 @Patch(className = "viewpoint.interact.InventoryScreen", methodName = "serves", warmUp = true)
 public final class ViewpointPausedInventory {
-    public static volatile boolean TRACE_ENABLED = true;
+    public static volatile boolean TRACE_ENABLED = false;
     private static final int MAX_TRACE_LINES = 24;
     private static int traceLines;
 

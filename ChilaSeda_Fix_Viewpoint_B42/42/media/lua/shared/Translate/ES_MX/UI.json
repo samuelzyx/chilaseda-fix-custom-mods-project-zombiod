@@ -1,6 +1,8 @@
 {
   "UI_ChilaSeda_ViewpointHalo_LessSleep": "Descansas bien durmiendo menos",
   "UI_ChilaSeda_ViewpointHalo_MoreSleep": "Necesitas dormir mas",
+  "UI_ChilaSeda_ViewpointHalo_HeartyAppetite": "Necesitas comer mas",
+  "UI_ChilaSeda_ViewpointHalo_LightEater": "Comes con menos frecuencia",
   "UI_ChilaSeda_ViewpointFix_HaloNotesTitle": "Halo Notes",
   "UI_ChilaSeda_ViewpointFix_HaloXPEnabled": "Mensajes de experiencia",
   "UI_ChilaSeda_ViewpointFix_HaloXPEnabledTooltip": "Muestra u oculta los mensajes de experiencia en Halo Notes."

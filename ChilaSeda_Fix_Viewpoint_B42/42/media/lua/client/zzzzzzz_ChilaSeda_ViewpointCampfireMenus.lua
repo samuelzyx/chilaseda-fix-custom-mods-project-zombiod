@@ -1,10 +1,10 @@
 local TAG = "[ChilaSeda_ViewpointCampfireMenus] "
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 local MAX_TRACE_LINES = 32
 local traceLines = 0
 local tracedFuelSources = {}
 local TENT_TAG = "[ChilaSeda_ViewpointTentMenus] "
-local TENT_TRACE_ENABLED = true
+local TENT_TRACE_ENABLED = false
 local MAX_TENT_TRACE_LINES = 16
 local tentTraceLines = 0
 local tracedFuelSections = {}
@@ -257,6 +257,118 @@ local function attachFuelTooltips(menu, source, depth)
     return attached
 end
 
+local function optionNameForItem(prefix, option)
+    local item = option and option.itemForTexture
+    if not item then return nil end
+    local ok, name = pcall(function() return item:getName() end)
+    if ok and name then return prefix .. tostring(name) end
+    return nil
+end
+
+local function sortFuelOptions(menu)
+    if not menu or type(menu.options) ~= "table" then return end
+    local count = optionCount(menu)
+    local positions, entries = {}, {}
+    for i = 1, count do
+        local option = menu.options[i]
+        if option then
+            if option.itemForTexture then
+                local ok, weight = pcall(function() return option.itemForTexture:getActualWeight() end)
+                if not ok then weight = 0 end
+                positions[#positions + 1] = i
+                entries[#entries + 1] = { option = option, weight = tonumber(weight) or 0 }
+            end
+            if option.subOption and type(menu.getSubMenu) == "function" then
+                local ok, submenu = pcall(menu.getSubMenu, menu, option.subOption)
+                if ok then sortFuelOptions(submenu) end
+            end
+        end
+    end
+    table.sort(entries, function(a, b) return a.weight > b.weight end)
+    for index, position in ipairs(positions) do menu.options[position] = entries[index].option end
+end
+
+local function formatFireActions(menu, source, depth)
+    if not menu or depth > 5 or type(menu.options) ~= "table" then return end
+    local count = optionCount(menu)
+    for i = 1, count do
+        local option = menu.options[i]
+        if option then
+            local callback = option.onSelect
+            local isLight = ISCampingMenu and (callback == ISCampingMenu.onLightFromPetrol
+                or callback == ISCampingMenu.onLightFromLiterature
+                or callback == ISCampingMenu.onLightFromKindle)
+            local isFuel = ISCampingMenu and (callback == ISCampingMenu.onAddFuel
+                or callback == ISCampingMenu.onAddMultipleFuel
+                or callback == ISCampingMenu.onAddAllFuel)
+            if isLight then
+                local name = optionNameForItem("Encender: ", option)
+                if name then option.name = name end
+            elseif isFuel then
+                local name = optionNameForItem("Añadir: ", option)
+                if name then option.name = name end
+            elseif callback == nil and option.itemForTexture then
+                local name = optionNameForItem("Añadir: ", option)
+                if name then option.name = name end
+            end
+            if option.subOption and type(menu.getSubMenu) == "function" then
+                local ok, submenu = pcall(menu.getSubMenu, menu, option.subOption)
+                if ok and submenu then
+                    if option.onSelect == nil then
+                        local isFuelRoot = type(option.name) == "string"
+                            and (string.find(string.lower(option.name), "combustible", 1, true) ~= nil
+                                or option.name == "Añadir combustible")
+                        if isFuelRoot then sortFuelOptions(submenu) end
+                    end
+                    formatFireActions(submenu, source, depth + 1)
+                end
+            end
+        end
+    end
+end
+
+local function reorderFireActions(menu, depth)
+    if not menu or depth > 5 or type(menu.options) ~= "table" then return end
+    local count = optionCount(menu)
+    local info, moved, rest = {}, {}, {}
+    for i = 1, count do
+        local option = menu.options[i]
+        if option then
+            local callback = option.onSelect
+            local isInfo = callback ~= nil and (ISCampingMenu and callback == ISCampingMenu.onDisplayInfo
+                or ISBBQMenu and callback == ISBBQMenu.onDisplayInfo
+            )
+            local isPutOut = callback ~= nil and (ISCampingMenu and (callback == ISCampingMenu.onPutOutCampfire
+                or (ISBBQMenu and (callback == ISBBQMenu.onExtinguish or callback == ISBBQMenu.onToggle)))
+            )
+            local isPickup = callback ~= nil and ISCampingMenu and callback == ISCampingMenu.onRemoveCampfire
+            if isInfo then info[#info + 1] = option
+            elseif isPutOut or isPickup then moved[#moved + 1] = option
+            else rest[#rest + 1] = option end
+        end
+    end
+    if #info > 0 and #moved > 0 then
+        local reordered = {}
+        for _, option in ipairs(info) do reordered[#reordered + 1] = option end
+        for _, option in ipairs(moved) do reordered[#reordered + 1] = option end
+        for _, option in ipairs(rest) do reordered[#reordered + 1] = option end
+        for i = 1, #reordered do
+            reordered[i].id = i
+            menu.options[i] = reordered[i]
+        end
+        trace("menu-order result=updated moved=" .. tostring(#moved))
+    elseif #moved > 0 then
+        trace("menu-order result=fallback reason=fuel-info-option-unavailable")
+    end
+    for i = 1, count do
+        local option = menu.options[i]
+        if option and option.subOption and type(menu.getSubMenu) == "function" then
+            local ok, submenu = pcall(menu.getSubMenu, menu, option.subOption)
+            if ok and submenu then reorderFireActions(submenu, depth + 1) end
+        end
+    end
+end
+
 local function addFireOptions(playerNum, context, worldobjects)
     local object, source = firstFireSource(worldobjects)
     if not object or not source or not context then return false end
@@ -290,6 +402,8 @@ local function addFireOptions(playerNum, context, worldobjects)
     end
 
     attachFuelTooltips(context, source, 0)
+    formatFireActions(context, source, 0)
+    reorderFireActions(context, 0)
     return true
 end
 

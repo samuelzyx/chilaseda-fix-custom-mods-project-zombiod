@@ -43,6 +43,10 @@ test("Viewpoint routes campfire, fireplace and BBQ menus through native fire bui
   assert.match(lua, /fuel-title result=shown/);
   assert.match(lua, /row-menu result=opened/);
   assert.match(lua, /MAX_TRACE_LINES = 32/);
+  assert.match(lua, /menu-order result=updated/);
+  assert.match(lua, /optionNameForItem\("Encender: "/);
+  assert.match(lua, /optionNameForItem\("Añadir: "/);
+  assert.match(lua, /table\.sort\(entries, function\(a, b\) return a\.weight > b\.weight end\)/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-campfire-menu-"));
@@ -96,7 +100,19 @@ function unsupportedFire:getSquare() return unsupportedSquare end
 function unsupportedFire:getTileName() return "Unsupported fire" end
 function unsupportedFire:isFireInteractionObject() return true end
 function unsupportedFire:getFuelAmount() error("fuel getter unavailable") end
-local submenu, bbqSubmenu = { numOptions = 2, options = {} }, { numOptions = 2, options = {} }
+local submenu, bbqSubmenu = { numOptions = 7, options = {}, submenus = {} }, { numOptions = 2, options = {} }
+local fuelSubmenu = { numOptions = 3, options = {} }
+function submenu:getSubMenu(index) return self.submenus[index] end
+local fireCallbacks = {}
+local lightItem = { name = "Papel" }
+function lightItem:getName() return self.name end
+local lightOption = { itemForTexture = lightItem }
+local heavyFuel = { name = "Tronco", weight = 6 }
+function heavyFuel:getName() return self.name end
+function heavyFuel:getActualWeight() return self.weight end
+local lightFuel = { name = "Rama", weight = 2 }
+function lightFuel:getName() return self.name end
+function lightFuel:getActualWeight() return self.weight end
 local function newMenu()
     local menu = { numOptions = 1, options = {}, submenus = {} }
     function menu:getSubMenu(index) return self.submenus[index] end
@@ -121,14 +137,28 @@ local function addVanillaOptions(playerNum, context, objects, test)
     context.options[context.numOptions] = { name = "Campfire", subOption = 1 }
     context.numOptions = context.numOptions + 1
     context.submenus[1] = submenu
-    submenu.options[1] = { onSelect = ISCampingMenu.onDisplayInfo }
+    submenu.options[1] = { name = "Informacion", onSelect = ISCampingMenu.onDisplayInfo }
+    submenu.options[2] = { name = "Apagar", onSelect = ISCampingMenu.onPutOutCampfire }
+    submenu.options[3] = { name = "Recoger", onSelect = ISCampingMenu.onRemoveCampfire }
+    submenu.options[4] = { name = "Otra accion", onSelect = fireCallbacks.other }
+    submenu.options[5] = { name = "Encender fuego: Papel + Cerillas", itemForTexture = lightItem,
+        onSelect = ISCampingMenu.onLightFromKindle }
+    submenu.options[6] = { name = "Combustible", subOption = 1 }
+    submenu.submenus[1] = fuelSubmenu
+    fuelSubmenu.options[1] = { name = "Rama", itemForTexture = lightFuel, onSelect = ISCampingMenu.onAddFuel }
+    fuelSubmenu.options[2] = { name = "Tronco", itemForTexture = heavyFuel, onSelect = ISCampingMenu.onAddFuel }
     return true
 end
 ISCampingMenu = {
     onDisplayInfo = function() end,
+    onPutOutCampfire = function() end,
+    onRemoveCampfire = function() end,
+    onLightFromKindle = function() end,
+    onAddFuel = function() end,
     timeString = function(minutes) return tostring(minutes) .. " min" end,
     doCampingMenu = addVanillaOptions,
 }
+fireCallbacks.other = function() end
 ISBBQMenu = {
     onDisplayInfo = function() end,
     OnFillWorldObjectContextMenu = function(playerNum, context, objects, test)
@@ -174,6 +204,14 @@ assert(ok and context == worldMenu)
 assert(campfireCalls == 1, "world menu should add native campfire actions")
 assert(worldMenu.options[1].name == "Campfire")
 assert(submenu.options[1].toolTip.description == "ES:IGUI_BBQ_FuelAmount 90 min (ES:IGUI_Fireplace_Unlit)")
+assert(submenu.options[1].onSelect == ISCampingMenu.onDisplayInfo, "fuel info must stay first")
+assert(submenu.options[2].onSelect == ISCampingMenu.onPutOutCampfire, "putting the fire out follows fuel info")
+assert(submenu.options[3].onSelect == ISCampingMenu.onRemoveCampfire, "picking the fire up follows put out")
+assert(submenu.options[5].name == "Encender: Papel", "lighting label should name only the item represented by its icon: " .. tostring(submenu.options[5].name))
+assert(fuelSubmenu.options[1].itemForTexture == heavyFuel and fuelSubmenu.options[2].itemForTexture == lightFuel,
+    "fuel choices must be sorted by descending actual weight")
+assert(fuelSubmenu.options[1].name == "Añadir: Tronco" and fuelSubmenu.options[2].name == "Añadir: Rama",
+    "fuel labels should be concise and name their material")
 
 ViewpointInteract.build(0, { fireObject }, square)
 assert(campfireCalls == 1, "an existing native fire submenu must not be duplicated")

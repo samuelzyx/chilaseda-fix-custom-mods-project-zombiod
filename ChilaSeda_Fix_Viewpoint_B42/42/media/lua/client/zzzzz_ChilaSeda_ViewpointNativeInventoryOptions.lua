@@ -1,7 +1,7 @@
 local TAG = "[ChilaSeda_ViewpointInventoryOptions] "
 local MOD_OPTIONS_ID = "ChilaSeda_ViewpointNativeInventory"
 local OPTION_ID = "integratedInventoryUI"
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 local MAX_TRACE_LINES = 24
 
 local page

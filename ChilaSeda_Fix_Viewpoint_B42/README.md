@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.178
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.188
 
 <div align="center">
 
@@ -8,7 +8,39 @@
 
 ---
 
-## Version 2.0.178 (confirmed by Chila in Jill; local release package prepared)
+## Version 2.0.188 (local; Jill validation pending)
+
+- MiniCompass and Arithmechick's Thermal HUD follow the native HUD visibility toggle. Hiding the HUD hides both widgets; showing it restores each mod's own visibility preference. A bounded `[ChilaSeda_ViewpointExternalHudVisibility]` trace records the transitions and binding fallback.
+
+## Version 2.0.187 (local; Jill validation pending)
+
+- Keeps a physically held right-click available to native Viewpoint combat after camera capture changes or an action cancels the guard. UI-captured clicks and free-camera input keep their existing behavior. The vanilla ground-attack behavior is unchanged. The bounded `[ChilaSeda_ViewpointRightClickCombat]` trace records when held combat intent is restored.
+
+## Version 2.0.186 (local; Jill validation pending)
+
+- When Viewpoint shows ground gardening actions while its 3D cursor targets a hoppable fence on the same square, prepend the fence's native right-click actions. The ground gardening actions and routing remain available. A bounded trace records the selected target, merge, and fallback.
+
+## Version 2.0.185 (local diagnostic build; Jill validation pending)
+
+- Keeps the Vanilla green poison skull for known poisonous items and tints the same skull purple for contaminated food and water containers. Both grid and list views follow Vanilla's poison and tainted-water checks. The bounded `[ChilaSeda_ViewpointNativePoisonIcon]` trace can be disabled with `ChilaSedaViewpointNativePoisonIconTraceEnabled = false` after Jill confirms both colors.
+
+## Version 2.0.184 (local diagnostic build; Jill validation pending)
+
+- Draws Vanilla's `SkullPoison.png` marker on poisonous items in Viewpoint's native grid and list inventory. It follows `player:isKnownPoison(item)`, the Vanilla tainted-food setting, and Vanilla fluid-container poison checks; collapsed stacks show the skull if any item in the stack qualifies. Reactivate the bounded trace with `ChilaSedaViewpointNativePoisonIconTraceEnabled = true`; review `[ChilaSeda_ViewpointNativePoisonIcon]` and disable the trace after Jill confirms the marker.
+
+## Version 2.0.183 (local diagnostic build; Jill validation pending)
+
+- Adds a bounded, read-only trace for Alt-clicks on animals, `OnWeaponHitCharacter` events, and follow-up health/attack samples. It is controlled by `TRACE_ANIMAL_ATTACKS` in `zzzzzz_ChilaSeda_ViewpointCombatGestures.lua`; disable it after Jill confirms the result. Review `[ChilaSeda_ViewpointCombatGestures]` lines marked `animal-alt-click`, `animal-hit`, `animal-attack-sample`, and `animal-attack-result`.
+- Shortens campfire ignition/fuel labels, puts fuel information first and extinguish/pickup actions directly after it, and sorts fuel choices by descending actual weight. The contract covers nested fuel menus and keeps callback-free menu headings in their proper position.
+- Renames Hearty Appetite and Light Eater notices to `Necesitas comer mas` and `Comes con menos frecuencia` in Spanish. Their arrows now point down for harmful effects and up for benefits; text and arrows use Vanilla Halo green (RGB 137,232,148) and red (RGB 255,105,97). A bounded semantic trace can be re-enabled with `TRACE_TRAIT_SEMANTICS` for Jill validation and should be disabled after confirmation.
+
+## Version 2.0.180 (local performance optimization; Jill validation pending)
+
+- Runs physical worn-weight reads only after Mirage actually installs a render bridge and reuses Mirage's saved physical-item records. This avoids scanning the player's worn items on every `OnTick` when no bridge is installed, removes a duplicate worn-list traversal when it is, and reuses weight-state buffers while refreshing the real values each cycle.
+
+## Version 2.0.179 (local diagnostic shutdown; Jill validation pending)
+
+- Removes the temporary Viewpoint camera handover viewport/scissor trace hook. The compatibility bridge remains as an inert no-op.
 
 - Applies the skin during world startup, before the first world frame, and keeps Mirage's render snapshot installed when physical worn-weight normalization is deferred. The adjustment retries on the next normal render-bridge cycle. Traces are off by default after confirmation; set `ChilaSedaViewpointMirageTraceEnabled = true` temporarily to collect up to 48 startup/bridge lines.
 

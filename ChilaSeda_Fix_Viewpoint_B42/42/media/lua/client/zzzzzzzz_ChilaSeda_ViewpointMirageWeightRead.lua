@@ -15,6 +15,7 @@ local unpackValues = unpack or (table and table.unpack)
 local originalBeginBridge = core.beginAppearanceRenderBridge
 local originalEndBridges = core.endAppearanceRenderBridges
 local activeWeightAdjustments = {}
+local cachedWeightStates = {}
 
 local function pack(...)
     return { n = select("#", ...), ... }
@@ -38,18 +39,23 @@ local function replaceWornItems(wornItems, records)
     end
 end
 
-local function captureWornWeightState(player)
-    if not player or type(player.getWornItems) ~= "function" then
-        return nil, "physical-worn-items-api-unavailable"
+local function readWornItemWeights(item)
+    return item:getActualWeight(), item:getEquippedWeight(), item:getContentsWeight()
+end
+
+local function captureWornWeightState(player, records)
+    if not player then return nil, "physical-worn-player-unavailable" end
+    if type(records) ~= "table" then
+        return nil, "original-worn-item-records-unavailable"
     end
-    local ok, worn = pcall(player.getWornItems, player)
-    if not ok or not worn or type(worn.size) ~= "function"
-            or type(worn.getItemByIndex) ~= "function" then
-        return nil, "physical-worn-items-list-unavailable"
+    local state = cachedWeightStates[player]
+    if type(state) ~= "table" then
+        state = {}
+        cachedWeightStates[player] = state
     end
-    local state = {}
-    for index = 0, worn:size() - 1 do
-        local item = worn:getItemByIndex(index)
+    local stateCount = 0
+    for _, record in ipairs(records) do
+        local item = type(record) == "table" and record.item or nil
         if item then
             if type(item.getActualWeight) ~= "function"
                     or type(item.getEquippedWeight) ~= "function"
@@ -57,9 +63,8 @@ local function captureWornWeightState(player)
                     or type(item.setActualWeight) ~= "function" then
                 return nil, "physical-worn-item-weight-api-unavailable"
             end
-            local itemOk, actualWeight, equippedWeight, contentsWeight = pcall(function()
-                return item:getActualWeight(), item:getEquippedWeight(), item:getContentsWeight()
-            end)
+            local itemOk, actualWeight, equippedWeight, contentsWeight =
+                    pcall(readWornItemWeights, item)
             if not itemOk or type(actualWeight) ~= "number"
                     or type(equippedWeight) ~= "number"
                     or type(contentsWeight) ~= "number" then
@@ -72,13 +77,17 @@ local function captureWornWeightState(player)
             if targetActualWeight < -0.0001 then
                 return nil, "worn-item-contents-exceed-equipped-weight"
             end
-            state[#state + 1] = {
-                item = item,
-                actualWeight = actualWeight,
-                adjustedActualWeight = math.max(0, targetActualWeight),
-            }
+            stateCount = stateCount + 1
+            local entry = state[stateCount]
+            if type(entry) ~= "table" or entry.item ~= item then
+                entry = { item = item }
+                state[stateCount] = entry
+            end
+            entry.actualWeight = actualWeight
+            entry.adjustedActualWeight = math.max(0, targetActualWeight)
         end
     end
+    for index = stateCount + 1, #state do state[index] = nil end
     return state
 end
 
@@ -92,15 +101,19 @@ local function restoreWeightState(state)
 end
 
 local function applyWeightState(state)
-    local applied = {}
+    local appliedCount = 0
     for _, entry in ipairs(state or {}) do
         local ok = pcall(entry.item.setActualWeight, entry.item,
                 entry.adjustedActualWeight)
         if not ok then
-            restoreWeightState(applied)
+            for index = 1, appliedCount do
+                local applied = state[index]
+                pcall(applied.item.setActualWeight, applied.item,
+                        applied.actualWeight)
+            end
             return false
         end
-        applied[#applied + 1] = entry
+        appliedCount = appliedCount + 1
     end
     return true
 end
@@ -114,13 +127,18 @@ if type(originalBeginBridge) == "function"
         and not core.chilaSedaMirageWeightBridgeInstalled then
     core.beginAppearanceRenderBridge = function(player, ...)
         player = player or (getPlayer and getPlayer() or nil)
-        local beforeState = captureWornWeightState(player)
         local results = packCall(originalBeginBridge, player, ...)
         if not results[1] then error(results[2]) end
         if results[2] == true then
             local bridges = core.appearanceRenderBridges
             local bridge = type(bridges) == "table" and bridges[player] or nil
             if type(bridge) == "table" and bridge.wornTouched == true then
+                -- Mirage already saved the physical worn-item records before
+                -- installing its render snapshot. Reuse that list instead of
+                -- rescanning player:getWornItems() on every OnTick, including
+                -- ticks where no render bridge is installed.
+                local beforeState = captureWornWeightState(
+                        player, bridge.originalWornItems)
                 if type(beforeState) ~= "table" or not applyWeightState(beforeState) then
                     -- A transient worn-item read/setter failure must not tear
                     -- down Mirage's already installed render snapshot. Keep the

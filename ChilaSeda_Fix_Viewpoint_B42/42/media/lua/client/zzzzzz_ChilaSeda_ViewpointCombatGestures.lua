@@ -1,8 +1,13 @@
 require "ISUI/ISUIElement"
 
 local TAG = "[ChilaSeda_ViewpointCombatGestures] "
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 local MAX_TRACE_LINES = 128
+-- Temporary Jill diagnostic; turn off after the Alt+click result is confirmed.
+local TRACE_ANIMAL_ATTACKS = false
+local MAX_ANIMAL_ATTACK_SAMPLES = 10
+local ANIMAL_ATTACK_SAMPLE_MS = 140
+local ANIMAL_ATTACK_WINDOW_MS = 1400
 local traceLines = 0
 local MIN_DISTANCE = 48
 local PENDING_MS = 1000
@@ -13,6 +18,8 @@ local stroke
 local pending
 local armed
 local activeAttackOverride
+local animalAttackSerial = 0
+local pendingAnimalAttack
 local lastAttackStarted = false
 local lastLeftMouseDown = false
 local initAttempts = 0
@@ -69,6 +76,105 @@ local function nowMs()
         if ok and type(value) == "number" then return value end
     end
     return math.floor(os.clock() * 1000)
+end
+
+local function isAltDown()
+    if not Keyboard or type(Keyboard.isKeyDown) ~= "function" then return false end
+    for _, key in ipairs({ Keyboard.KEY_LMENU, Keyboard.KEY_RMENU }) do
+        if key ~= nil then
+            local ok, down = pcall(Keyboard.isKeyDown, key)
+            if ok and down == true then return true end
+        end
+    end
+    return false
+end
+
+local function isAnimalCharacter(character)
+    if not character or type(instanceof) ~= "function" then return false end
+    local ok, animal = pcall(instanceof, character, "IsoAnimal")
+    return ok and animal == true
+end
+
+local function traceValue(object, method)
+    if not object then return "na" end
+    local ok, value = pcall(function()
+        local getter = object[method]
+        if type(getter) ~= "function" then return nil end
+        return getter(object)
+    end)
+    if not ok or value == nil then return "na" end
+    if value == true then return "1" end
+    if value == false then return "0" end
+    return tostring(value):gsub("[%c| ]", "_")
+end
+
+local function localPlayer()
+    if type(getSpecificPlayer) ~= "function" then return nil end
+    local ok, player = pcall(getSpecificPlayer, 0)
+    return ok and player or nil
+end
+
+local function captureAnimalAltClick()
+    if not TRACE_ANIMAL_ATTACKS or not isAltDown() then return end
+    local player = localPlayer()
+    local target = safeMethod(player, "getTarget")
+    if not player or not isAnimalCharacter(target) then return end
+    animalAttackSerial = animalAttackSerial + 1
+    pendingAnimalAttack = {
+        id = animalAttackSerial,
+        player = player,
+        target = target,
+        healthBefore = traceValue(target, "getHealth"),
+        startedAt = nowMs(),
+        nextSampleAt = nowMs(),
+        samples = 0,
+        hitEvent = false,
+    }
+    trace("animal-alt-click id=" .. tostring(animalAttackSerial)
+        .. " target=" .. traceValue(target, "getAnimalType")
+        .. " healthBefore=" .. pendingAnimalAttack.healthBefore
+        .. " floor=" .. traceValue(target, "isOnFloor")
+        .. " weapon=" .. traceValue(safeMethod(player, "getPrimaryHandItem"), "getFullType")
+        .. " attackStarted=" .. traceValue(player, "isAttackStarted"))
+end
+
+local function captureAnimalHit(attacker, target, weapon, damage)
+    if not TRACE_ANIMAL_ATTACKS or attacker ~= localPlayer() or not isAnimalCharacter(target) then return end
+    local attemptId = pendingAnimalAttack and pendingAnimalAttack.player == attacker
+        and pendingAnimalAttack.target == target and pendingAnimalAttack.id or "na"
+    if pendingAnimalAttack and attemptId ~= "na" then pendingAnimalAttack.hitEvent = true end
+    trace("animal-hit event=OnWeaponHitCharacter id=" .. tostring(attemptId)
+        .. " damage=" .. tostring(damage or "na")
+        .. " healthAtCallback=" .. traceValue(target, "getHealth")
+        .. " floor=" .. traceValue(target, "isOnFloor")
+        .. " weapon=" .. traceValue(weapon, "getFullType"))
+end
+
+local function sampleAnimalAttack()
+    local attempt = pendingAnimalAttack
+    if not TRACE_ANIMAL_ATTACKS or not attempt then return end
+    local now = nowMs()
+    if now < attempt.nextSampleAt then return end
+    local health = traceValue(attempt.target, "getHealth")
+    trace("animal-attack-sample id=" .. tostring(attempt.id)
+        .. " sample=" .. tostring(attempt.samples)
+        .. " ageMs=" .. tostring(now - attempt.startedAt)
+        .. " health=" .. health
+        .. " hitEvent=" .. tostring(attempt.hitEvent)
+        .. " attackStarted=" .. traceValue(attempt.player, "isAttackStarted")
+        .. " attackDidDamage=" .. traceValue(attempt.player, "getAttackDidDamage")
+        .. " attackOutcome=" .. traceValue(attempt.player, "getAttackOutcome")
+        .. " floor=" .. traceValue(attempt.target, "isOnFloor"))
+    attempt.samples = attempt.samples + 1
+    attempt.nextSampleAt = now + ANIMAL_ATTACK_SAMPLE_MS
+    if attempt.samples >= MAX_ANIMAL_ATTACK_SAMPLES or now - attempt.startedAt >= ANIMAL_ATTACK_WINDOW_MS then
+        trace("animal-attack-result id=" .. tostring(attempt.id)
+            .. " hitEvent=" .. tostring(attempt.hitEvent)
+            .. " healthBefore=" .. attempt.healthBefore
+            .. " healthFinal=" .. health
+            .. " result=window-ended")
+        pendingAnimalAttack = nil
+    end
 end
 
 local function viewpointAvailable()
@@ -316,6 +422,7 @@ local function armGestureOnClick()
 end
 
 local function onMouseDown()
+    captureAnimalAltClick()
     armGestureOnClick()
 end
 
@@ -423,6 +530,7 @@ local function onTick()
         init()
     end
     sampleCameraGesture()
+    sampleAnimalAttack()
     local leftDown = leftMouseDown()
     if leftDown and not lastLeftMouseDown then armGestureOnClick() end
     lastLeftMouseDown = leftDown
@@ -473,6 +581,11 @@ if Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
 end
 if Events and Events.OnMouseDown and type(Events.OnMouseDown.Add) == "function" then
     Events.OnMouseDown.Add(onMouseDown)
+end
+if Events and Events.OnWeaponHitCharacter and type(Events.OnWeaponHitCharacter.Add) == "function" then
+    Events.OnWeaponHitCharacter.Add(captureAnimalHit)
+elseif TRACE_ANIMAL_ATTACKS then
+    trace("fallback api=Events.OnWeaponHitCharacter reason=unavailable")
 end
 if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
     Events.OnGameStart.Add(init)

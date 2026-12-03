@@ -12,8 +12,9 @@ local DISPLAY_MS = 6000
 local PROTECTED_DISPLAY_MS = 15000
 local REPEAT_GROUP_WINDOW_MS = 750
 local MAX_NOTICE_TRACE_LINES = 32
-local LEVEL_UP_GREEN = { r = 0.35, g = 1, b = 0.48 }
-local TRAIT_HARMFUL_RED = { r = 1, g = 0.38, b = 0.34 }
+-- Vanilla HaloTextHelper.COLOR_GREEN (137,232,148) and COLOR_RED (255,105,97).
+local LEVEL_UP_GREEN = { r = 137 / 255, g = 232 / 255, b = 148 / 255 }
+local TRAIT_HARMFUL_RED = { r = 255 / 255, g = 105 / 255, b = 97 / 255 }
 local XP_ICON_DEFAULT = "media/ui/SkillPanel/SkillUnit_fill.png"
 local STRENGTH_ICON
 local PERK_ICONS = {
@@ -51,6 +52,9 @@ local traitSemanticDiagnostics = {}
 local genericTraitArrowDiagnostics = {}
 local genericTraitArrowTraceCount = 0
 local MAX_GENERIC_TRAIT_ARROW_TRACE_LINES = 12
+local TRACE_TRAIT_SEMANTICS = false -- Temporary Jill validation trace; disable after Chila confirms trait colors.
+local traitSemanticTraceCount = 0
+local MAX_TRAIT_SEMANTIC_TRACE_LINES = 12
 local overlay
 local hudVisibilityTraceCount = 0
 local lastHudVisibilityState = nil
@@ -409,15 +413,68 @@ end
 
 local function traitSemanticColor(text)
 	local normalized = tostring(text or ""):lower()
-	local beneficial = { "poca sed", "menos sed", "low thirst", "less thirsty", "less thirst" }
-	local harmful = { "sanador lento", "propenso a enfermar", "slow healer", "prone to illness" }
+	local beneficial = {
+		"poca sed", "menos sed", "low thirst", "less thirsty", "less thirst",
+		"comedor ligero", "light eater", "comes con menos frecuencia", "eat less frequently",
+	}
+	local harmful = {
+		"sanador lento", "propenso a enfermar", "slow healer", "prone to illness",
+		"sueño inquieto", "sueno inquieto", "insomniac", "hearty appetite", "comilón", "comilon",
+		"necesitas comer mas", "necesita comer mas", "needs to eat more",
+	}
+	local semanticColor, semanticName
 	for _, phrase in ipairs(beneficial) do
-		if normalized:find(phrase, 1, true) then return LEVEL_UP_GREEN end
+		if normalized:find(phrase, 1, true) then
+			semanticColor, semanticName = LEVEL_UP_GREEN, "beneficial"
+			break
+		end
 	end
-	for _, phrase in ipairs(harmful) do
-		if normalized:find(phrase, 1, true) then return { r = 1, g = 0.34, b = 0.56 } end
+	if not semanticColor then
+		for _, phrase in ipairs(harmful) do
+			if normalized:find(phrase, 1, true) then
+				semanticColor, semanticName = TRAIT_HARMFUL_RED, "harmful"
+				break
+			end
+		end
 	end
-	return nil
+	local translatedTraits = {
+		{ key = "UI_trait_lighteater", effect = "beneficial" },
+		{ key = "UI_trait_Insomniac", effect = "harmful" },
+		{ key = "UI_trait_heartyappetite", effect = "harmful" },
+	}
+	if not semanticColor then
+		for _, trait in ipairs(translatedTraits) do
+			if containsTranslatedName(normalized, trait.key) then
+				semanticName = trait.effect
+				semanticColor = semanticName == "beneficial" and LEVEL_UP_GREEN or TRAIT_HARMFUL_RED
+				break
+			end
+		end
+	end
+	if semanticColor and TRACE_TRAIT_SEMANTICS
+			and traitSemanticTraceCount < MAX_TRAIT_SEMANTIC_TRACE_LINES then
+		traitSemanticTraceCount = traitSemanticTraceCount + 1
+		print(TAG .. "trait-semantic name=" .. normalized:gsub("[%s]+", " ")
+			.. " effect=" .. semanticName .. " color=" .. semanticName
+			.. " outcome=classified-localized-trait")
+	end
+	return semanticColor, semanticName
+end
+
+local function appetiteTraitDisplay(text)
+	local normalized = tostring(text or ""):lower()
+	if normalized:find("hearty appetite", 1, true) or normalized:find("comilón", 1, true)
+			or normalized:find("comilon", 1, true)
+			or containsTranslatedName(normalized, "UI_trait_heartyappetite") then
+		return translatedText("UI_ChilaSeda_ViewpointHalo_HeartyAppetite") or "Needs to eat more",
+			"hearty-appetite-translation"
+	end
+	if normalized:find("light eater", 1, true) or normalized:find("comedor ligero", 1, true)
+			or containsTranslatedName(normalized, "UI_trait_lighteater") then
+		return translatedText("UI_ChilaSeda_ViewpointHalo_LightEater") or "Needs to eat less",
+			"light-eater-translation"
+	end
+	return nil, nil
 end
 
 local function traitArrowColor(pointsUp, semanticColor, inputColor)
@@ -744,6 +801,10 @@ local function installHaloTextHelperHook()
 				local sleepKind = sleepTraitKind(message)
 				local labelSource, sleepNeed
 				if sleepKind then message, labelSource, sleepNeed = sleepTraitDisplay(sleepKind, arrow) end
+				if not sleepKind then
+					local appetiteLabel, appetiteSource = appetiteTraitDisplay(message)
+					if appetiteLabel then message, labelSource = appetiteLabel, appetiteSource end
+				end
 				local semanticColor
 				if sleepKind and arrow ~= nil then
 					local inputArrow = arrow
@@ -762,7 +823,11 @@ local function installHaloTextHelperHook()
 							.. " label-source=" .. tostring(labelSource))
 					end
 				else
-					semanticColor = traitSemanticColor(message)
+					local semanticEffect
+					semanticColor, semanticEffect = traitSemanticColor(message)
+					if semanticEffect and arrow ~= nil then
+						arrow = semanticEffect == "beneficial"
+					end
 				end
 				if semanticColor then
 					color = semanticColor

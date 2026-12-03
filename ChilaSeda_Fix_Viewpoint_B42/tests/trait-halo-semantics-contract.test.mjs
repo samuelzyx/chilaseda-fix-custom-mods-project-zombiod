@@ -126,18 +126,24 @@ test("sleep labels are localized and JSON catalogs have no duplicate keys", () =
     EN: {
       less: "You rest well while sleeping less",
       more: "Needs more sleep",
+      hearty: "Needs to eat more",
+      lightEater: "Needs to eat less",
       xp: "Experience messages",
       xpTooltip: "Show or hide experience messages in Halo Notes.",
     },
     ES: {
       less: "Descansas bien durmiendo menos",
       more: "Necesitas dormir mas",
+      hearty: "Necesitas comer mas",
+      lightEater: "Comes con menos frecuencia",
       xp: "Mensajes de experiencia",
       xpTooltip: "Muestra u oculta los mensajes de experiencia en Halo Notes.",
     },
     ES_MX: {
       less: "Descansas bien durmiendo menos",
       more: "Necesitas dormir mas",
+      hearty: "Necesitas comer mas",
+      lightEater: "Comes con menos frecuencia",
       xp: "Mensajes de experiencia",
       xpTooltip: "Muestra u oculta los mensajes de experiencia en Halo Notes.",
     },
@@ -152,6 +158,8 @@ test("sleep labels are localized and JSON catalogs have no duplicate keys", () =
     const catalog = JSON.parse(source);
     assert.equal(catalog.UI_ChilaSeda_ViewpointHalo_LessSleep, expected[locale].less);
     assert.equal(catalog.UI_ChilaSeda_ViewpointHalo_MoreSleep, expected[locale].more);
+    assert.equal(catalog.UI_ChilaSeda_ViewpointHalo_HeartyAppetite, expected[locale].hearty);
+    assert.equal(catalog.UI_ChilaSeda_ViewpointHalo_LightEater, expected[locale].lightEater);
     assert.equal(catalog.UI_ChilaSeda_ViewpointFix_HaloXPEnabled, expected[locale].xp);
     assert.equal(catalog.UI_ChilaSeda_ViewpointFix_HaloXPEnabledTooltip, expected[locale].xpTooltip);
   }
@@ -163,9 +171,14 @@ test("trait deltas point up when beneficial and down when harmful", () => {
   assert.ok(start >= 0 && end > start, "sleep trait helper block must exist");
   const helpers = lua.slice(start, end);
   const fixture = `
-local LEVEL_UP_GREEN = { r = 0.35, g = 1, b = 0.48 }
-local TRAIT_HARMFUL_RED = { r = 1, g = 0.38, b = 0.34 }
+local LEVEL_UP_GREEN = { r = 137 / 255, g = 232 / 255, b = 148 / 255 }
+local TRAIT_HARMFUL_RED = { r = 1, g = 105 / 255, b = 97 / 255 }
 local translations = {
+  UI_ChilaSeda_ViewpointHalo_HeartyAppetite = "Necesitas comer mas",
+  UI_ChilaSeda_ViewpointHalo_LightEater = "Comes con menos frecuencia",
+  UI_trait_lighteater = "Comedor ligero",
+  UI_trait_Insomniac = "Sueño inquieto",
+  UI_trait_heartyappetite = "Comilón",
   UI_trait_LessSleep = "Insomne",
   UI_trait_MoreSleep = "Dormilón",
   UI_ChilaSeda_ViewpointHalo_LessSleep = "Necesitas dormir menos",
@@ -175,6 +188,22 @@ function getText(key) return translations[key] or key end
 ${helpers}
 local kind = sleepTraitKind("Insomne")
 assert(kind == "lessSleep")
+local heartyColor, heartyEffect = traitSemanticColor("Comilon")
+assert(heartyColor == TRAIT_HARMFUL_RED and heartyEffect == "harmful")
+local lightColor, lightEffect = traitSemanticColor("Comedor ligero")
+assert(lightColor == LEVEL_UP_GREEN and lightEffect == "beneficial")
+assert(appetiteTraitDisplay("Comilon") == "Necesitas comer mas")
+assert(appetiteTraitDisplay("Comedor ligero") == "Comes con menos frecuencia")
+local heartyNoticeColor, heartyNoticeEffect = traitSemanticColor(appetiteTraitDisplay("Comilon"))
+assert(heartyNoticeColor == TRAIT_HARMFUL_RED and heartyNoticeEffect == "harmful")
+local lightNoticeColor, lightNoticeEffect = traitSemanticColor(appetiteTraitDisplay("Comedor ligero"))
+assert(lightNoticeColor == LEVEL_UP_GREEN and lightNoticeEffect == "beneficial")
+assert(traitSemanticColor("Sueño inquieto") == TRAIT_HARMFUL_RED,
+  "Insomniac must be red even when the trait arrow points up")
+assert(traitSemanticColor("Comedor ligero") == LEVEL_UP_GREEN,
+  "Light Eater must be green")
+assert(traitSemanticColor("Insomniac") == TRAIT_HARMFUL_RED,
+  "English trait labels must retain their harmful semantic color")
 assert(sleepTraitKind("Wakeful") == "lessSleep")
 assert(sleepTraitKind("Dormilón") == "moreSleep")
 assert(sleepTraitKind("Sleepyhead") == "moreSleep")
@@ -190,13 +219,17 @@ assert(sleepTraitDisplay("lessSleep", false) == translations.UI_ChilaSeda_Viewpo
 assert(sleepTraitDisplay("moreSleep", false) == translations.UI_ChilaSeda_ViewpointHalo_LessSleep,
   "removing DormilÃ³n must report that Jill needs less sleep")
 local up, color, effect = sleepTraitDelta("lessSleep", true)
-assert(up == true and effect == "beneficial" and color.g == 1 and color.r < 0.5)
+assert(up == true and effect == "beneficial" and color.r == 137 / 255
+  and color.g == 232 / 255 and color.b == 148 / 255)
 local down, color, effect = sleepTraitDelta("lessSleep", false)
-assert(down == false and effect == "harmful" and color.r == 1 and color.g < 0.5)
+assert(down == false and effect == "harmful" and color.r == 1
+  and color.g == 105 / 255 and color.b == 97 / 255)
 local down, color, effect = sleepTraitDelta("moreSleep", true)
-assert(down == false and effect == "harmful" and color.r == 1 and color.g < 0.5)
+assert(down == false and effect == "harmful" and color.r == 1
+  and color.g == 105 / 255 and color.b == 97 / 255)
 local up, color, effect = sleepTraitDelta("moreSleep", false)
-assert(up == true and effect == "beneficial" and color.g == 1 and color.r < 0.5)
+assert(up == true and effect == "beneficial" and color.r == 137 / 255
+  and color.g == 232 / 255 and color.b == 148 / 255)
 local white = { r = 1, g = 1, b = 1 }
 local downColor, downSource = traitArrowColor(false, nil, white)
 assert(downSource == "direction-default" and downColor == TRAIT_HARMFUL_RED,
@@ -375,6 +408,38 @@ test("generic downward trait arrows use red and keep diagnostics bounded", () =>
   assert.match(lua, /MAX_GENERIC_TRAIT_ARROW_TRACE_LINES = 12/);
   assert.match(lua, /print\(TAG \.\. "generic-trait-arrow name="/);
   assert.match(lua, /direction=down color=red source=direction-default/);
+});
+
+test("recognized trait effects set arrow direction and vanilla text colors", () => {
+  assert.match(lua, /arrow = semanticEffect == "beneficial"/);
+  assert.match(lua, /if semanticColor then\s+color = semanticColor/);
+  assert.match(lua, /local LEVEL_UP_GREEN = \{ r = 137 \/ 255, g = 232 \/ 255, b = 148 \/ 255 \}/);
+  assert.match(lua, /local TRAIT_HARMFUL_RED = \{ r = 255 \/ 255, g = 105 \/ 255, b = 97 \/ 255 \}/);
+});
+
+test("trait notice RGB values match the installed vanilla HaloTextHelper palette", () => {
+  const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
+    ?? path.join(process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid", "projectzomboid.jar");
+  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const bytecode = execFileSync(
+    path.join(jdkBin, "javap.exe"),
+    ["-classpath", gameJar, "-c", "-p", "zombie.characters.HaloTextHelper"],
+    { encoding: "utf8" },
+  );
+  assert.match(bytecode, /sipush\s+137[\s\S]*?sipush\s+232[\s\S]*?sipush\s+148[\s\S]*?Field COLOR_GREEN/);
+  assert.match(bytecode, /sipush\s+255[\s\S]*?bipush\s+105[\s\S]*?bipush\s+97[\s\S]*?Field COLOR_RED/);
+});
+
+test("Viewpoint appetite trait notices use Chila's Spanish wording", () => {
+  assert.match(lua, /UI_ChilaSeda_ViewpointHalo_HeartyAppetite/);
+  assert.match(lua, /UI_ChilaSeda_ViewpointHalo_LightEater/);
+  assert.match(readme, /Necesitas comer mas.*Comes con menos frecuencia/);
+});
+
+test("trait semantic diagnostics are bounded and can be disabled after Jill validation", () => {
+  assert.match(lua, /TRACE_TRAIT_SEMANTICS = false/);
+  assert.match(lua, /MAX_TRAIT_SEMANTIC_TRACE_LINES = 12/);
+  assert.match(lua, /outcome=classified-localized-trait/);
 });
 
 test("mod version and release notes describe the sleep trait Halo fix", () => {

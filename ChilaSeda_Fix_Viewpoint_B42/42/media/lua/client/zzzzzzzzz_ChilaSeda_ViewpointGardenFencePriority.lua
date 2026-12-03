@@ -1,0 +1,110 @@
+local TAG = "[ChilaSeda_ViewpointGardenFencePriority] "
+local TRACE_ENABLED = false
+local MAX_TRACE_LINES, traceLines = 24, 0
+local traced = {}
+
+local function trace(message, key)
+    if ChilaSedaDiagnosticTraceFocusMode == true then return end
+	if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end
+	if key and traced[key] then return end
+	if key then traced[key] = true end
+	traceLines = traceLines + 1
+	if type(print) == "function" then pcall(print, TAG .. message) end
+end
+
+local function fallback(reason)
+	trace("result=fallback reason=" .. tostring(reason), "fallback:" .. tostring(reason))
+end
+
+local function cursorHoppableOn(square)
+	if not luajava or type(luajava.bindClass) ~= "function" then
+		return nil, "luajava-bindClass-unavailable"
+	end
+	local okClass, mouseTargets = pcall(luajava.bindClass, "viewpoint.interact.MouseTargets")
+	if not okClass or not mouseTargets then return nil, "MouseTargets-bind-failed" end
+	local okKind, kind = pcall(function() return mouseTargets.HOPPABLE end)
+	if not okKind or type(kind) ~= "number" then return nil, "HOPPABLE-constant-unavailable" end
+	local okPick, object = pcall(function() return mouseTargets.picked(kind) end)
+	if not okPick then return nil, "hoppable-pick-failed" end
+	if not object then return nil, "no-hoppable-target" end
+	local okSquare, targetSquare = pcall(function() return object:getSquare() end)
+	if not okSquare or targetSquare ~= square then return nil, "hoppable-target-on-another-square" end
+	return object, nil
+end
+
+local function collectVanillaFenceActions(player, object)
+	if not (ViewpointInteract and type(ViewpointInteract.build) == "function"
+		and type(ViewpointInteract.state) == "function" and type(ViewpointInteract.collect) == "function") then
+		return nil, "ViewpointInteract-api-unavailable"
+	end
+	local okSquare, square = pcall(function() return object:getSquare() end)
+	if not okSquare or not square then return nil, "fence-square-unavailable" end
+	local worldobjects = { object }
+	local okBuild, ok, context = pcall(ViewpointInteract.build, player:getPlayerNum(), worldobjects, square)
+	if not okBuild then return nil, "fence-context-build-threw" end
+	if not ok or type(context) ~= "table" then return nil, "fence-context-build-failed" end
+	local okState, state = pcall(ViewpointInteract.state, object, worldobjects, player)
+	if not okState or type(state) ~= "table" then return nil, "fence-context-state-failed" end
+	local actions = {}
+	local okCollect = pcall(ViewpointInteract.collect, context, 0, nil, actions, state)
+	if not okCollect then return nil, "fence-context-collect-failed" end
+	for _, action in ipairs(actions) do
+		if ViewpointInteract.label then action.name = ViewpointInteract.label(action, state.title) end
+		action.first = true
+		action.chilaSedaFencePrimary = true
+	end
+	if #actions == 0 then return nil, "fence-has-no-native-actions" end
+	return actions, nil
+end
+
+local function install()
+	if not (ViewpointGround and type(ViewpointGround.harvest) == "function"
+		and ViewpointInteract and type(ViewpointInteract.finish) == "function") then
+		fallback("Viewpoint-ground-api-unavailable")
+		if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
+			Events.OnGameStart.Add(install)
+		end
+		return false
+	end
+	if ViewpointGround.chilaSedaFencePriorityWrapped then return true end
+
+	local originalHarvest = ViewpointGround.harvest
+	ViewpointGround.harvest = function(player, square)
+		local fence, reason = cursorHoppableOn(square)
+		if not fence then
+			fallback(reason)
+			return originalHarvest(player, square)
+		end
+
+		local actions, collectReason = collectVanillaFenceActions(player, fence)
+		if not actions then
+			fallback(collectReason)
+			return originalHarvest(player, square)
+		end
+
+		local originalFinish = ViewpointInteract.finish
+		local merged = false
+		ViewpointInteract.finish = function(list, title, seen, thing)
+			if not merged then
+				merged = true
+				for index = #actions, 1, -1 do table.insert(list, 1, actions[index]) end
+				seen = (seen or 0) + #actions
+				trace("menu result=merged target=hoppable-fence native=" .. tostring(#actions)
+					.. " before=ground", "merged:" .. tostring(fence))
+			end
+			return originalFinish(list, title, seen, thing)
+		end
+
+		local okHarvest, result = pcall(originalHarvest, player, square)
+		ViewpointInteract.finish = originalFinish
+		if not okHarvest then error(result) end
+		if not merged then fallback("ground-menu-finish-not-reached") end
+		return result
+	end
+
+	ViewpointGround.chilaSedaFencePriorityWrapped = true
+	trace("hook result=installed target=ViewpointGround.harvest")
+	return true
+end
+
+install()

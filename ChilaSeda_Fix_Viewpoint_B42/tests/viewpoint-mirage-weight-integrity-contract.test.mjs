@@ -71,7 +71,8 @@ end
 local donor = { actual = 42 }
 local worn = makeWorn({ { location = "jacket", item = physical } })
 local player = { worn = worn }
-function player:getWornItems() return self.worn end
+local wornReads = 0
+function player:getWornItems() wornReads = wornReads + 1; return self.worn end
 function player:getInventoryWeight()
     local equipped = false
     for _, record in ipairs(self.worn.items) do
@@ -113,6 +114,9 @@ end
 local baseline = player:getInventoryWeight()
 assert(baseline == 20.7, "fixture baseline should use equipped weight")
 assert(MirageWardrobeCore.beginAppearanceRenderBridge(player) == true)
+assert(wornReads == 1, "weight bridge must reuse Mirage's original worn-item records")
+local firstWeightState = bridge.chilaSedaPhysicalWeightState
+assert(type(firstWeightState) == "table", "the bridge must retain its reusable weight-state buffer")
 assert(math.abs(physical.actual - 0.7) < 0.0001, "physical item must be normalized while it is temporarily unequipped")
 assert(math.abs(player:getInventoryWeight() - baseline) < 0.0001, "render bridge must not change gameplay inventory weight")
 local nativeWeight = ViewpointInvData.load({ main = true }, player)
@@ -151,6 +155,8 @@ MirageWardrobeCore.endAppearanceRenderBridges()
 local recovered = MirageWardrobeCore.beginAppearanceRenderBridge(player)
 assert(recovered == true and math.abs(physical.actual - 0.7) < 0.0001,
     "the next normal bridge cycle must retry and apply the physical weight normalization")
+assert(bridge.chilaSedaPhysicalWeightState == firstWeightState,
+    "stable worn items must reuse the same weight-state tables across render cycles")
 MirageWardrobeCore.endAppearanceRenderBridges()
 assert(physical.actual == 7 and worn.items[1].item == physical,
     "a recovered normalization must restore exact physical state after rendering")

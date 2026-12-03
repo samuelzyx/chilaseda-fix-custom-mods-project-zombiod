@@ -12,7 +12,7 @@ import java.util.Map;
 @Patch(className = "viewpoint.platform.SettingsPages", methodName = "entry", warmUp = true)
 public final class ViewpointSettingsPageScope {
     private static final String KEY_PREFIX = "IGUI_ES_PZAPI_Viewpoint_";
-    public static volatile boolean TRACE_ENABLED = true;
+    public static volatile boolean TRACE_ENABLED = false;
     private static final int MAX_TRANSLATION_TRACE_LINES = 48;
     private static int translationTraceLines;
     private static final ThreadLocal<Frame> CURRENT = new ThreadLocal<>();

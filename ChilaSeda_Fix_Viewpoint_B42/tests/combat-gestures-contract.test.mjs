@@ -115,7 +115,7 @@ test("gesture attack override restores vanilla choices and writes runtime diagno
     assert.ok(gestureLua.includes(marker), `missing DebugLog marker: ${marker}`);
   }
   assert.match(gestureLua, /local MAX_TRACE_LINES = 128/);
-  assert.match(gestureLua, /local TRACE_ENABLED = true/);
+  assert.match(gestureLua, /local TRACE_ENABLED = false/);
   assert.match(gestureLua, /if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end/);
 });
 

@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+const modRoot = path.resolve(import.meta.dirname, "..");
+const luaPath = path.join(modRoot, "42/media/lua/client/zzzzzzzzz_ChilaSeda_ViewpointGardenFencePriority.lua");
+const lua = fs.readFileSync(luaPath, "utf8");
+const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
+const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
+const gameJar = path.join(gameRoot, "projectzomboid.jar");
+const viewpointJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar";
+const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+
+test("Viewpoint keeps vanilla fence options ahead of same-square gardening actions", () => {
+  assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
+  assert.match(modInfo, /^versionMin=42\.21$/m);
+assert.match(modInfo, /^modversion=2\.0\.188$/m);
+  assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
+  assert.match(lua, /menu result=merged target=hoppable-fence native=/);
+  assert.match(lua, /MAX_TRACE_LINES, traceLines = 24, 0/);
+  assert.ok(fs.existsSync(gameJar));
+  assert.ok(fs.existsSync(viewpointJar));
+
+  const javap = path.join(jdkBin, "javap.exe");
+  const api = execFileSync(javap, [
+    "-classpath", viewpointJar, "-p", "-constants", "viewpoint.interact.MouseTargets",
+  ], { encoding: "utf8" });
+  assert.match(api, /public static final int HOPPABLE = 4/);
+  assert.match(api, /public static zombie\.iso\.IsoObject picked\(int\)/);
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-garden-fence-"));
+  try {
+    const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");
+    execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
+    const classpath = tempDir + ";" + gameJar + ";" + viewpointJar;
+    const java = path.join(jdkBin, "java.exe");
+    const compilePath = path.join(tempDir, "compile.lua");
+    fs.writeFileSync(compilePath, lua, "utf8");
+    execFileSync(java, ["-classpath", classpath, "ForageCalibrationKahluaContract", compilePath, "--compile-only"], {
+      cwd: gameRoot,
+    });
+
+    const fixtureLines = [
+      "local logs = {}",
+      "print = function(message) table.insert(logs, tostring(message)) end",
+      "local square, otherSquare = {}, {}",
+      "local fence = {}",
+      "local selected = fence",
+      "local player = { getPlayerNum = function() return 0 end }",
+      "function fence:getSquare() return square end",
+      "local pickedKind",
+      "luajava = { bindClass = function(name)",
+      "  assert(name == \"viewpoint.interact.MouseTargets\", \"unexpected Java target API\")",
+      "  return { HOPPABLE = 4, picked = function(kind) pickedKind = kind; return selected end }",
+      "end }",
+      "ViewpointInteractOrder = { sort = function(list)",
+      "  table.sort(list, function(a, b) return a.first == true and b.first ~= true end)",
+      "  return list",
+      "end }",
+      "ViewpointInteractIcons = { ground = function() return \"ground-icon\" end }",
+      "ViewpointInteract = {",
+      "  menu = function() return { hideAndChildren = function() end } end,",
+      "  build = function(_, objects, targetSquare)",
+      "    assert(targetSquare == square, \"fence context must use the hovered square\")",
+      "    return true, { kind = objects[1] == fence and \"fence\" or \"other\" }",
+      "  end,",
+      "  state = function(object, objects)",
+      "    return { object = object, worldobjects = objects, skip = {}, own = {}, first = {}, rank = {} }",
+      "  end,",
+      "  collect = function(context, _, _, out, state)",
+      "    if context.kind == \"fence\" and state.object == fence then",
+      "      table.insert(out, { name = \"Subir valla\", target = fence, fn = function() end, enabled = true })",
+      "    end",
+      "  end,",
+      "  label = function(action) return action.name end,",
+      "  finish = function(list, title)",
+      "    ViewpointInteract.actions = list",
+      "    local labels = {}",
+      "    for index, action in ipairs(list) do labels[index] = action.name end",
+      "    return { title = title, labels = labels }",
+      "  end,",
+      "}",
+      "ViewpointGround = { harvest = function(_, targetSquare)",
+      "  assert(targetSquare == square, \"original ground result must be preserved\")",
+      "  ViewpointInteract.target = { square = targetSquare, ground = true }",
+      "  return ViewpointInteract.finish({",
+      "    { name = \"Cavar surco con las manos\", enabled = true },",
+      "    { name = \"Quitar hierba\", enabled = true },",
+      "  }, \"JARDINERIA\", 2, \"ground-icon\")",
+      "end }",
+    ];
+    const postlude = [
+      "local result = ViewpointGround.harvest(player, square)",
+      "assert(pickedKind == 4, \"verified HOPPABLE target kind must be queried\")",
+      "assert(result.labels[1] == \"Subir valla\", \"native fence option must be first\")",
+      "assert(result.labels[2] == \"Cavar surco con las manos\" and result.labels[3] == \"Quitar hierba\",",
+      "  \"gardening options must remain after the fence option\")",
+      "assert(ViewpointInteract.actions[1].chilaSedaFencePrimary == true, \"fence priority marker missing\")",
+      "assert(ViewpointInteract.target.ground == true, \"ground action routing must remain available\")",
+      "selected = { getSquare = function() return otherSquare end }",
+      "local fallback = ViewpointGround.harvest(player, square)",
+      "assert(#fallback.labels == 2 and fallback.labels[1] == \"Cavar surco con las manos\",",
+      "  \"another square must not inject fence actions\")",
+      "assert(table.concat(logs, \"\\n\"):find(\"menu result=merged target=hoppable%-fence native=1 before=ground\"),",
+      "  \"successful merge must have a trace marker\")",
+      "assert(#logs <= 24, \"trace must remain bounded\")",
+      "print(\"Viewpoint fence/gardening priority fixture passed\")",
+    ];
+    const fixturePath = path.join(tempDir, "GardenFencePriorityFixture.lua");
+    fs.writeFileSync(fixturePath, fixtureLines.join("\n") + "\n" + lua + "\n" + postlude.join("\n"), "utf8");
+    const output = execFileSync(java, [
+      "-classpath", classpath, "ForageCalibrationKahluaContract", fixturePath,
+    ], { cwd: gameRoot, encoding: "utf8" });
+    assert.match(output, /Viewpoint Kahlua contract passed/);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
