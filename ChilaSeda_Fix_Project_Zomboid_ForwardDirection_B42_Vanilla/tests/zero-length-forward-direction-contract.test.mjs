@@ -54,7 +54,7 @@ test("the patch is narrow, bounded, documented, and selected after ZombieBuddy",
   assert.match(source, /public static boolean shouldSkip\(Vector2 direction\)/);
   assert.match(source, /fallback=preserve-current-facing/);
   assert.match(source, /MAX_TRACE_LINES = 32/);
-  assert.match(source, /TRACE_ENABLED = true/);
+  assert.match(source, /TRACE_ENABLED = false/);
   assert.match(source, /public static void setTraceEnabled\(boolean enabled\)/);
   assert.match(source, /TRACE_LINES\.getAndIncrement\(\)/);
   assert.match(modInfo, /^require=ZombieBuddy$/m);

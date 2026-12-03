@@ -13,7 +13,7 @@ import zombie.iso.Vector2;
 @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "setForwardDirection", warmUp = true)
 public final class ZeroLengthForwardDirectionGuard {
     private static final String LOG_TAG = "[ChilaSeda_ForwardDirectionFix] ";
-    private static volatile boolean TRACE_ENABLED = true;
+    private static volatile boolean TRACE_ENABLED = false;
     private static final int MAX_TRACE_LINES = 32;
     private static final AtomicInteger TRACE_LINES = new AtomicInteger();
 
