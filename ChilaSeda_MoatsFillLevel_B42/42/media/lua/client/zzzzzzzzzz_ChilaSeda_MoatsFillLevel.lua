@@ -1,5 +1,5 @@
 local TAG = "[ChilaSeda_MoatsFillLevel] "
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 local MAX_TRACE_LINES = 24
 local traceLines = 0
 local tracedStates = {}
@@ -130,50 +130,83 @@ local function makeTooltip(description)
     return ok and tooltip or nil
 end
 
-local function addFillStatus(context, square, worldobjects)
-    local moat = moatOnSquare(square, worldobjects)
-    if not moat then return end
-
-    local amount, capacity, reason = waterLevel(moat)
-    if reason then
-        fallback(reason)
-        return
-    end
-
+local function addFillStatus(context, square, worldobjects, interactionTarget)
     if not context or type(context.addOption) ~= "function" then
         fallback("context-addOption-unavailable")
         return
     end
 
-    local amountText = integer(amount)
-    local capacityText = integer(capacity)
-    local missingText = integer(math.max(0, capacity - amount))
-    local percentage = math.floor((amount / capacity) * 100 + 0.5)
-    local missingLabel = translated("IGUI_ChilaSeda_Moats_FillMissing", "Missing {missing}")
-    missingLabel = string.gsub(missingLabel, "{missing}", missingText)
-    local label = translated("IGUI_ChilaSeda_Moats_FillLabel", "Trench water")
-        .. ": " .. amountText .. " / " .. capacityText .. " (" .. tostring(percentage)
-        .. "%; " .. missingLabel .. ")"
+    local moats = {}
+    local seen = {}
+    local function includeMoat(candidateSquare, candidateObjects)
+        if not candidateSquare then return end
+        local moat = moatOnSquare(candidateSquare, candidateObjects)
+        if not moat or seen[moat] then return end
+        seen[moat] = true
+        moats[#moats + 1] = {
+            object = moat,
+            x = safeRead(candidateSquare, "getX"),
+            y = safeRead(candidateSquare, "getY"),
+        }
+    end
+
+    includeMoat(square, worldobjects)
+
+    -- Moats floods a trench when a water source is on a cardinally adjacent square.
+    -- Include those same trenches when the player hovers the source tile, where vanilla
+    -- exposes the "Beber" option and the fill progress would otherwise be invisible.
+    local x = tonumber(safeRead(square, "getX"))
+    local y = tonumber(safeRead(square, "getY"))
+    local z = tonumber(safeRead(square, "getZ"))
+    local cell = type(getCell) == "function" and getCell() or nil
+    if x and y and z and cell and type(cell.getGridSquare) == "function" then
+        for _, offset in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
+            local ok, neighbor = pcall(function()
+                return cell:getGridSquare(x + offset[1], y + offset[2], z)
+            end)
+            if ok then includeMoat(neighbor, nil) end
+        end
+    end
+
+    if #moats == 0 then return end
+
     local help = translated("IGUI_ChilaSeda_Moats_FillTooltip",
         "Current water amount compared with the tile's total capacity.")
     local missingHelp = translated("IGUI_ChilaSeda_Moats_FillMissingTooltip",
         "Amount missing before the trench converts to normal water.")
-    local tooltip = makeTooltip(help .. "<LINE>" .. missingHelp .. "<LINE>" .. label)
-
-    local ok, option = pcall(function()
-        return context:addOption(label, moat, function() end)
-    end)
-    if not ok or not option then
-        fallback("context-option-create-failed")
-        return
+    local statusTarget = interactionTarget or moats[1].object
+    for _, entry in ipairs(moats) do
+        local amount, capacity, reason = waterLevel(entry.object)
+        if reason then
+            fallback(reason)
+        else
+            local amountText = integer(amount)
+            local capacityText = integer(capacity)
+            local missingText = integer(math.max(0, capacity - amount))
+            local percentage = math.floor((amount / capacity) * 100 + 0.5)
+            local missingLabel = translated("IGUI_ChilaSeda_Moats_FillMissing", "Missing {missing}")
+            missingLabel = string.gsub(missingLabel, "{missing}", missingText)
+            local label = translated("IGUI_ChilaSeda_Moats_FillLabel", "Trench water")
+                .. " (" .. tostring(entry.x) .. "," .. tostring(entry.y) .. "): "
+                .. amountText .. " / " .. capacityText .. " (" .. tostring(percentage)
+                .. "%; " .. missingLabel .. ")"
+            local tooltip = makeTooltip(help .. "<LINE>" .. missingHelp .. "<LINE>" .. label)
+            local targetKind = interactionTarget and interactionTarget ~= entry.object and "cursor-object" or "moat-object"
+            local ok, option = pcall(function()
+                return context:addOption(label, statusTarget, function() end)
+            end)
+            if not ok or not option then
+                fallback("context-option-create-failed")
+            else
+                option.isDisabled = true
+                option.toolTip = tooltip
+                option.chilaSedaMoatsFillStatus = true
+                local result = tooltip and "added" or "added-tooltip-fallback"
+                trace("status result=" .. result .. " target=" .. targetKind .. " amount=" .. amountText .. "/" .. capacityText
+                    .. " missing=" .. missingText .. " percent=" .. tostring(percentage), label .. "|" .. targetKind)
+            end
+        end
     end
-
-    option.isDisabled = true
-    option.toolTip = tooltip
-    option.chilaSedaMoatsFillStatus = true
-    local result = tooltip and "added" or "added-tooltip-fallback"
-    trace("status result=" .. result .. " amount=" .. amountText .. "/" .. capacityText
-        .. " missing=" .. missingText .. " percent=" .. tostring(percentage), label)
 end
 
 local function install()
@@ -191,8 +224,9 @@ local function install()
     local original = interaction.build
     interaction.build = function(playerNum, worldobjects, square)
         local validWorldObjects = worldObjectsWithNamedSprites(worldobjects)
-        local ok, context = original(playerNum, validWorldObjects, square)
-        if ok and context then addFillStatus(context, square, validWorldObjects) end
+    local ok, context = original(playerNum, validWorldObjects, square)
+    if ok and context then addFillStatus(context, square, validWorldObjects,
+        type(worldobjects) == "table" and worldobjects[1] or nil) end
         return ok, context
     end
     trace("hook result=installed target=ViewpointInteract.build")

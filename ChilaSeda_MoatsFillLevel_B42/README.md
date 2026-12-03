@@ -1,4 +1,12 @@
-# ChilaSeda - Moats Fill Level (B42) 0.1.2
+# ChilaSeda - Moats Fill Level (B42) 0.1.4
+
+## Changes in 0.1.4
+
+- Show the fill amount for Moats tiles on the tile itself and on a cardinally adjacent water-source tile. The latter is the square where vanilla exposes the `Beber` action; each nearby unfinished trench is identified by coordinates so multiple trenches remain distinguishable.
+
+## Changes in 0.1.3
+
+- Attach the informational fill row to the original Viewpoint interaction target so its collector keeps the row when the Moats tile is a different object on the same square. The bounded trace reports which target path was used.
 
 Adds a read-only water status entry to Viewpoint's world interaction list when the selected square contains an unfinished Moats tile. The entry shows the synchronized fluid amount, capacity, percentage, and the amount still needed for the tile to become normal water. Hovering the entry explains the conversion and repeats the measured values.
 

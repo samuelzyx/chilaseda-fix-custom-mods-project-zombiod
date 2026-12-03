@@ -39,7 +39,7 @@ function assertUniqueJsonKeys(filePath) {
 test("Moats fill status is read-only and exposed through Viewpoint's hoverable interaction row", () => {
   assert.match(modInfo, /^id=ChilaSeda_MoatsFillLevel_B42$/m);
   assert.match(modInfo, /^versionMin=42\.22$/m);
-  assert.match(modInfo, /^modversion=0\.1\.2$/m);
+  assert.match(modInfo, /^modversion=0\.1\.4$/m);
   assert.match(modInfo, /^loadModAfter=MoatsB42,Viewpoint,ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(viewpointInteract, /function ViewpointInteract\.build\(playerNum, worldobjects, sq\)/);
   assert.match(viewpointInteract, /enabled = not o\.notAvailable and not o\.isDisabled/);
@@ -94,8 +94,8 @@ test("Moats fill status is read-only and exposed through Viewpoint's hoverable i
 
     const fixturePrelude = String.raw`
 local logs = {}
-print = function(message) table.insert(logs, tostring(message)) end
 local nativeError = error
+print = function(message) table.insert(logs, tostring(message)) end
 assert = function(condition, message)
     if not condition then nativeError("TEST_ASSERT: " .. tostring(message or "no-message")) end
     return condition
@@ -143,6 +143,11 @@ local square = {
     getFloor = function() return moat end,
     getObjects = function() return { size = function() return 0 end } end,
 }
+local gridSquares = { ["10:20:0"] = square }
+local cell = {
+    getGridSquare = function(_, x, y, z) return gridSquares[tostring(x) .. ":" .. tostring(y) .. ":" .. tostring(z)] end,
+}
+getCell = function() return cell end
 local lastBuildWorldObjects = nil
 local function newContext()
     local menu = { numOptions = 1, options = {} }
@@ -156,7 +161,7 @@ local function newContext()
 end
 ViewpointInteract = {
     build = function(playerNum, worldobjects, targetSquare)
-        assert(playerNum == 0 and targetSquare == square, "stub-build-args")
+        assert(playerNum == 0 and targetSquare ~= nil, "stub-build-args")
         for _, worldobject in ipairs(worldobjects) do
             local sprite = worldobject:getSprite()
             assert(sprite and type(sprite:getName()) == "string" and sprite:getName() ~= "",
@@ -170,6 +175,7 @@ ViewpointInteract = {
             local option = menu.options[index]
             if option and option.onSelect and option.target == state.object then
                 table.insert(out, {
+                    name = option.name,
                     enabled = not option.notAvailable and not option.isDisabled,
                     tip = option.toolTip,
                 })
@@ -183,10 +189,10 @@ ViewpointInteract = {
 local ok, context = ViewpointInteract.build(0, { moat }, square)
 assert(ok and context and context.numOptions == 2, "a moat should add one status option")
 local option = context.options[1]
-assert(option.name == "Agua de zanja: 172 / 400 (43%; Faltan 228)", option.name)
+assert(option.name == "Agua de zanja (10,20): 172 / 400 (43%; Faltan 228)", option.name)
 assert(option.isDisabled == true, "status must be informational, not executable")
 assert(option.target == moat, "Viewpoint must recognize the row as belonging to the selected target")
-assert(option.toolTip.description == "Cantidad actual frente a capacidad total.<LINE>Cantidad que falta para que esta zanja se convierta en agua normal.<LINE>Agua de zanja: 172 / 400 (43%; Faltan 228)",
+assert(option.toolTip.description == "Cantidad actual frente a capacidad total.<LINE>Cantidad que falta para que esta zanja se convierta en agua normal.<LINE>Agua de zanja (10,20): 172 / 400 (43%; Faltan 228)",
     "tooltip content must include the measured level")
 
 local actions = {}
@@ -196,13 +202,70 @@ ViewpointInteract.collect(context, 0, nil, actions, {
 assert(#actions == 1, "Viewpoint's collector contract must expose the informational row")
 assert(actions[1].enabled == false and actions[1].tip == option.toolTip,
     "the row must be disabled and retain its hover tooltip in Viewpoint")
+
+local cursorTarget = { getSprite = function() return nil end }
+local _, mixedTargetContext = ViewpointInteract.build(0, { cursorTarget, moat }, square)
+assert(#lastBuildWorldObjects == 1 and lastBuildWorldObjects[1] == moat,
+    "the malformed cursor target must still be removed before Viewpoint builds native options")
+local cursorActions = {}
+ViewpointInteract.collect(mixedTargetContext, 0, nil, cursorActions, {
+    seen = 0, skip = {}, own = {}, object = cursorTarget, worldobjects = { cursorTarget }, lockedWord = "",
+})
+assert(#cursorActions == 1 and cursorActions[1].enabled == false,
+    "the fill status must remain visible when the cursor target differs from the Moats tile object")
+assert(mixedTargetContext.options[1].target == cursorTarget,
+    "Viewpoint must associate the informational row with the cursor target so its collector keeps it")
 amount = 400
 local _, fullContext = ViewpointInteract.build(0, { moat }, square)
-assert(fullContext.options[1].name == "Agua de zanja: 400 / 400 (100%; Faltan 0)", "full tile has no missing water")
+assert(fullContext.options[1].name == "Agua de zanja (10,20): 400 / 400 (100%; Faltan 0)", "full tile has no missing water")
 
 spriteName = "floors_exterior_natural_01_0"
 local _, ordinaryContext = ViewpointInteract.build(0, { moat }, square)
 assert(ordinaryContext.numOptions == 1, "unrelated ground must not get a Moats status row")
+
+local sourceSprite = { getName = function() return "blends_natural_02_0" end }
+local sourceObject = { getSprite = function() return sourceSprite end }
+local sourceSquare = {
+    getX = function() return 50 end,
+    getY = function() return 50 end,
+    getZ = function() return 0 end,
+    getFloor = function() return sourceObject end,
+    getObjects = function() return { size = function() return 0 end } end,
+}
+spriteName = Moats.WestSprite
+local neighborMoat = {
+    getSprite = function() return sprite end,
+    getFluidAmount = function() return 172 end,
+    getModData = function() return { waterMax = 400 } end,
+}
+local neighborSquare = {
+    getX = function() return 51 end,
+    getY = function() return 50 end,
+    getZ = function() return 0 end,
+    getFloor = function() return neighborMoat end,
+    getObjects = function() return { size = function() return 0 end } end,
+}
+gridSquares["50:50:0"] = sourceSquare
+gridSquares["51:50:0"] = neighborSquare
+local _, sourceContext = ViewpointInteract.build(0, { sourceObject }, sourceSquare)
+assert(sourceContext.numOptions == 2, "hovering a water source must expose the adjacent Moats fill status")
+local sourceStatus = sourceContext.options[1]
+assert(sourceStatus and sourceStatus.name == "Agua de zanja (51,50): 172 / 400 (43%; Faltan 228)",
+    sourceStatus and sourceStatus.name or "adjacent status row missing")
+if sourceStatus then
+    assert(sourceStatus.target == sourceObject and sourceStatus.isDisabled,
+        "an adjacent Moats status must be attached to the hovered water source and remain informational")
+end
+local sourceActions = {}
+ViewpointInteract.collect(sourceContext, 0, nil, sourceActions, {
+    seen = 0, skip = {}, own = {}, object = sourceObject, worldobjects = { sourceObject }, lockedWord = "",
+})
+assert(#sourceActions == 1 and sourceActions[1].enabled == false,
+    "Viewpoint must collect the disabled information row when hovering the adjacent water source")
+if sourceActions[1] and sourceStatus then
+    assert(sourceActions[1].name == sourceStatus.name and sourceActions[1].tip == sourceStatus.toolTip,
+        "the adjacent water source hover must expose the measured level and tooltip")
+end
 
 spriteName = Moats.WestSprite
 local spriteLess = { getSprite = function() return nil end }
@@ -227,7 +290,9 @@ assert(table.concat(logs, "\n"):find("build result=filtered%-invalid%-sprites om
 assert(#logs <= 24, "diagnostic trace must remain bounded")
 print("Moats fill status Viewpoint fixture passed")
 `;
-    const fixture = fixturePrelude + lua + "\n" + fixturePostlude;
+    const tracedFixtureLua = lua.replace("local TRACE_ENABLED = false", "local TRACE_ENABLED = true");
+    assert.notEqual(tracedFixtureLua, lua, "the fixture must turn on bounded traces only in its isolated test copy");
+    const fixture = fixturePrelude + tracedFixtureLua + "\n" + fixturePostlude;
     const fixturePath = path.join(tempDir, "MoatsFillLevelFixture.lua");
     fs.writeFileSync(fixturePath, fixture, "utf8");
     const output = execFileSync(
