@@ -15,7 +15,7 @@ reading its animal target. With `PredationDebug` enabled, it emits up to eight
 
 Paquete local para rendimiento, productos y manipulacion de animales. ID:
 `ChilaSeda_AnimalBalance_B42`. Reune Animal Yield, Heavy Animal Pickup y las reparaciones
-locales de Undead Wildlife. Version 2.3.8. No modifica archivos de Workshop.
+locales de Undead Wildlife. Version 2.3.10. No modifica archivos de Workshop.
 
 La opción de carnicería desde contenedor usa el icono vanilla B42 de cuchilla y
 queda tras las opciones nativas de equipar/recetas.
@@ -94,6 +94,15 @@ despues del Workshop. El archivo original permanece intacto.
 
 La prueba de contrato compara el override con la version instalada del Workshop. Si el original
 cambia, revisar el flujo upstream antes de actualizar este archivo local.
+
+## Guardia de trepada zombi
+
+El juego puede llamar `attackFromWindowsLunge` durante el evento de ataque de una trepada y leer
+`getMoodles()` del objetivo sin comprobar si existe. La guardia compartida escucha `OnAIStateChange`
+para zombis que entran a trepar una ventana o valla; si el objetivo no tiene Moodles, lo limpia
+antes del evento de animacion. Los objetivos con Moodles y los demas cambios de estado se conservan.
+La traza acotada `[ChilaSeda_ZombieClimbMoodlesGuard]` informa carga, objetivo limpiado y fallback;
+se controla con `ChilaSedaAnimalClimbGuardTraceEnabled` y queda encendida para la validacion inicial.
 
 ## Dependencias y validacion
 

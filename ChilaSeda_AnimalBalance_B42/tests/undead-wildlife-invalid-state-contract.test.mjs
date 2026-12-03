@@ -16,7 +16,7 @@ const helperMatch = lua.match(/local function discardInvalidState\(zombie, state
 
 test("invalid Undead Wildlife pursuit state is discarded without indexing a missing target", () => {
   assert.ok(helperMatch, "invalid-state guard helper must exist in the local override");
-  assert.match(modInfo, /modversion=2\.3\.9/);
+  assert.match(modInfo, /modversion=2\.3\.10/);
   assert.match(lua, /local invalidStateTraceLines = 0/);
   assert.match(helperMatch[0], /type\(state\) == "table" then return false/);
   assert.match(helperMatch[0], /states\[zombie\] = nil/);
