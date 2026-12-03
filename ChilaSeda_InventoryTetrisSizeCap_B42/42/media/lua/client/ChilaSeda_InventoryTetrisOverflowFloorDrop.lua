@@ -4,7 +4,7 @@ require "ISUI/ISInventoryPaneContextMenu"
 local TAG = "[ChilaSeda_InventoryTetrisOverflowFloorDrop] "
 local MAX_TRACE_LINES = 32
 local traceLines = 0
-local TRACE_AUTO_DROP = true
+local TRACE_AUTO_DROP = false
 local MAX_AUTO_DROP_TRACE_LINES = 64
 local autoDropTraceLines = 0
 local autoDropTraceInstalled = false

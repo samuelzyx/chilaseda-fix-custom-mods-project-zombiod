@@ -1,7 +1,7 @@
 local TAG = "[ChilaSeda_InventoryTetrisEquipmentDropGuard] "
 local MAX_TRACE_LINES = 24
 local traceLines = 0
-local TRACE_ENABLED = true
+local TRACE_ENABLED = false
 
 local function trace(message)
 	if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end
