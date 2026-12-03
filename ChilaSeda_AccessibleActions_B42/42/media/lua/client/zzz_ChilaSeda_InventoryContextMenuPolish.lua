@@ -113,7 +113,7 @@ end
 
 local foodCategoryOrder = { rotten = 1, stale = 2, fresh = 3, burnt = 4 }
 local batchMenuOrderTraceCount = 0
-local MAX_BATCH_MENU_ORDER_TRACE_LINES = 12
+local MAX_BATCH_MENU_ORDER_TRACE_LINES = 0
 
 local function organizeLocalOptions(context)
 	local options = context.options

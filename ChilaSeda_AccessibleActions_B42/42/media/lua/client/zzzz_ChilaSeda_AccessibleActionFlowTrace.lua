@@ -1,3 +1,6 @@
+local DIAGNOSTIC_CAPTURE_ENABLED = false
+if not DIAGNOSTIC_CAPTURE_ENABLED then return end
+
 require "TimedActions/ISTimedActionQueue"
 require "TimedActions/ISInventoryTransferAction"
 require "TimedActions/ISTransferAction"
@@ -27,16 +30,16 @@ local waterTraceCount = 0
 local MAX_WATER_TRACE_LINES = 96
 local MAX_WATER_TERMINAL_TRACE_LINES = 16
 local MAX_WATER_EVENT_TRACE_LINES = MAX_WATER_TRACE_LINES - MAX_WATER_TERMINAL_TRACE_LINES - 1
-local TRACE_WATER_DIAGNOSTICS = true
+local TRACE_WATER_DIAGNOSTICS = false
 local waterTraceLimitLogged = false
 local waterTerminalTraceCount = 0
 local waterTerminalTraceLimitLogged = false
 local waterActionTraceStates = setmetatable({}, { __mode = "k" })
-local TRACE_TRANSFER_CALLERS = true
+local TRACE_TRANSFER_CALLERS = false
 local transferCallerTraceCount = 0
 local MAX_TRANSFER_CALLSITE_TRACES = 32
 local transferCallerTraceLimitLogged = false
-local TRACE_WEAR_FLOW = true
+local TRACE_WEAR_FLOW = false
 local MAX_WEAR_FLOW_EVENTS = 128
 local WEAR_FLOW_WINDOW_MS = 10000
 local wearFlowSequence = 0

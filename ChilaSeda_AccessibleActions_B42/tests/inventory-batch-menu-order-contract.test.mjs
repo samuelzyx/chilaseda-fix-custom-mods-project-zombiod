@@ -19,7 +19,7 @@ test("batch dismantling follows Fabricar and preserves the remaining menu order"
   assert.match(readme, /^# ChilaSeda - Acciones Accesibles \(Build 42\) 1\.0\.56$/m);
   assert.match(lua, /ContextMenu_ShowCraftRecipesUsed/);
   assert.match(lua, /ContextMenu_DismantleAllAtOnce/);
-  assert.match(lua, /MAX_BATCH_MENU_ORDER_TRACE_LINES = 12/);
+  assert.match(lua, /MAX_BATCH_MENU_ORDER_TRACE_LINES = 0/);
 
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
@@ -32,7 +32,7 @@ test("batch dismantling follows Fabricar and preserves the remaining menu order"
 
     const fixture = String.raw`
 local logs = {}
-print = function(message) logs[#logs + 1] = tostring(message) end
+print = function(message) local line = tostring(message); if line:find("[MenuOrder]", 1, true) then logs[#logs + 1] = line end end
 local labels = {
   ContextMenu_ShowCraftRecipesUsed = "Fabricar",
   ContextMenu_DismantleAllAtOnce = "Procesar en lote",
@@ -65,18 +65,18 @@ assert(context.options[5] == delete, "unrelated menu option order must be preser
 for index, option in ipairs(context.options) do
   assert(option.id == index, "menu option IDs must be refreshed")
 end
-assert(logs[1]:find("state=moved", 1, true), logs[1])
+assert(#logs == 0, "menu-order trace output must be disabled")
 
 inventoryCallback(0, context)
 assert(context.options[4] == batch, "the pair should stay adjacent on later menus")
-assert(logs[#logs]:find("state=already-adjacent", 1, true), logs[#logs])
+assert(#logs == 0, "menu-order trace output must remain disabled")
 
 local noCraft = { options = { primary, secondary, delete, batch } }
 inventoryCallback(0, noCraft)
 assert(noCraft.options[3] == delete and noCraft.options[4] == batch,
   "without Fabricar, keep the original relative order")
 for _ = 1, 20 do inventoryCallback(0, context) end
-assert(#logs <= 12, "menu-order diagnostics must remain bounded")
+assert(#logs == 0, "menu-order diagnostics must remain disabled")
 `;
     const fixturePath = path.join(tempDir, "inventory-batch-menu-order.lua");
     fs.writeFileSync(fixturePath, fixture, "utf8");

@@ -30,7 +30,7 @@ test("native inventory delete button translations are valid and unique", () => {
 test("fresh-food deletion batches mixed selected item types and removes only the confirmed selection", () => {
   assert.match(modInfo, /^modversion=1\.0\.56$/m);
   assert.match(readme, /^# ChilaSeda - Acciones Accesibles \(Build 42\) 1\.0\.56$/m);
-  assert.match(lua, /local TRACE_FOOD_DELETE = true/);
+  assert.match(lua, /local TRACE_FOOD_DELETE = false/);
   assert.match(lua, /MAX_FOOD_DELETE_TRACE_LINES = 32/);
   assert.match(lua, /function M\.confirmSelectedInventoryItems\(playerIndex, items, source\)/);
   assert.match(lua, /MAX_NATIVE_DELETE_TRACE_LINES = 24/);
@@ -46,7 +46,7 @@ test("fresh-food deletion batches mixed selected item types and removes only the
     execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
     const fixture = String.raw`
 local logs = {}
-print = function(message) logs[#logs + 1] = tostring(message) end
+print = function(message) local text = tostring(message); if text:find("food-delete event=", 1, true) or text:find("native-inventory-delete event=", 1, true) then logs[#logs + 1] = text end end
 local callbacks = { inventory = {}, floor = {}, tick = {} }
 require = function(name)
   if name == "ChilaSeda_ConfirmationDialogKeys_B42" then return { attach = function() end } end
@@ -215,8 +215,8 @@ assert(#fresh.args[2] == 2, "the option must capture the two selected items only
 confirm(fresh)
 assert(brain.container == nil and porkChop.container == nil, "confirmation must remove both selected fresh foods")
 assert(unselectedBrain.container == inv, "same-type unselected items must remain in the inventory")
-assert(logs[#logs - 1]:find("food-delete event=menu category=fresh selected=2", 1, true))
-assert(logs[#logs]:find("food-delete event=result category=fresh selected=2 removed=2", 1, true))
+assert(#logs == 0, "food deletion trace output must be disabled")
+assert(#logs == 0, "food deletion trace output must remain disabled")
 
 local mixed = makeContainer("inventory")
 setPlayerInventory(mixed)
@@ -309,7 +309,7 @@ changedItem.fresh = false
 lastDialog.callback(lastDialog.target, { internal = "YES" })
 assert(changedItem.container == changed,
   "the confirmation must recheck freshness and skip an item whose state changed")
-assert(logs[#logs]:find("reason=skipped=1", 1, true))
+assert(#logs == 0, "food deletion fallback trace output must remain disabled")
 
 local left = makeContainer("inventory")
 local right = makeContainer("inventory")
@@ -322,7 +322,7 @@ callbacks.inventory[1](0, splitContext, splitSelection)
 callbacks.inventory[2](0, splitContext, splitSelection)
 assert(#optionsFor(splitContext, "fresh") == 0,
   "mixed-container selections must not offer a misleading partial freshness batch")
-assert(logs[#logs]:find("reason=mixed-containers-or-empty-selection", 1, true))
+assert(#logs == 0, "food deletion selection trace output must remain disabled")
 
 local floor = makeContainer("floor")
 setPlayerInventory(makeContainer("inventory"))
@@ -371,8 +371,8 @@ for _, line in ipairs(logs) do
   if line:find("food-delete event=", 1, true) then foodTraceLines = foodTraceLines + 1 end
   if line:find("native-inventory-delete event=", 1, true) then nativeTraceLines = nativeTraceLines + 1 end
 end
-assert(foodTraceLines == 32, "food-delete traces must stop at 32 lines")
-assert(nativeTraceLines <= 24, "native-inventory-delete traces must stay within their 24-line cap")
+assert(foodTraceLines == 0, "food-delete traces must be disabled")
+assert(nativeTraceLines == 0, "native-inventory-delete traces must be disabled")
 `;
     const fixturePath = path.join(tempDir, "food-delete-selected-batch.lua");
     fs.writeFileSync(fixturePath, fixture, "utf8");

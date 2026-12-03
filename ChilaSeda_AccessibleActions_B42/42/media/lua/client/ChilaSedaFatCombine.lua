@@ -17,7 +17,7 @@ ChilaSedaFatCombine = {}
 local M = ChilaSedaFatCombine
 local EPS = 0.000001
 local CAPACITY = 0.24 -- HungerChange -24 en items_fats.txt, expresado en unidades Food.
-local weightTraceTransfers = 20
+local weightTraceTransfers = 0
 local TYPES = { ["Base.Tallow"] = true, ["Base.Fat"] = true,
     ["Base.FishFat"] = true, ["Base.Lard"] = true, ["Base.Schmaltz"] = true }
 local FIELDS = {
@@ -28,8 +28,8 @@ local FIELDS = {
     {"getBoredomChangeUnmodified", "setBoredomChange"},
 }
 
-local weightTraceActions = 8
-local weightTraceTransferRejects = 16
+local weightTraceActions = 0
+local weightTraceTransferRejects = 0
 
 function M.eligible(item)
     return item and instanceof(item, "Food") and TYPES[item:getFullType()]

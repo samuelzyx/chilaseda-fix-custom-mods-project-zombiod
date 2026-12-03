@@ -725,6 +725,7 @@ local function collectPlayerWashables(playerObj)
 end
 
 local inventoryPaneRefreshWarnings = {}
+local WATER_MENU_DIAGNOSTICS_ENABLED = false
 local waterMenuDiagnostics = 0
 local MAX_WATER_MENU_DIAGNOSTICS = 32
 
@@ -810,7 +811,7 @@ local function addVanillaWashOptions(context, playerObj, waterSource)
 end
 
 local function logWaterMenu(context, waterSource, fillableItems, washableItems, dirtySelfParts)
-	if waterMenuDiagnostics >= MAX_WATER_MENU_DIAGNOSTICS then return end
+	if not WATER_MENU_DIAGNOSTICS_ENABLED or waterMenuDiagnostics >= MAX_WATER_MENU_DIAGNOSTICS then return end
 	if context and context.waterMenuDiagnosticLogged then return end
 	if context then context.waterMenuDiagnosticLogged = true end
 	waterMenuDiagnostics = waterMenuDiagnostics + 1
@@ -855,7 +856,7 @@ local function optionSummary(options, depth, output)
 end
 
 local function logWaterMenuOptions(context, waterSource, stage)
-	if waterMenuOptionDiagnostics >= MAX_WATER_MENU_OPTION_DIAGNOSTICS then return end
+	if not WATER_MENU_DIAGNOSTICS_ENABLED or waterMenuOptionDiagnostics >= MAX_WATER_MENU_OPTION_DIAGNOSTICS then return end
 	local loggedStages = waterMenuField(context, "waterMenuOptionsDiagnosticStages")
 	if type(loggedStages) ~= "table" then
 		loggedStages = {}

@@ -9,12 +9,12 @@ local TAG = "[ChilaSeda_AccessibleActions_B42] "
 local activeDialog
 local notificationQueue = {}
 local nextNotificationAt = 0
-local TRACE_FOOD_DELETE = true
+local TRACE_FOOD_DELETE = false
 local MAX_FOOD_DELETE_TRACE_LINES = 32
 local foodDeleteTraceCount = 0
 local MAX_NATIVE_DELETE_TRACE_LINES = 24
 local nativeDeleteTraceCount = 0
-M.nativeInventoryDeleteTraceEnabled = M.nativeInventoryDeleteTraceEnabled ~= false
+M.nativeInventoryDeleteTraceEnabled = false
 
 local function traceNativeInventoryDelete(event, result, source, selected, reason)
     if M.nativeInventoryDeleteTraceEnabled == false

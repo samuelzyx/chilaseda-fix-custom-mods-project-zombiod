@@ -5,7 +5,7 @@ local MAX_TRACE_LINES = 24
 local traceLines = 0
 
 if TRACE_WATER_FILL_COMPLETION_GUARD == nil then
-    TRACE_WATER_FILL_COMPLETION_GUARD = true
+    TRACE_WATER_FILL_COMPLETION_GUARD = false
 end
 
 local function trace(message)

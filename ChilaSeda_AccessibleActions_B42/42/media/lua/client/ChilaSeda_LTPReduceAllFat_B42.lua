@@ -20,7 +20,7 @@ if not ltpStateOK or not ltpActive then
 end
 
 RecipeCodeOnCreate = RecipeCodeOnCreate or {}
-local TRACE_LTP_FAT_DIAGNOSTICS = true
+local TRACE_LTP_FAT_DIAGNOSTICS = false
 local MAX_LTP_FAT_TRACE_LINES = 32
 local renderTraceCount = 0
 local function traceReduction(message)
