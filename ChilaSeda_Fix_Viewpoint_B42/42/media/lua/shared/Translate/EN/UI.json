@@ -5,5 +5,6 @@
   "UI_ChilaSeda_ViewpointHalo_LightEater": "Needs to eat less",
   "UI_ChilaSeda_ViewpointFix_HaloNotesTitle": "Halo Notes",
   "UI_ChilaSeda_ViewpointFix_HaloXPEnabled": "Experience messages",
-  "UI_ChilaSeda_ViewpointFix_HaloXPEnabledTooltip": "Show or hide experience messages in Halo Notes."
+  "UI_ChilaSeda_ViewpointFix_HaloXPEnabledTooltip": "Show or hide experience messages in Halo Notes.",
+  "UI_ChilaSeda_ViewpointFillAllShort": "All (%1)"
 }

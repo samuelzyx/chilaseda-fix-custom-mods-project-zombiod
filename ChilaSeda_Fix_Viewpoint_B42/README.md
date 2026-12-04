@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.191
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.192
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.192 (local; Jill validation pending)
+
+- Keeps the compact Viewpoint water-source action list, formats its custom fill rows as `Llenar: item` and `Llenar: Todos (n)`, and preserves the original item icons and `ISWorldObjectContextMenu.onTakeWater` arguments. The vanilla right-click menu is unchanged. Bounded `[ChilaSeda_ViewpointWaterMenu]` traces are enabled for Jill validation; disable `TRACE_ENABLED` in `zzzzzzzzzzzz_ChilaSeda_ViewpointWaterMenuFormat.lua` after confirmation.
 
 ## Version 2.0.191 (local; Jill validation pending)
 

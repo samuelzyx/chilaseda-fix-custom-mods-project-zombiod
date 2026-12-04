@@ -5,5 +5,6 @@
   "UI_ChilaSeda_ViewpointHalo_LightEater": "Comes con menos frecuencia",
   "UI_ChilaSeda_ViewpointFix_HaloNotesTitle": "Halo Notes",
   "UI_ChilaSeda_ViewpointFix_HaloXPEnabled": "Mensajes de experiencia",
-  "UI_ChilaSeda_ViewpointFix_HaloXPEnabledTooltip": "Muestra u oculta los mensajes de experiencia en Halo Notes."
+  "UI_ChilaSeda_ViewpointFix_HaloXPEnabledTooltip": "Muestra u oculta los mensajes de experiencia en Halo Notes.",
+  "UI_ChilaSeda_ViewpointFillAllShort": "Todos (%1)"
 }

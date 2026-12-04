@@ -27,7 +27,7 @@ test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", (
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
   assert.match(modInfo, /^loadModAfter=.*DismantleAllAtOnce/m);
-  assert.match(modInfo, /^modversion=2\.0\.191$/m);
+  assert.match(modInfo, /^modversion=2\.0\.192$/m);
   assert.match(viewpointInput, /return D\.items\(\{ h\.stack \}\)/);
   assert.match(viewpointData, /function D\.items\(stacks\)/);
   assert.match(viewpointData, /table\.insert\(list, item\)/);

@@ -17,7 +17,7 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Viewpoint shows fence actions without exposing same-square ground actions behind the fence", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-assert.match(modInfo, /^modversion=2\.0\.191$/m);
+assert.match(modInfo, /^modversion=2\.0\.192$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(lua, /menu result=isolated target=hoppable-fence native=/);
   assert.match(lua, /MAX_TRACE_LINES, traceLines = 24, 0/);
