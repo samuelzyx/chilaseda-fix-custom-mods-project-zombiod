@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.193
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.194
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.194 (local; Jill validation pending)
+
+- Adds a red `Borrar todo` button beside `Tomar todo` in each unlocked nearby-container header. It collects every item in that container and sends the list to the existing deletion confirmation; own inventory, locked containers and empty sections do not expose the action. Bounded `[ChilaSeda_ViewpointNativeInventoryDelete]` traces report button readiness and confirmation/fallback; disable `ChilaSedaViewpointNativeInventoryDeleteTraceEnabled` after Jill confirms it.
 
 ## Version 2.0.193 (local; Jill validation pending)
 

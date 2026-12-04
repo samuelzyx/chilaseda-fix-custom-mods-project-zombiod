@@ -24,11 +24,17 @@ const viewpointPad = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvPa
 test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit paths", () => {
   assert.match(viewpointModInfo, /^modversion=0\.1\.7$/m);
   assert.match(viewpointGrid, /function G:footer\(ui, view, chosen, y\)/);
+  assert.match(viewpointGrid, /IGUI_invpage_Loot_all/);
+  assert.match(viewpointGrid, /kind = "takeAll"/);
   assert.match(viewpointGrid, /\{ "sendSelected", send, true \}.*\{ "clearSelected"/s);
   assert.match(viewpointGrid, /function G:hit\(mx, my\)/);
   assert.match(viewpointGrid, /table\.insert\(self\.hits, \{ x = x, y = y, w = w, h = h, target = target \}\)/);
   assert.match(viewpointInput, /function Screen:click\(h\)/);
   assert.match(viewpointInput, /elseif kind == "sendSelected" then/);
+  assert.match(lua, /chilaSedaDeleteAllNearby/);
+  assert.match(lua, /kind == DELETE_ALL_KIND/);
+  assert.match(lua, /viewpoint-native-inventory-delete-all/);
+  assert.match(lua, /style\.soft\(ui, xButton/);
   assert.match(viewpointPad, /\{ hits = self\.inventory\.hits, grid = self\.inventory \}/);
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
@@ -53,7 +59,8 @@ test("the native footer adds a selected-item delete button and safely routes con
     execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
 
     const fixture = String.raw`
-local logs, buttons = {}, {}
+local logs, buttons, textRightPositions = {}, {}, {}
+local redDraws = 0
 print = function(message) logs[#logs + 1] = tostring(message) end
 UIFont = { Small = "small" }
 local translations = {
@@ -61,6 +68,8 @@ local translations = {
   ContextMenu_Grab = "Grab",
   UI_chat_Clear = "Limpiar",
   UI_ChilaSeda_DeleteItem_Button = "Eliminar",
+  UI_ChilaSeda_DeleteAllContainer_Button = "Borrar todo",
+  IGUI_invpage_Loot_all = "Tomar todo",
 }
 getText = function(key) return translations[key] or key end
 getTextManager = function()
@@ -76,6 +85,13 @@ ViewpointInvStyle = {
   button = function(_, _, x, y, w, h, label, over, off, strong)
     buttons[#buttons + 1] = { x = x, y = y, w = w, h = h, label = label, off = off, strong = strong }
   end,
+  textRight = function(_, text, right) textRightPositions[#textRightPositions + 1] = { text=text, right=right } end,
+  soft = function(_, _, _, _, _, _, color) if color == ViewpointInvStyle.refuse or color == ViewpointInvStyle.bad then redDraws = redDraws + 1 end end,
+  softEdge = function() end,
+  textCentre = function(_, label, x) buttons[#buttons + 1] = { label=label, x=x, red=true } end,
+  refuse = { 0.85, 0.47, 0.42, 0.9 },
+  bad = { 0.85, 0.47, 0.42, 1.0 },
+  round = { button = 2 },
 }
 local itemA, itemB = { name = "A" }, { name = "B" }
 local selectedStack = { items = { itemA, itemB }, count = 2, weight = 1.5 }
@@ -110,6 +126,15 @@ ViewpointInvData = {
 local originalFooterCalls, originalClickCalls = 0, 0
 ViewpointInvGrid = {
   footer = function() originalFooterCalls = originalFooterCalls + 1 end,
+  header = function(self, ui, section, shown, x, y, w, view)
+    ViewpointInvStyle.textRight(ui, "50 / 80", x + w - 4, y, ViewpointInvStyle.muted)
+    ViewpointInvStyle.textRight(ui, "2 objetos", 160, y, ViewpointInvStyle.muted)
+    local takeWidth = getTextManager():MeasureStringX(UIFont.Small, "Tomar todo") + self.m.pad * 2
+    local takeX = 200
+    buttons[#buttons + 1] = { x = takeX, y = y + 2, w = takeWidth, h = self.m.header - 4, label = "Tomar todo" }
+    table.insert(self.hits, { x = takeX, y = y + 2, w = takeWidth, h = self.m.header - 4,
+      target = { kind = "takeAll", section = section } })
+  end,
 }
 ViewpointInvScreen = {
   click = function() originalClickCalls = originalClickCalls + 1 end,
@@ -182,6 +207,47 @@ assert(apiCalls[2].source == "viewpoint-native-inventory-footer-nearby",
 contractStage = "nearby-clears-selection"
 assert(screen.selected ~= nearbyPreviousSelection and type(screen.selected) == "table",
   "nearby selection clears only after the confirmation dialog opens")
+
+local nearbySection = { mine=false, locked=false, container=container, stacks={ selectedStack } }
+nearbyGrid.hits = {}
+buttons = {}
+textRightPositions = {}
+redDraws = 0
+ViewpointInvGrid.header(nearbyGrid, {}, nearbySection, { selectedStack }, 0, 100, 320, view)
+local deleteAllHit, takeAllHit, deleteAllButton
+for _, hit in ipairs(nearbyGrid.hits) do
+  if hit.target.kind == "chilaSedaDeleteAllNearby" then deleteAllHit = hit end
+  if hit.target.kind == "takeAll" then takeAllHit = hit end
+end
+for _, button in ipairs(buttons) do if button.label == "Borrar todo" then deleteAllButton = button end end
+assert(deleteAllButton and deleteAllButton.red and redDraws > 0,
+  "nearby headers should show the red Borrar todo button")
+assert(deleteAllHit and takeAllHit and deleteAllHit.x < takeAllHit.x,
+  "Borrar todo must sit beside and to the left of Tomar todo")
+assert(textRightPositions[2].right < 160,
+  "the nearby item count must move left to make room for Borrar todo")
+screen.selected = { [container] = { itemA = true } }
+local beforeDeleteAllSelection = screen.selected
+contractStage = "delete-all-click"
+ViewpointInvScreen.click(screen, deleteAllHit.target)
+contractStage = "delete-all-confirmation"
+assert(#apiCalls == 3 and #apiCalls[3].items == 2
+    and apiCalls[3].source == "viewpoint-native-inventory-delete-all",
+  "Borrar todo must send every item in the container to the confirmation dialog")
+assert(screen.selected ~= beforeDeleteAllSelection,
+  "the Viewpoint selection should clear only after the dialog opens")
+buttons = {}
+ViewpointInvGrid.header(mainGrid, {}, { mine=true, locked=false, stacks={ selectedStack } },
+  { selectedStack }, 0, 100, 320, view)
+for _, button in ipairs(buttons) do
+  assert(button.label ~= "Borrar todo", "own inventory must not expose the nearby delete-all action")
+end
+buttons = {}
+ViewpointInvGrid.header(nearbyGrid, {}, { mine=false, locked=true, stacks={ selectedStack } },
+  { selectedStack }, 0, 100, 320, view)
+for _, button in ipairs(buttons) do
+  assert(button.label ~= "Borrar todo", "locked containers must not expose the delete-all action")
+end
 
 local beforeTraceOff = #logs
 ChilaSedaViewpointNativeInventoryDeleteTraceEnabled = false

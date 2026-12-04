@@ -1,4 +1,8 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.59
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.60
+
+## Version 1.0.60
+
+- Adds Spanish and English labels for the Viewpoint nearby-container `Delete all` action. Deletion still requires the existing confirmation dialog.
 
 ## Version 1.0.59
 

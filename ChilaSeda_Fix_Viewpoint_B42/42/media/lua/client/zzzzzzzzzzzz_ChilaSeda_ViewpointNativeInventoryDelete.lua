@@ -1,6 +1,7 @@
 local TRACE_LIMIT = 24
 local traceCount = 0
 local DELETE_KIND = "chilaSedaDeleteSelected"
+local DELETE_ALL_KIND = "chilaSedaDeleteAllNearby"
 local DELETE_SOURCE = "viewpoint-native-inventory-footer"
 local PLAYER = 0
 
@@ -50,6 +51,70 @@ local function addHit(target, x, y, w, h)
     table.insert(target.grid.hits, { x = x, y = y, w = w, h = h, target = target })
 end
 
+local originalHeader = grid.header
+if type(originalHeader) == "function" and type(style.textRight) == "function" then
+    grid.header = function(self, ui, section, shown, x, y, w, view, ...)
+        local before = #self.hits
+        local label = getText("UI_ChilaSeda_DeleteAllContainer_Button")
+        if not label or label == "UI_ChilaSeda_DeleteAllContainer_Button" then label = "Borrar todo" end
+        local m = self.m
+        local buttonWidth = getTextManager():MeasureStringX(UIFont.Small, label) + m.pad * 2
+        local textRight = style.textRight
+        local textRightCalls = 0
+        style.textRight = function(target, text, right, textY, color, ...)
+            textRightCalls = textRightCalls + 1
+            if textRightCalls >= 2 then right = right - buttonWidth - m.pad end
+            return textRight(target, text, right, textY, color, ...)
+        end
+        local results = { pcall(originalHeader, self, ui, section, shown, x, y, w, view, ...) }
+        style.textRight = textRight
+        if not results[1] then error(results[2]) end
+
+        if section.mine or section.locked or type(section.stacks) ~= "table"
+                or #section.stacks == 0 then
+            return unpack(results, 2)
+        end
+        local takeAllHit
+        for index = before + 1, #self.hits do
+            local hit = self.hits[index]
+            local target = hit and hit.target
+            if target and target.kind == "takeAll" and target.section == section then
+                takeAllHit = hit
+                break
+            end
+        end
+        if not takeAllHit then
+            trace("header", "fallback", 0, "take-all-hit-not-found")
+            return unpack(results, 2)
+        end
+
+        local xButton = takeAllHit.x - m.pad - buttonWidth
+        local buttonY, buttonH = takeAllHit.y, takeAllHit.h
+        local over = view and view.hover and view.hover.kind == DELETE_ALL_KIND
+            and view.hover.section == section
+        local off = deleteApi() == nil
+        if not off and style.soft and style.softEdge and style.textCentre
+                and style.refuse and style.bad then
+            local radius = style.round and style.round.button or 2
+            style.soft(ui, xButton, buttonY, buttonWidth, buttonH, radius,
+                over and style.bad or style.refuse)
+            style.softEdge(ui, xButton, buttonY, buttonWidth, buttonH, radius, style.bad)
+            local fitted = style.fit(label, buttonWidth - m.pad * 2)
+            style.textCentre(ui, fitted, xButton + buttonWidth / 2,
+                buttonY + math.floor((buttonH - m.font) / 2), style.bad)
+        else
+            style.button(ui, m, xButton, buttonY, buttonWidth, buttonH,
+                label, over, off, false)
+        end
+        addHit({ grid = self, kind = DELETE_ALL_KIND, section = section },
+            xButton, buttonY, buttonWidth, buttonH)
+        trace("header", off and "disabled" or "ready", #section.stacks, "nearby-container")
+        return unpack(results, 2)
+    end
+else
+    trace("header", "fallback", 0, "header-or-layout-api-unavailable")
+end
+
 local originalFooter = grid.footer
 grid.footer = function(self, ui, view, chosen, y)
     if type(chosen) ~= "table" or type(self.hits) ~= "table" or type(self.m) ~= "table" then
@@ -93,9 +158,45 @@ end
 
 local originalClick = screen.click
 screen.click = function(self, hit)
-    if not hit or hit.kind ~= DELETE_KIND then return originalClick(self, hit) end
+    if not hit or (hit.kind ~= DELETE_KIND and hit.kind ~= DELETE_ALL_KIND) then
+        return originalClick(self, hit)
+    end
     if not hit.grid then
         trace("click", "fallback", 0, "missing-inventory-grid")
+        return
+    end
+
+    if hit.kind == DELETE_ALL_KIND then
+        local section = hit.section
+        if not section or section.mine or section.locked then
+            trace("delete-all", "fallback", 0, "invalid-or-locked-nearby-section")
+            return
+        end
+        local okItems, items = pcall(function() return data.items(section.stacks or {}) end)
+        if not okItems or type(items) ~= "table" then
+            trace("delete-all", "fallback", 0, "container-items-unavailable")
+            return
+        end
+        if #items == 0 then
+            trace("delete-all", "skipped", 0, "empty-container")
+            return
+        end
+        local helper = deleteApi()
+        if not helper then
+            trace("delete-all", "fallback", #items, "delete-api-unavailable")
+            return
+        end
+        local ok, opened, result, selected = pcall(function()
+            return helper.confirmSelectedInventoryItems(PLAYER, items,
+                "viewpoint-native-inventory-delete-all")
+        end)
+        if not ok then
+            trace("delete-all", "fallback", #items, "delete-api-error")
+            return
+        end
+        if opened then self.selected = {} end
+        trace("delete-all", opened and "confirmation-open" or "fallback",
+            selected or #items, result or "-")
         return
     end
 
