@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.192
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.193
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.193 (local; Jill validation pending)
+
+- Shortens the native Viewpoint campfire, fireplace and BBQ action groups so flattened rows read `Añadir: item` or `Encender: item`, while retaining vanilla item icons and action callbacks. Bounded `[ChilaSeda_ViewpointCampfireMenus]` traces report formatted-row counts or the fallback reason; disable `TRACE_ENABLED` after Jill confirms the menu.
 
 ## Version 2.0.192 (local; Jill validation pending)
 

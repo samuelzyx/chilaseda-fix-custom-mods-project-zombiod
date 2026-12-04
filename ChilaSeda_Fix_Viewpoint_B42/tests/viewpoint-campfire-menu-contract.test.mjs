@@ -38,14 +38,16 @@ test("Viewpoint routes campfire, fireplace and BBQ menus through native fire bui
   assert.match(bbqSource, /object2:isFireInteractionObject\(\)/);
   assert.match(bbqSource, /bbq:getFuelAmount\(\)/);
   assert.match(bbqSource, /bbq:isPropaneBBQ\(\) and not bbq:hasPropaneTank\(\)/);
+  assert.match(bbqSource, /ISCampingMenu\.doAddFuelOption\(bbqMenu, worldobjects, bbq:getFuelAmount\(\), fuelInfo, bbq, ISBBQAddFuel\)/);
   assert.match(lua, /ISCampingMenu\.doCampingMenu/);
   assert.match(lua, /ISBBQMenu\.OnFillWorldObjectContextMenu/);
   assert.match(lua, /fuel-title result=shown/);
   assert.match(lua, /row-menu result=opened/);
   assert.match(lua, /MAX_TRACE_LINES = 32/);
   assert.match(lua, /menu-order result=updated/);
-  assert.match(lua, /optionNameForItem\("Encender: "/);
-  assert.match(lua, /optionNameForItem\("Añadir: "/);
+  assert.match(lua, /optionNameForItem\(option\)/);
+  assert.match(lua, /option\.name ~= shortName then option\.name = shortName/);
+  assert.match(lua, /local isFuelRoot = string\.find\(group, "combustible"/);
   assert.match(lua, /table\.sort\(entries, function\(a, b\) return a\.weight > b\.weight end\)/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
@@ -100,9 +102,12 @@ function unsupportedFire:getSquare() return unsupportedSquare end
 function unsupportedFire:getTileName() return "Unsupported fire" end
 function unsupportedFire:isFireInteractionObject() return true end
 function unsupportedFire:getFuelAmount() error("fuel getter unavailable") end
-local submenu, bbqSubmenu = { numOptions = 7, options = {}, submenus = {} }, { numOptions = 2, options = {} }
+local submenu, bbqSubmenu = { numOptions = 7, options = {}, submenus = {} }, { numOptions = 2, options = {}, submenus = {} }
 local fuelSubmenu = { numOptions = 3, options = {} }
+local bbqFuelSubmenu = { numOptions = 2, options = {} }
+local lightingSubmenu = { numOptions = 2, options = {} }
 function submenu:getSubMenu(index) return self.submenus[index] end
+function bbqSubmenu:getSubMenu(index) return self.submenus[index] end
 local fireCallbacks = {}
 local lightItem = { name = "Papel" }
 function lightItem:getName() return self.name end
@@ -141,12 +146,14 @@ local function addVanillaOptions(playerNum, context, objects, test)
     submenu.options[2] = { name = "Apagar", onSelect = ISCampingMenu.onPutOutCampfire }
     submenu.options[3] = { name = "Recoger", onSelect = ISCampingMenu.onRemoveCampfire }
     submenu.options[4] = { name = "Otra accion", onSelect = fireCallbacks.other }
-    submenu.options[5] = { name = "Encender fuego: Papel + Cerillas", itemForTexture = lightItem,
-        onSelect = ISCampingMenu.onLightFromKindle }
-    submenu.options[6] = { name = "Combustible", subOption = 1 }
+    submenu.options[5] = { name = "Encender fogata", subOption = 2 }
+    submenu.submenus[2] = lightingSubmenu
+    submenu.options[6] = { name = "Añadir combustible", subOption = 1 }
     submenu.submenus[1] = fuelSubmenu
     fuelSubmenu.options[1] = { name = "Rama", itemForTexture = lightFuel, onSelect = ISCampingMenu.onAddFuel }
     fuelSubmenu.options[2] = { name = "Tronco", itemForTexture = heavyFuel, onSelect = ISCampingMenu.onAddFuel }
+    lightingSubmenu.options[1] = { name = "Encender fuego: Papel + Cerillas", itemForTexture = lightItem,
+        onSelect = ISCampingMenu.onLightFromKindle }
     return true
 end
 ISCampingMenu = {
@@ -167,6 +174,11 @@ ISBBQMenu = {
         local root = context:addOption("Fireplace", objects, nil)
         context:addSubMenu(root, bbqSubmenu)
         bbqSubmenu.options[1] = { onSelect = ISBBQMenu.onDisplayInfo }
+        bbqSubmenu.options[2] = { name = "Añadir combustible", subOption = 1 }
+        bbqSubmenu.numOptions = 3
+        bbqSubmenu.submenus[1] = bbqFuelSubmenu
+        bbqFuelSubmenu.options[1] = { name = "Tronco", itemForTexture = heavyFuel,
+            onSelect = ISCampingMenu.onAddFuel }
     end,
 }
 CCampfireSystem = { instance = { getLuaObjectOnSquare = function(self, value)
@@ -207,11 +219,17 @@ assert(submenu.options[1].toolTip.description == "ES:IGUI_BBQ_FuelAmount 90 min 
 assert(submenu.options[1].onSelect == ISCampingMenu.onDisplayInfo, "fuel info must stay first")
 assert(submenu.options[2].onSelect == ISCampingMenu.onPutOutCampfire, "putting the fire out follows fuel info")
 assert(submenu.options[3].onSelect == ISCampingMenu.onRemoveCampfire, "picking the fire up follows put out")
-assert(submenu.options[5].name == "Encender: Papel", "lighting label should name only the item represented by its icon: " .. tostring(submenu.options[5].name))
+assert(submenu.options[5].name == "Encender" and lightingSubmenu.options[1].name == "Papel",
+    "lighting labels should split the short verb group from the item represented by its icon")
+assert(submenu.options[5].name .. ": " .. lightingSubmenu.options[1].name == "Encender: Papel",
+    "the flattened Viewpoint lighting action should use the concise fire-action format")
 assert(fuelSubmenu.options[1].itemForTexture == heavyFuel and fuelSubmenu.options[2].itemForTexture == lightFuel,
     "fuel choices must be sorted by descending actual weight")
-assert(fuelSubmenu.options[1].name == "Añadir: Tronco" and fuelSubmenu.options[2].name == "Añadir: Rama",
-    "fuel labels should be concise and name their material")
+assert(submenu.options[6].name == "Añadir", "the fuel group should contribute only a short verb to Viewpoint")
+assert(submenu.options[6].name .. ": " .. fuelSubmenu.options[1].name == "Añadir: Tronco",
+    "the submenu label composition should be tested from the short group and item")
+assert(fuelSubmenu.options[1].name == "Tronco" and fuelSubmenu.options[2].name == "Rama",
+    "fuel actions should contribute only the material name; Viewpoint supplies the verb")
 
 ViewpointInteract.build(0, { fireObject }, square)
 assert(campfireCalls == 1, "an existing native fire submenu must not be duplicated")
@@ -220,6 +238,13 @@ ViewpointInteract.build(0, { bbqObject }, bbqSquare)
 assert(bbqCalls == 1, "fireplace menu should use the vanilla BBQ/fireplace builder")
 assert(worldMenu.options[2].name == "Fireplace")
 assert(bbqSubmenu.options[1].toolTip.description == "ES:IGUI_BBQ_FuelAmount 145 min (ES:IGUI_Fireplace_Unlit)")
+assert(bbqSubmenu.options[2].name == "Añadir", "the BBQ fuel group should shorten to its action verb")
+assert(bbqFuelSubmenu.options[1].name == "Tronco", "the BBQ fuel action should retain the native item name")
+assert(bbqFuelSubmenu.options[1].itemForTexture == heavyFuel
+    and bbqFuelSubmenu.options[1].onSelect == ISCampingMenu.onAddFuel,
+    "the BBQ fuel row should keep its native icon item and callback")
+assert(bbqSubmenu.options[2].name .. ": " .. bbqFuelSubmenu.options[1].name == "Añadir: Tronco",
+    "the flattened Viewpoint BBQ action should match the concise fire-action format")
 ViewpointInteract.build(0, { bbqObject }, bbqSquare)
 assert(bbqCalls == 1, "an existing native fireplace submenu must not be duplicated")
 

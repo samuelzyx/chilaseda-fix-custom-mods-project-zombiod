@@ -259,12 +259,17 @@ local function attachFuelTooltips(menu, source, depth)
     return attached
 end
 
-local function optionNameForItem(prefix, option)
+local function optionNameForItem(option)
     local item = option and option.itemForTexture
     if not item then return nil end
     local ok, name = pcall(function() return item:getName() end)
-    if ok and name then return prefix .. tostring(name) end
+    if ok and name then return tostring(name) end
     return nil
+end
+
+local function shortActionGroup(name)
+    if type(name) ~= "string" then return name end
+    return string.match(name, "^%s*(%S+)") or name
 end
 
 local function sortFuelOptions(menu)
@@ -291,7 +296,8 @@ local function sortFuelOptions(menu)
 end
 
 local function formatFireActions(menu, source, depth)
-    if not menu or depth > 5 or type(menu.options) ~= "table" then return end
+    if not menu or depth > 5 or type(menu.options) ~= "table" then return 0 end
+    local formatted = 0
     local count = optionCount(menu)
     for i = 1, count do
         local option = menu.options[i]
@@ -304,29 +310,39 @@ local function formatFireActions(menu, source, depth)
                 or callback == ISCampingMenu.onAddMultipleFuel
                 or callback == ISCampingMenu.onAddAllFuel)
             if isLight then
-                local name = optionNameForItem("Encender: ", option)
-                if name then option.name = name end
+                local name = optionNameForItem(option)
+                if name and option.name ~= name then option.name = name; formatted = formatted + 1 end
             elseif isFuel then
-                local name = optionNameForItem("Añadir: ", option)
-                if name then option.name = name end
+                local name = optionNameForItem(option)
+                if name and option.name ~= name then option.name = name; formatted = formatted + 1 end
             elseif callback == nil and option.itemForTexture then
-                local name = optionNameForItem("Añadir: ", option)
-                if name then option.name = name end
+                local name = optionNameForItem(option)
+                if name and option.name ~= name then option.name = name; formatted = formatted + 1 end
             end
             if option.subOption and type(menu.getSubMenu) == "function" then
                 local ok, submenu = pcall(menu.getSubMenu, menu, option.subOption)
                 if ok and submenu then
-                    if option.onSelect == nil then
-                        local isFuelRoot = type(option.name) == "string"
-                            and (string.find(string.lower(option.name), "combustible", 1, true) ~= nil
-                                or option.name == "Añadir combustible")
-                        if isFuelRoot then sortFuelOptions(submenu) end
+                    if callback == nil and type(option.name) == "string" then
+                        local group = string.lower(option.name)
+                        local isFuelRoot = string.find(group, "combustible", 1, true) ~= nil
+                            or string.find(group, "fuel", 1, true) ~= nil
+                        local isLightRoot = string.find(group, "encender", 1, true) ~= nil
+                            or string.find(group, "light", 1, true) ~= nil
+                        if isFuelRoot then
+                            local shortName = shortActionGroup(option.name)
+                            if option.name ~= shortName then option.name = shortName; formatted = formatted + 1 end
+                            sortFuelOptions(submenu)
+                        elseif isLightRoot then
+                            local shortName = shortActionGroup(option.name)
+                            if option.name ~= shortName then option.name = shortName; formatted = formatted + 1 end
+                        end
                     end
-                    formatFireActions(submenu, source, depth + 1)
+                    formatted = formatted + formatFireActions(submenu, source, depth + 1)
                 end
             end
         end
     end
+    return formatted
 end
 
 local function reorderFireActions(menu, depth)
@@ -404,7 +420,12 @@ local function addFireOptions(playerNum, context, worldobjects)
     end
 
     attachFuelTooltips(context, source, 0)
-    formatFireActions(context, source, 0)
+    local formattedRows = formatFireActions(context, source, 0)
+    if formattedRows > 0 then
+        trace("menu-labels result=formatted source=" .. tostring(source.kind) .. " rows=" .. tostring(formattedRows))
+    else
+        trace("menu-labels result=fallback reason=no-shortenable-rows source=" .. tostring(source.kind))
+    end
     reorderFireActions(context, 0)
     return true
 end
