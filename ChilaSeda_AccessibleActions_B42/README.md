@@ -1,4 +1,8 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.57
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.58
+
+## Version 1.0.58
+
+- Allows a rotten whole turkey as an input to the vanilla `CutTurkey` recipe. The recipe keeps the vanilla knife requirement, food age inheritance, timed action, outputs and cooking XP. A bounded `[ChilaSeda_CutTurkeyRotten]` boot trace reports whether the recipe is available to the runtime; disable `TRACE_ENABLED` in `ChilaSeda_CutTurkeyRottenTrace.lua` after Jill confirms it.
 
 ## Version 1.0.57
 

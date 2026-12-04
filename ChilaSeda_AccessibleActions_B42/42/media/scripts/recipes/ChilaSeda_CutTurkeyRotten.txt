@@ -1,0 +1,23 @@
+module Base
+{
+    craftRecipe CutTurkey
+    {
+        timedAction = SliceMeat_Surface,
+        time = 150,
+        OnCreate = RecipeCodeOnCreate.cutChicken,
+        Tags = AnySurfaceCraft;Cooking,
+        category = Cooking,
+        xpAward = Cooking:20,
+        inputs
+        {
+            item 1 tags[base:sharpknife;base:meatcleaver] mode:keep flags[IsNotDull;SharpnessCheck],
+            item 1 [Base.TurkeyWhole] flags[AllowRottenItem;InheritFoodAge;ItemCount],
+        }
+        outputs
+        {
+            item 2 Base.TurkeyLegs,
+            item 2 Base.TurkeyWings,
+            item 2 Base.TurkeyFillet,
+        }
+    }
+}
