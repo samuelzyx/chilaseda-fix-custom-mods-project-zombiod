@@ -96,7 +96,18 @@ test('ZombieBuddy-inlined helpers are public in compiled classes and packaged JA
     const overlayClass = execFileSync(path.join(jdkBin, 'javap.exe'), [
       '-p', '-classpath', tempDir, 'chilaseda.customintros.CustomIntrosLoadingOverlay',
     ], { encoding: 'utf8' });
-    assert.match(overlayClass, /public static void drawVanillaLoadingDetails\(\)/);
+    for (const method of [
+      'drawVanillaLoadingDetails', 'getOverlayLoadingState', 'invoke', 'trace', 'setTraceEnabled',
+    ]) {
+      assert.match(overlayClass, new RegExp(`public static [^\\n]*\\b${method}\\(`),
+        `${method} must be public because ZombieBuddy inserts its advice into GameCanvas`);
+    }
+    for (const field of [
+      'TRACE_ENABLED', 'MAX_TRACE_LINES', 'TRACE_LINES', 'overlayReadyLogged', 'overlayLoadingState',
+    ]) {
+      assert.match(overlayClass, new RegExp(`public static [^\\n]*\\b${field};`),
+        `${field} must be public for bytecode referenced from GameCanvas`);
+    }
 
     const loading = execFileSync(path.join(jdkBin, 'javap.exe'), [
       '-p', '-classpath', gameJar, 'zombie.gameStates.GameLoadingState',

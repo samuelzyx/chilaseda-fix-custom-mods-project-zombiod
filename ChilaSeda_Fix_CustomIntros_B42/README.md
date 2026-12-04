@@ -41,6 +41,11 @@ Requiere `PZCustomIntros` y `ZombieBuddy`. No modifica los archivos de Workshop.
 - El contrato compila contra el JAR instalado y verifica las tres llamadas privadas por reflexion, el orden del frame y el archivo JAR elegido por `mod.info`.
 - La traza `[ChilaSeda_CustomIntrosLoading]` queda habilitada durante esta validacion y se limita a 24 lineas por proceso.
 
+## Cambios en 1.0.6
+
+- Publica los metodos y campos del overlay que el advice de ZombieBuddy referencia desde `pzcustomintros.GameCanvas`. En 1.0.5 ese bytecode intentaba acceder al metodo privado `trace(String)`, causaba `IllegalAccessError` y PZ Custom Intros descartaba su intro para volver a la pantalla vanilla.
+- El contrato usa `javap` para verificar la visibilidad publica de todos los metodos y campos alcanzados desde el hook, tanto en compilacion como en el JAR elegido por `mod.info`.
+
 ## Cambios en 1.0.3
 
 - Hace publicos todos los helpers que ZombieBuddy inserta en `GameLoadingState.update()`. La version

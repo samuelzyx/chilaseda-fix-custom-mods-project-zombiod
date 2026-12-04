@@ -9,11 +9,13 @@ import me.zed_0xff.zombie_buddy.Patch;
 /** Draws the vanilla loading zombie and quick tips above the custom intro canvas. */
 @Patch(className = "pzcustomintros.GameCanvas", methodName = "end", warmUp = true)
 public final class CustomIntrosLoadingOverlay {
+    // ZombieBuddy inserts this advice into pzcustomintros.GameCanvas. Every
+    // member it references must be public across that package boundary.
     public static volatile boolean TRACE_ENABLED = true;
-    private static final int MAX_TRACE_LINES = 24;
-    private static final AtomicInteger TRACE_LINES = new AtomicInteger();
-    private static volatile boolean overlayReadyLogged;
-    private static volatile Object overlayLoadingState;
+    public static final int MAX_TRACE_LINES = 24;
+    public static final AtomicInteger TRACE_LINES = new AtomicInteger();
+    public static volatile boolean overlayReadyLogged;
+    public static volatile Object overlayLoadingState;
 
     /** Runs before PZ Custom Intros closes its UI frame, after the custom canvas draws. */
     @Patch.OnExit
@@ -33,7 +35,7 @@ public final class CustomIntrosLoadingOverlay {
         }
     }
 
-    private static Object getOverlayLoadingState() throws ReflectiveOperationException {
+    public static Object getOverlayLoadingState() throws ReflectiveOperationException {
         Object state = overlayLoadingState;
         if (state != null) return state;
         Class<?> loadingType = Class.forName("zombie.gameStates.GameLoadingState");
@@ -53,13 +55,13 @@ public final class CustomIntrosLoadingOverlay {
         return state;
     }
 
-    private static void invoke(Class<?> type, Object target, String name) throws ReflectiveOperationException {
+    public static void invoke(Class<?> type, Object target, String name) throws ReflectiveOperationException {
         Method method = type.getDeclaredMethod(name);
         method.setAccessible(true);
         method.invoke(target);
     }
 
-    private static void trace(String message) {
+    public static void trace(String message) {
         if (!TRACE_ENABLED) return;
         int line = TRACE_LINES.getAndIncrement();
         if (line < MAX_TRACE_LINES) {
