@@ -282,3 +282,11 @@ Backups previos verificados y hashes resultantes:
 - Save backup `backups/2026-12-02_16-38-09-0600/Saves/Sandbox/Jill_Valantine_2_12_2026_4PM/mods.txt`, SHA-256 previo/backup `69B749D366B0DBFC034C0A2DC1013A5FE0C13DA64114281FC18940C67349BC59`; resultado `24820A5FC5B0C160BA80551A151F14082E2EB60C0D5B10628021B6882142A3A0`.
 
 Ambas listas conservan UTF-8 sin BOM, `VERSION = 1,` como primeros bytes, el parche despues de sus dependencias y `ZeroWeightKeys_B42` al final. Para revertir, quita `ChilaSeda_Fix_StatsWidgetsSync_B42` de ambas listas. Se pueden restaurar los backups exactos solo si no hubo ediciones posteriores; luego verifica encabezado, BOM, duplicados y orden. Requiere iniciar un proceso nuevo de Jill para cargar el parche.
+
+## Sonido de vida perdida del overlay Zombicidio - 2026-12-03
+
+El HTML autorizado `D:\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html` usa el sonido MyInstants `FAIL SOUND MEME` (pagina: https://www.myinstants.com/en/instant/fail-sound-meme-1336/; archivo servido: https://www.myinstants.com/media/sounds/fail-sound-effect.mp3) cuando el estado `bajoVida` activa el sonido existente `sonidoVidaPerdida`. Si el audio remoto falla, se conserva como fallback `super-mario-world-game-over-82.mp3`.
+
+La sintaxis del JavaScript embebido pasa `node --check`. Hash instalado: `A0401F2BD365930266BAB5BE2E957A2DCDB14AD0CF5CF8603A68385E55A3E0ED`. Backup previo y verificado: `C:\Users\zyxsa\Zomboid\mods\backups\2026-12-03_18-13-05-0600\D\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`, SHA-256 `E18389FE04864EA4B042307F2B93BB339B5FB125B1DA70F8ADD649BD80E59186`.
+
+Para revertir, con el overlay cerrado, copia el backup sobre el destino y comprueba que el hash vuelva al original. Recarga la fuente Browser en OBS para cargar el nuevo HTML. La reproduccion en runtime sigue pendiente de confirmacion.
