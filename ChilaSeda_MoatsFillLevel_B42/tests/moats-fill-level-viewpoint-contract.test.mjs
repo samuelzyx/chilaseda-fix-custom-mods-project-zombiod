@@ -39,7 +39,7 @@ function assertUniqueJsonKeys(filePath) {
 test("Moats fill status is read-only and exposed through Viewpoint's hoverable interaction row", () => {
   assert.match(modInfo, /^id=ChilaSeda_MoatsFillLevel_B42$/m);
   assert.match(modInfo, /^versionMin=42\.22$/m);
-  assert.match(modInfo, /^modversion=0\.1\.4$/m);
+  assert.match(modInfo, /^modversion=0\.1\.5$/m);
   assert.match(modInfo, /^loadModAfter=MoatsB42,Viewpoint,ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(viewpointInteract, /function ViewpointInteract\.build\(playerNum, worldobjects, sq\)/);
   assert.match(viewpointInteract, /enabled = not o\.notAvailable and not o\.isDisabled/);
@@ -60,12 +60,13 @@ test("Moats fill status is read-only and exposed through Viewpoint's hoverable i
   assertUniqueJsonKeys(enJson);
   for (const localePath of [esJson, esMxJson]) {
     const catalog = JSON.parse(fs.readFileSync(localePath, "utf8"));
-    assert.equal(catalog.IGUI_ChilaSeda_Moats_FillLabel, "Agua de zanja");
+    assert.equal(catalog.IGUI_ChilaSeda_Moats_FillLabel, "Zanja Moats");
+    assert.match(catalog.IGUI_ChilaSeda_Moats_FillTooltip, /zanja Moats sin terminar/);
     assert.equal(catalog.IGUI_ChilaSeda_Moats_FillMissing, "Faltan {missing}");
     assert.match(catalog.IGUI_ChilaSeda_Moats_FillMissingTooltip, /se convierta en agua normal/);
   }
   const enCatalog = JSON.parse(fs.readFileSync(enJson, "utf8"));
-  assert.equal(enCatalog.IGUI_ChilaSeda_Moats_FillLabel, "Trench water");
+  assert.equal(enCatalog.IGUI_ChilaSeda_Moats_FillLabel, "Moats trench");
   assert.equal(enCatalog.IGUI_ChilaSeda_Moats_FillMissing, "{missing} remaining");
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
@@ -111,7 +112,7 @@ Moats = {
 }
 RainCollectorBarrel = { largeWaterMax = 400 }
 getText = function(key)
-    if key == "IGUI_ChilaSeda_Moats_FillLabel" then return "Agua de zanja" end
+    if key == "IGUI_ChilaSeda_Moats_FillLabel" then return "Zanja Moats" end
     if key == "IGUI_ChilaSeda_Moats_FillTooltip" then return "Cantidad actual frente a capacidad total." end
     if key == "IGUI_ChilaSeda_Moats_FillMissing" then return "Faltan {missing}" end
     if key == "IGUI_ChilaSeda_Moats_FillMissingTooltip" then return "Cantidad que falta para que esta zanja se convierta en agua normal." end
@@ -189,10 +190,10 @@ ViewpointInteract = {
 local ok, context = ViewpointInteract.build(0, { moat }, square)
 assert(ok and context and context.numOptions == 2, "a moat should add one status option")
 local option = context.options[1]
-assert(option.name == "Agua de zanja (10,20): 172 / 400 (43%; Faltan 228)", option.name)
+assert(option.name == "Zanja Moats (10,20): 172 / 400 (43%; Faltan 228)", option.name)
 assert(option.isDisabled == true, "status must be informational, not executable")
 assert(option.target == moat, "Viewpoint must recognize the row as belonging to the selected target")
-assert(option.toolTip.description == "Cantidad actual frente a capacidad total.<LINE>Cantidad que falta para que esta zanja se convierta en agua normal.<LINE>Agua de zanja (10,20): 172 / 400 (43%; Faltan 228)",
+assert(option.toolTip.description == "Cantidad actual frente a capacidad total.<LINE>Cantidad que falta para que esta zanja se convierta en agua normal.<LINE>Zanja Moats (10,20): 172 / 400 (43%; Faltan 228)",
     "tooltip content must include the measured level")
 
 local actions = {}
@@ -217,7 +218,7 @@ assert(mixedTargetContext.options[1].target == cursorTarget,
     "Viewpoint must associate the informational row with the cursor target so its collector keeps it")
 amount = 400
 local _, fullContext = ViewpointInteract.build(0, { moat }, square)
-assert(fullContext.options[1].name == "Agua de zanja (10,20): 400 / 400 (100%; Faltan 0)", "full tile has no missing water")
+assert(fullContext.options[1].name == "Zanja Moats (10,20): 400 / 400 (100%; Faltan 0)", "full tile has no missing water")
 
 spriteName = "floors_exterior_natural_01_0"
 local _, ordinaryContext = ViewpointInteract.build(0, { moat }, square)
@@ -250,7 +251,7 @@ gridSquares["51:50:0"] = neighborSquare
 local _, sourceContext = ViewpointInteract.build(0, { sourceObject }, sourceSquare)
 assert(sourceContext.numOptions == 2, "hovering a water source must expose the adjacent Moats fill status")
 local sourceStatus = sourceContext.options[1]
-assert(sourceStatus and sourceStatus.name == "Agua de zanja (51,50): 172 / 400 (43%; Faltan 228)",
+assert(sourceStatus and sourceStatus.name == "Zanja Moats (51,50): 172 / 400 (43%; Faltan 228)",
     sourceStatus and sourceStatus.name or "adjacent status row missing")
 if sourceStatus then
     assert(sourceStatus.target == sourceObject and sourceStatus.isDisabled,
@@ -287,11 +288,13 @@ assert(emptyContext.numOptions == 2 and emptyContext.options[1].chilaSedaMoatsFi
     "the Moats status must still be available from the square when the invalid object is omitted")
 assert(table.concat(logs, "\n"):find("build result=filtered%-invalid%-sprites omitted=1 retained=1"),
     "the guarded path must leave a specific diagnostic marker")
+assert(table.concat(logs, "\n"):find("search result=no%-moats square=10,20,0 scope=selected%+cardinal"),
+    "an unrelated tile must leave a bounded no-trench diagnostic marker")
 assert(#logs <= 24, "diagnostic trace must remain bounded")
 print("Moats fill status Viewpoint fixture passed")
 `;
-    const tracedFixtureLua = lua.replace("local TRACE_ENABLED = false", "local TRACE_ENABLED = true");
-    assert.notEqual(tracedFixtureLua, lua, "the fixture must turn on bounded traces only in its isolated test copy");
+    const tracedFixtureLua = lua;
+    assert.match(tracedFixtureLua, /local TRACE_ENABLED = true/);
     const fixture = fixturePrelude + tracedFixtureLua + "\n" + fixturePostlude;
     const fixturePath = path.join(tempDir, "MoatsFillLevelFixture.lua");
     fs.writeFileSync(fixturePath, fixture, "utf8");

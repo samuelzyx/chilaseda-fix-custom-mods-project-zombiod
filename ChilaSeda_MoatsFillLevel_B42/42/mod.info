@@ -4,4 +4,4 @@ authors=ChilaSeda
 description=Shows unfinished Moats fill level in Viewpoint and filters world objects without a named sprite before native context-menu fetch. Does not modify Workshop files.
 loadModAfter=MoatsB42,Viewpoint,ChilaSeda_Fix_Viewpoint_B42
 versionMin=42.22
-modversion=0.1.4
+modversion=0.1.5

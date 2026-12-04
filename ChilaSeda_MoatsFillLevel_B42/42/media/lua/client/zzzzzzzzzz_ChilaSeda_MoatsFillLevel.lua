@@ -1,5 +1,5 @@
 local TAG = "[ChilaSeda_MoatsFillLevel] "
-local TRACE_ENABLED = false
+local TRACE_ENABLED = true
 local MAX_TRACE_LINES = 24
 local traceLines = 0
 local tracedStates = {}
@@ -168,7 +168,13 @@ local function addFillStatus(context, square, worldobjects, interactionTarget)
         end
     end
 
-    if #moats == 0 then return end
+    if #moats == 0 then
+        trace("search result=no-moats square=" .. tostring(safeRead(square, "getX")) .. ","
+            .. tostring(safeRead(square, "getY")) .. "," .. tostring(safeRead(square, "getZ"))
+            .. " scope=selected+cardinal", "no-moats|" .. tostring(safeRead(square, "getX")) .. "|"
+            .. tostring(safeRead(square, "getY")) .. "|" .. tostring(safeRead(square, "getZ")))
+        return
+    end
 
     local help = translated("IGUI_ChilaSeda_Moats_FillTooltip",
         "Current water amount compared with the tile's total capacity.")
@@ -186,7 +192,7 @@ local function addFillStatus(context, square, worldobjects, interactionTarget)
             local percentage = math.floor((amount / capacity) * 100 + 0.5)
             local missingLabel = translated("IGUI_ChilaSeda_Moats_FillMissing", "Missing {missing}")
             missingLabel = string.gsub(missingLabel, "{missing}", missingText)
-            local label = translated("IGUI_ChilaSeda_Moats_FillLabel", "Trench water")
+            local label = translated("IGUI_ChilaSeda_Moats_FillLabel", "Moats trench")
                 .. " (" .. tostring(entry.x) .. "," .. tostring(entry.y) .. "): "
                 .. amountText .. " / " .. capacityText .. " (" .. tostring(percentage)
                 .. "%; " .. missingLabel .. ")"
