@@ -75,11 +75,13 @@ test("catalog coverage and corrected English labels are present", () => {
   const igUi = JSON.parse(fs.readFileSync(catalogPath("IG_UI"), "utf8"));
   const ui = JSON.parse(fs.readFileSync(catalogPath("UI"), "utf8"));
   const contextMenu = JSON.parse(fs.readFileSync(catalogPath("ContextMenu"), "utf8"));
+  const evolvedRecipeNames = JSON.parse(fs.readFileSync(catalogPath("EvolvedRecipeName"), "utf8"));
   const language = JSON.parse(fs.readFileSync(catalogPath("language"), "utf8"));
   assert.equal(igUi.IGUI_SNT_DR_Yes, "Si");
   assert.equal(igUi.IGUI_VehicleName86fordE150slide, "'86 Ford Econoline E-150 con puerta corrediza");
   assert.equal(ui.UI_equipment_options_clean_header, "Encabezado limpio");
   assert.equal(contextMenu.ContextMenu_MinimalDisplayBars_menu, "Menu");
+  assert.equal(evolvedRecipeNames["Base.Thistle"], "Cardo");
   assert.equal(language.language_name, "Español");
 });
 

@@ -1805,6 +1805,9 @@
     "ContextMenu_DigMoats",
     "ContextMenu_MinimalDisplayBars_menu"
   ],
+  "EvolvedRecipeName": [
+    "Base.Thistle"
+  ],
   "ItemName": [
     "Base.Common_Sense",
     "Base.Common_Sense_Clip",
