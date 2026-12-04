@@ -14,12 +14,12 @@ const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const viewpointJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar";
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
-test("Viewpoint keeps vanilla fence options ahead of same-square gardening actions", () => {
+test("Viewpoint shows fence actions without exposing same-square ground actions behind the fence", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-assert.match(modInfo, /^modversion=2\.0\.188$/m);
+assert.match(modInfo, /^modversion=2\.0\.191$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
-  assert.match(lua, /menu result=merged target=hoppable-fence native=/);
+  assert.match(lua, /menu result=isolated target=hoppable-fence native=/);
   assert.match(lua, /MAX_TRACE_LINES, traceLines = 24, 0/);
   assert.ok(fs.existsSync(gameJar));
   assert.ok(fs.existsSync(viewpointJar));
@@ -83,6 +83,7 @@ assert.match(modInfo, /^modversion=2\.0\.188$/m);
       "    return { title = title, labels = labels }",
       "  end,",
       "}",
+      "ViewpointInteractIcons = { thing = function(object) assert(object == fence); return \"fence-icon\" end }",
       "ViewpointGround = { harvest = function(_, targetSquare)",
       "  assert(targetSquare == square, \"original ground result must be preserved\")",
       "  ViewpointInteract.target = { square = targetSquare, ground = true }",
@@ -95,17 +96,15 @@ assert.match(modInfo, /^modversion=2\.0\.188$/m);
     const postlude = [
       "local result = ViewpointGround.harvest(player, square)",
       "assert(pickedKind == 4, \"verified HOPPABLE target kind must be queried\")",
-      "assert(result.labels[1] == \"Subir valla\", \"native fence option must be first\")",
-      "assert(result.labels[2] == \"Cavar surco con las manos\" and result.labels[3] == \"Quitar hierba\",",
-      "  \"gardening options must remain after the fence option\")",
-      "assert(ViewpointInteract.actions[1].chilaSedaFencePrimary == true, \"fence priority marker missing\")",
-      "assert(ViewpointInteract.target.ground == true, \"ground action routing must remain available\")",
+      "assert(#result.labels == 1 and result.labels[1] == \"Subir valla\", \"only the native fence action may remain\")",
+      "assert(ViewpointInteract.actions[1].chilaSedaFencePrimary == true, \"fence selection marker missing\")",
+      "assert(ViewpointInteract.target.object == fence and ViewpointInteract.target.ground ~= true, \"menu target must remain the selected fence\")",
       "selected = { getSquare = function() return otherSquare end }",
       "local fallback = ViewpointGround.harvest(player, square)",
       "assert(#fallback.labels == 2 and fallback.labels[1] == \"Cavar surco con las manos\",",
       "  \"another square must not inject fence actions\")",
-      "assert(table.concat(logs, \"\\n\"):find(\"menu result=merged target=hoppable%-fence native=1 before=ground\"),",
-      "  \"successful merge must have a trace marker\")",
+      "assert(table.concat(logs, \"\\n\"):find(\"menu result=isolated target=hoppable%-fence native=1 omitted%-ground=2\"),",
+      "  \"selected fence and omitted ground actions must have a trace marker\")",
       "assert(#logs <= 24, \"trace must remain bounded\")",
       "print(\"Viewpoint fence/gardening priority fixture passed\")",
     ];

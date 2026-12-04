@@ -1,5 +1,5 @@
 local TAG = "[ChilaSeda_ViewpointGardenFencePriority] "
-local TRACE_ENABLED = false
+local TRACE_ENABLED = true
 local MAX_TRACE_LINES, traceLines = 24, 0
 local traced = {}
 
@@ -54,7 +54,7 @@ local function collectVanillaFenceActions(player, object)
 		action.chilaSedaFencePrimary = true
 	end
 	if #actions == 0 then return nil, "fence-has-no-native-actions" end
-	return actions, nil
+	return actions, nil, state.title, state.seen or #actions
 end
 
 local function install()
@@ -76,7 +76,7 @@ local function install()
 			return originalHarvest(player, square)
 		end
 
-		local actions, collectReason = collectVanillaFenceActions(player, fence)
+		local actions, collectReason, fenceTitle, fenceSeen = collectVanillaFenceActions(player, fence)
 		if not actions then
 			fallback(collectReason)
 			return originalHarvest(player, square)
@@ -87,10 +87,18 @@ local function install()
 		ViewpointInteract.finish = function(list, title, seen, thing)
 			if not merged then
 				merged = true
-				for index = #actions, 1, -1 do table.insert(list, 1, actions[index]) end
-				seen = (seen or 0) + #actions
-				trace("menu result=merged target=hoppable-fence native=" .. tostring(#actions)
-					.. " before=ground", "merged:" .. tostring(fence))
+				local groundCount = #list
+				for index = #list, 1, -1 do list[index] = nil end
+				for _, action in ipairs(actions) do list[#list + 1] = action end
+				seen = fenceSeen
+				title = fenceTitle or title
+				if ViewpointInteractIcons and type(ViewpointInteractIcons.thing) == "function" then
+					local okIcon, icon = pcall(ViewpointInteractIcons.thing, fence)
+					if okIcon and icon then thing = icon end
+				end
+				ViewpointInteract.target = { square = square, object = fence }
+				trace("menu result=isolated target=hoppable-fence native=" .. tostring(#actions)
+					.. " omitted-ground=" .. tostring(groundCount), "isolated:" .. tostring(fence))
 			end
 			return originalFinish(list, title, seen, thing)
 		end

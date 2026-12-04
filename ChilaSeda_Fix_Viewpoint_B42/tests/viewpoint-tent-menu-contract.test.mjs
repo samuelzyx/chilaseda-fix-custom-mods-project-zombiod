@@ -37,8 +37,8 @@ test("Viewpoint passes the complete vanilla tent grid into its native menu build
   assert.match(lua, /local function includeTentGridObjects\(worldobjects\)/);
   assert.match(lua, /campingApi\.isTentObject/);
   assert.match(lua, /campingApi\.getTentObjects/);
-  assert.match(lua, /table\.insert\(worldobjects, part\)/);
-  assert.match(lua, /traceTent\("native-menu result=" \.\. tentResult/);
+  assert.match(lua, /for index = #worldobjects, 1, -1 do worldobjects\[index\] = nil end/);
+  assert.match(lua, /return "isolated"/);
   assert.match(lua, /native-menu result=fallback reason=/);
   assert.match(lua, /MAX_TENT_TRACE_LINES = 16/);
 
@@ -71,12 +71,15 @@ test("Viewpoint passes the complete vanilla tent grid into its native menu build
     const fixture = String.raw`
 local logs = {}
 print = function(message) table.insert(logs, tostring(message)) end
-local front, back, ordinary = {}, {}, {}
+local front, back, ordinary, water = {}, {}, {}, {}
 local activeObjects = nil
 local function vanillaMenu(objects)
     local complete = #objects == 2 and objects[1] == front and objects[2] == back
-    local options = complete and { "Descansar", "Dormir", "Recoger tienda" } or {}
-    return { options = options }
+    if complete then return { title = "TIENDA", options = { "Descansar", "Dormir", "Recoger tienda" } } end
+    for _, object in ipairs(objects) do
+        if object == water then return { title = "FUENTE NATURAL DE AGUA", options = { "Beber", "Cavar fosos" } } end
+    end
+    return { title = "", options = {} }
 end
 ViewpointInteract = {
     build = function(playerNum, objects, square)
@@ -93,14 +96,15 @@ camping = {
     end,
 }
 ` + lua + String.raw`
-local objects = { front }
+local objects = { water, front }
 local ok, menu = ViewpointInteract.build(0, objects, "square")
 assert(ok and activeObjects == objects)
 assert(#objects == 2 and objects[1] == front and objects[2] == back)
 assert(#menu.options == 3, "the vanilla builder should receive both tent pieces")
+assert(menu.title == "TIENDA", "a water source behind the tent must not own the menu")
 assert(menu.options[1] == "Descansar" and menu.options[2] == "Dormir")
 assert(menu.options[3] == "Recoger tienda")
-assert(string.find(table.concat(logs, "\n"), "native-menu result=expanded parts=2", 1, true))
+assert(string.find(table.concat(logs, "\n"), "native-menu result=isolated parts=2;excluded=1", 1, true))
 
 local complete = { front, back }
 ViewpointInteract.build(0, complete, "square")
@@ -114,8 +118,8 @@ assert(#unrelated == 1 and unrelated[1] == ordinary, "non-tent worldobjects must
 camping = { isTentObject = function(object) return object == front end }
 local fallbackObjects = { front }
 ViewpointInteract.build(0, fallbackObjects, "square")
-assert(#fallbackObjects == 1, "missing vanilla grid API must preserve the original route")
-assert(string.find(table.concat(logs, "\n"), "native-menu result=fallback reason=vanilla-tent-grid-api-unavailable", 1, true))
+assert(#fallbackObjects == 1, "missing vanilla grid API must isolate the recognized tent object")
+assert(string.find(table.concat(logs, "\n"), "native-menu result=fallback reason=vanilla-tent-grid-api-unavailable;parts=1", 1, true))
 assert(#logs <= 32, "the tent trace must remain bounded")
 print("Viewpoint tent menu fixture passed")
 `;

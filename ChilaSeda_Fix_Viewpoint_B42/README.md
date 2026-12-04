@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.190
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.191
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.191 (local; Jill validation pending)
+
+- Isolates Viewpoint world menus to the cursor-selected object: tent menus pass only the complete vanilla tent grid, excluding overlapping water or ground objects; when the cursor selects a hoppable fence on a gardening square, its native options replace the obscured ground actions. Bounded `[ChilaSeda_ViewpointTentMenus]` and `[ChilaSeda_ViewpointGardenFencePriority]` traces are enabled for Jill validation and can be disabled with `TENT_TRACE_ENABLED` and `TRACE_ENABLED` in their respective scripts after confirmation.
 
 ## Version 2.0.190 (local; Jill validation pending)
 
@@ -22,7 +26,7 @@
 
 ## Version 2.0.186 (local; Jill validation pending)
 
-- When Viewpoint shows ground gardening actions while its 3D cursor targets a hoppable fence on the same square, prepend the fence's native right-click actions. The ground gardening actions and routing remain available. A bounded trace records the selected target, merge, and fallback.
+- When Viewpoint shows ground gardening actions while its 3D cursor targets a hoppable fence on the same square, it prepends the fence's native right-click actions. Version 2.0.191 supersedes that behavior and suppresses the obscured ground actions.
 
 ## Version 2.0.185 (local diagnostic build; Jill validation pending)
 

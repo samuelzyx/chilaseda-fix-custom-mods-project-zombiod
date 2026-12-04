@@ -1,10 +1,10 @@
 local TAG = "[ChilaSeda_ViewpointCampfireMenus] "
-local TRACE_ENABLED = false
+local TRACE_ENABLED = true
 local MAX_TRACE_LINES = 32
 local traceLines = 0
 local tracedFuelSources = {}
 local TENT_TAG = "[ChilaSeda_ViewpointTentMenus] "
-local TENT_TRACE_ENABLED = false
+local TENT_TRACE_ENABLED = true
 local MAX_TENT_TRACE_LINES = 16
 local tentTraceLines = 0
 local tracedFuelSections = {}
@@ -51,52 +51,54 @@ end
 local function includeTentGridObjects(worldobjects)
     if type(worldobjects) ~= "table" then return "fallback", "worldobjects-not-table" end
     local campingApi = camping
-    if type(campingApi) ~= "table" or type(campingApi.isTentObject) ~= "function" then
-        for _, object in ipairs(worldobjects) do
-            if looksLikeTentObject(object) then return "unavailable", "vanilla-tent-detection-api-unavailable" end
-        end
-        return "not-tent", nil
-    end
-
-    local seen = {}
-    for _, object in ipairs(worldobjects) do
-        if object then seen[object] = true end
-    end
-
-    local foundTent = false
-    local added = 0
-    local fallbackReason = nil
     local originalCount = #worldobjects
+    local target = nil
+    local fallbackReason = nil
     for index = 1, originalCount do
         local object = worldobjects[index]
-        local okTent, isTent = pcall(campingApi.isTentObject, object)
-        if not okTent then
-            fallbackReason = fallbackReason or "tent-detection-failed"
-        elseif isTent then
-            foundTent = true
-            if type(campingApi.getTentObjects) ~= "function" then
-                fallbackReason = fallbackReason or "vanilla-tent-grid-api-unavailable"
-            else
-                local okParts, parts = pcall(campingApi.getTentObjects, object)
-                if not okParts or type(parts) ~= "table" then
-                    fallbackReason = fallbackReason or "tent-grid-lookup-failed"
-                else
-                    for _, part in ipairs(parts) do
-                        if part and not seen[part] then
-                            seen[part] = true
-                            table.insert(worldobjects, part)
-                            added = added + 1
-                        end
-                    end
-                end
-            end
+        local isTent = false
+        if campingApi and type(campingApi.isTentObject) == "function" then
+            local okTent, result = pcall(campingApi.isTentObject, object)
+            if okTent then isTent = result == true
+            else fallbackReason = fallbackReason or "tent-detection-failed" end
+        else
+            fallbackReason = fallbackReason or "vanilla-tent-detection-api-unavailable"
+        end
+        if not isTent then isTent = looksLikeTentObject(object) end
+        if isTent then
+            target = object
+            break
         end
     end
 
-    if not foundTent then return "not-tent", nil end
-    if fallbackReason then return "fallback", fallbackReason end
-    if added > 0 then return "expanded", tostring(added + originalCount) end
-    return "complete", tostring(#worldobjects)
+    if not target then return "not-tent", nil end
+
+    local tentObjects, seen = { target }, { [target] = true }
+    if campingApi and type(campingApi.getTentObjects) == "function" then
+        local okParts, parts = pcall(campingApi.getTentObjects, target)
+        if okParts and type(parts) == "table" then
+            for _, part in ipairs(parts) do
+                if part and not seen[part] then
+                    seen[part] = true
+                    tentObjects[#tentObjects + 1] = part
+                end
+            end
+        else
+            fallbackReason = fallbackReason or "tent-grid-lookup-failed"
+        end
+    else
+        fallbackReason = fallbackReason or "vanilla-tent-grid-api-unavailable"
+    end
+
+    -- Keep the selected tent group only: the original square list can also
+    -- contain water/ground objects whose actions belong behind the tent.
+    for index = #worldobjects, 1, -1 do worldobjects[index] = nil end
+    for _, part in ipairs(tentObjects) do worldobjects[#worldobjects + 1] = part end
+
+    if fallbackReason then
+        return "fallback-isolated", fallbackReason .. ";parts=" .. tostring(#tentObjects)
+    end
+    return "isolated", "parts=" .. tostring(#tentObjects) .. ";excluded=" .. tostring(math.max(0, originalCount - 1))
 end
 
 local function campfireAtObject(object)
@@ -420,9 +422,9 @@ local function wrapWorldMenu()
         local tentResult, tentDetail = includeTentGridObjects(worldobjects)
         local ok, context = original(playerNum, worldobjects, square)
         if ok and context then addFireOptions(playerNum, context, worldobjects) end
-        if tentResult == "expanded" or tentResult == "complete" then
-            traceTent("native-menu result=" .. tentResult .. " parts=" .. tostring(tentDetail))
-        elseif tentResult == "fallback" or tentResult == "unavailable" then
+        if tentResult == "isolated" then
+            traceTent("native-menu result=" .. tentResult .. " " .. tostring(tentDetail))
+        elseif tentResult == "fallback-isolated" then
             traceTent("native-menu result=fallback reason=" .. tostring(tentDetail))
         end
         return ok, context
