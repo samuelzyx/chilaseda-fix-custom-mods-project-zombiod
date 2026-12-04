@@ -14,7 +14,6 @@ end
 require "ChilaSeda_DismantleAllBatchCount"
 
 local GENERIC_OPTION = "ContextMenu_DismantleAllAtOnce"
-local SURFACE_SUFFIX = "ContextMenu_DismantleAllAtOnce_RequiresSurface"
 
 -- Dismantle All at Once queues every recipe input into the main inventory,
 -- then vanilla places generated products there. Preserve the original
@@ -250,10 +249,21 @@ local function isDismantleAllOption(option, selected)
     local recipeName = getText(recipe:getTranslationName())
     option.chilaSedaDismantleRecipeName = recipeName
     local expected = recipeName .. " (" .. (option.chilaSedaDismantleQuantity or #recipeItems) .. ")"
-    if type(recipe.isAnySurfaceCraft) == "function" and recipe:isAnySurfaceCraft() then
-        expected = expected .. getText(SURFACE_SUFFIX)
-    end
     return option.name == expected
+end
+
+local function refreshRequirementIconWidths(menu, depth)
+    if not menu or depth > 3 then return end
+    pcall(function()
+        if menu.calcWidth and menu.setWidth then menu:setWidth(menu:calcWidth()) end
+    end)
+    if type(menu.options) ~= "table" or type(menu.getSubMenu) ~= "function" then return end
+    for _, option in ipairs(menu.options) do
+        if option and option.subOption then
+            local ok, submenu = pcall(menu.getSubMenu, menu, option.subOption)
+            if ok then refreshRequirementIconWidths(submenu, depth + 1) end
+        end
+    end
 end
 
 local function moveDismantleAllAfterHandEquip(_, context, entries)
@@ -283,9 +293,11 @@ local function moveDismantleAllAfterHandEquip(_, context, entries)
                     return invokeDismantleAll(option, target, groupItems, recipe, ...)
                 end
             end
+            refreshRequirementIconWidths(context, 0)
             return
         end
     end
+    refreshRequirementIconWidths(context, 0)
 end
 
 local function stopInventoryAnimation(character)

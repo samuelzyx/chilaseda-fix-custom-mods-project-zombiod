@@ -1,7 +1,7 @@
 name=ChilaSeda - Acciones Accesibles (B42)
 id=ChilaSeda_AccessibleActions_B42
 authors=ChilaSeda
-description=Reune fabricacion accesible y cantidades correctas para recetas por lote; destinos priorizados, llaves, consolidacion y lavado; agrupa por frescura el borrado confirmado; protege menus y filtros; permite cortar pavos podridos; agrega reduccion LTP; registra lectura, Caps Lock, flujo de vestir y transferencias al piso; resume el llenado de agua y completa el volumen reservado al llenarse el inventario.
+description=Reune fabricacion accesible y cantidades correctas para recetas por lote; muestra requisitos de recetas con iconos y colores; destinos priorizados, llaves, consolidacion y lavado; agrupa por frescura el borrado confirmado; protege menus y filtros; permite cortar pavos podridos; agrega reduccion LTP; registra lectura, Caps Lock, flujo de vestir y transferencias al piso; resume el llenado de agua y completa el volumen reservado al llenarse el inventario.
 versionMin=42.20
-modversion=1.0.58
+modversion=1.0.59
 loadModAfter=ConsolidatedAllFixB42,ChilaSeda_Fix_Water_Pipes_ModData_B42_3546314080,LongTermPreservationExtended,DismantleAllAtOnce,Viewpoint,ProjectViewpointQOL,ViewpointUI,INVENTORY_TETRIS,ChilaSeda_AutoCook_B42

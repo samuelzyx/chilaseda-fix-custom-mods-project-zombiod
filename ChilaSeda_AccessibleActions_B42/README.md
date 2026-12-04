@@ -1,4 +1,8 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.58
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.59
+
+## Version 1.0.59
+
+- Dismantle All At Once recipe actions now omit the long `Requires Workbench` text. They show the vanilla result icon plus the matching light, surface and recipe book requirement icons, tinted green or red by the vanilla status colors. Bounded `[ChilaSeda_RecipeRequirementIcons]` traces record decoration or fallback; disable `TRACE_ENABLED` in `ChilaSeda_DismantleRecipeRequirementIcons.lua` after Jill confirms the context menu.
 
 ## Version 1.0.58
 

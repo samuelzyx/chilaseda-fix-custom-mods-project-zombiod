@@ -1,5 +1,6 @@
 -- Corrects Dismantle All At Once labels to show craftable outputs, not input count.
 ChilaSedaDismantleAllBatchCount = ChilaSedaDismantleAllBatchCount or {}
+require "ChilaSeda_DismantleRecipeRequirementIcons"
 
 local TRACE_ENABLED = true
 local TRACE_LIMIT = 24
@@ -29,10 +30,20 @@ function ChilaSedaDismantleAllBatchCount.correctOption(option)
     local originalLabel = recipeName .. " (" .. #recipeItems .. ")" .. suffix
     if option.name ~= originalLabel and not option.chilaSedaDismantleQuantity then return false end
 
+    ChilaSedaDismantleRecipeRequirementIcons.decorateOption(option, recipe)
     local quantity = ChilaSedaDismantleAllBatchCount.getCraftCount(option.target, recipeItems, recipe)
-    if quantity <= 0 then return false end
-
-    local label = recipeName .. " (" .. quantity .. ")" .. suffix
+    local label = recipeName .. " (" .. (quantity > 0 and quantity or #recipeItems) .. ")"
+    if quantity <= 0 then
+        local changed = option.name ~= label
+        option.name = label
+        option.chilaSedaDismantleQuantity = nil
+        if TRACE_ENABLED and traceCount < TRACE_LIMIT then
+            traceCount = traceCount + 1
+            print("[ChilaSeda_DismantleBatchCount] result=fallback reason=craft-count-unavailable recipe="
+                .. tostring(recipe:getTranslationName()))
+        end
+        return changed
+    end
     if option.name == label then
         option.chilaSedaDismantleQuantity = quantity
         return false
