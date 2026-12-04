@@ -1,7 +1,7 @@
 package chilaseda.customintros;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Constructor;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import me.zed_0xff.zombie_buddy.Patch;
@@ -13,13 +13,13 @@ public final class CustomIntrosLoadingOverlay {
     private static final int MAX_TRACE_LINES = 24;
     private static final AtomicInteger TRACE_LINES = new AtomicInteger();
     private static volatile boolean overlayReadyLogged;
+    private static volatile Object overlayLoadingState;
 
     /** Runs before PZ Custom Intros closes its UI frame, after the custom canvas draws. */
     @Patch.OnExit
     public static void drawVanillaLoadingDetails() {
         try {
-            Object state = currentLoadingState();
-            if (state == null) return;
+            Object state = getOverlayLoadingState();
             Class<?> type = state.getClass();
             invoke(type, state, "renderProgressIndicator");
             invoke(type, state, "doQuickTips");
@@ -33,12 +33,24 @@ public final class CustomIntrosLoadingOverlay {
         }
     }
 
-    private static Object currentLoadingState() throws ReflectiveOperationException {
+    private static Object getOverlayLoadingState() throws ReflectiveOperationException {
+        Object state = overlayLoadingState;
+        if (state != null) return state;
         Class<?> loadingType = Class.forName("zombie.gameStates.GameLoadingState");
-        Object states = Class.forName("zombie.GameWindow").getField("states").get(null);
-        if (states == null) return null;
-        Object current = states.getClass().getField("current").get(states);
-        return loadingType.isInstance(current) ? current : null;
+        synchronized (CustomIntrosLoadingOverlay.class) {
+            state = overlayLoadingState;
+            if (state == null) {
+                Constructor<?> constructor = loadingType.getDeclaredConstructor();
+                constructor.setAccessible(true);
+                state = constructor.newInstance();
+                // Populate vanilla's translated quick-tip lists without calling
+                // enter(), which has unrelated game-state side effects.
+                invoke(loadingType, state, "loadQuickTipList");
+                overlayLoadingState = state;
+                trace("event=overlay-state-ready source=vanilla-GameLoadingState");
+            }
+        }
+        return state;
     }
 
     private static void invoke(Class<?> type, Object target, String name) throws ReflectiveOperationException {

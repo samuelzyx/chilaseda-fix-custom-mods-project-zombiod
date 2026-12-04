@@ -17,13 +17,15 @@ const gameJar = path.join(gameRoot, 'projectzomboid.jar');
 const zombieBuddyJar = 'J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar';
 const customIntrosJar = 'J:/SteamLibrary/steamapps/workshop/content/108600/3830292718/mods/PZCustomIntros/42/media/java/client/PZCustomIntros.jar';
 
-test('vanilla zombie animation and quick tips draw inside the custom intro UI frame', () => {
+test('vanilla zombie animation and quick tips draw from a transparent loading overlay over the intro', () => {
   assert.match(overlay, /@Patch\(className = "pzcustomintros\.GameCanvas", methodName = "end"/);
   assert.match(overlay, /@Patch\.OnExit/);
-  assert.match(overlay, /before PZ Custom Intros closes its UI frame, after the custom canvas draws/);
+  assert.match(overlay, /newInstance\(\)/);
+  assert.match(overlay, /invoke\(loadingType, state, "loadQuickTipList"\)/);
   assert.match(overlay, /invoke\(type, state, "renderProgressIndicator"\)/);
   assert.match(overlay, /invoke\(type, state, "doQuickTips"\)/);
   assert.match(overlay, /event=overlay-draw-issued frame=custom-intro-ui/);
+  assert.doesNotMatch(overlay, /currentLoadingState/);
 });
 
 test('automatic Continue changes only the final vanilla click wait after an intro', () => {
@@ -95,6 +97,14 @@ test('ZombieBuddy-inlined helpers are public in compiled classes and packaged JA
       '-p', '-classpath', tempDir, 'chilaseda.customintros.CustomIntrosLoadingOverlay',
     ], { encoding: 'utf8' });
     assert.match(overlayClass, /public static void drawVanillaLoadingDetails\(\)/);
+
+    const loading = execFileSync(path.join(jdkBin, 'javap.exe'), [
+      '-p', '-classpath', gameJar, 'zombie.gameStates.GameLoadingState',
+    ], { encoding: 'utf8' });
+    for (const method of ['loadQuickTipList', 'renderProgressIndicator', 'doQuickTips']) {
+      assert.match(loading, new RegExp(`private void ${method}\\(\\);`),
+        `vanilla ${method} must exist for transparent rendering`);
+    }
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

@@ -35,6 +35,12 @@ Requiere `PZCustomIntros` y `ZombieBuddy`. No modifica los archivos de Workshop.
 - Ejecuta el overlay al final de `pzcustomintros.GameCanvas.end()`, dentro del frame UI y despues de dibujar la intro, antes de que PZ Custom Intros cierre ese frame. `Boot.renderLoading()` terminaba el frame antes de ejecutar el overlay y por eso los dibujos no se veian.
 - El contrato usa `javap` contra el JAR instalado para comprobar que el hook corre entre `Session.draw()` y `Core.EndFrameUI()`.
 
+## Cambios en 1.0.5
+
+- Dibuja el zombi animado y los tips vanilla desde una instancia auxiliar de `GameLoadingState` dentro del frame UI de Custom Intros. La instancia carga solo las listas traducidas de tips; no ejecuta `enter()` ni cambia el estado activo del juego. Los metodos vanilla dibujan sobre el frame existente sin pintar un fondo opaco.
+- El contrato compila contra el JAR instalado y verifica las tres llamadas privadas por reflexion, el orden del frame y el archivo JAR elegido por `mod.info`.
+- La traza `[ChilaSeda_CustomIntrosLoading]` queda habilitada durante esta validacion y se limita a 24 lineas por proceso.
+
 ## Cambios en 1.0.3
 
 - Hace publicos todos los helpers que ZombieBuddy inserta en `GameLoadingState.update()`. La version
