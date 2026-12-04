@@ -11,6 +11,7 @@ if not ChilaSedaAccessibleActions
 		or not ChilaSedaAccessibleActions.isModActive("DismantleAllAtOnce") then
 	return
 end
+require "ChilaSeda_DismantleAllBatchCount"
 
 local GENERIC_OPTION = "ContextMenu_DismantleAllAtOnce"
 local SURFACE_SUFFIX = "ContextMenu_DismantleAllAtOnce_RequiresSurface"
@@ -248,7 +249,7 @@ local function isDismantleAllOption(option, selected)
 
     local recipeName = getText(recipe:getTranslationName())
     option.chilaSedaDismantleRecipeName = recipeName
-    local expected = recipeName .. " (" .. #recipeItems .. ")"
+    local expected = recipeName .. " (" .. (option.chilaSedaDismantleQuantity or #recipeItems) .. ")"
     if type(recipe.isAnySurfaceCraft) == "function" and recipe:isAnySurfaceCraft() then
         expected = expected .. getText(SURFACE_SUFFIX)
     end
@@ -259,6 +260,21 @@ local function moveDismantleAllAfterHandEquip(_, context, entries)
     if not context or type(context.options) ~= "table" then return end
     local selected = selectedItemIds(entries)
     for index, option in ipairs(context.options) do
+        if option.subOption and type(context.getSubMenu) == "function" then
+            local submenu = context:getSubMenu(option.subOption)
+            for _, child in ipairs(submenu and submenu.options or {}) do
+                if child.param1 and child.param2 and child.onSelect then
+                    ChilaSedaDismantleAllBatchCount.correctOption(child)
+                end
+            end
+        end
+        -- DAAO labels a batch with the number of selected input items. That
+        -- overstates recipes whose ingredient count is greater than one
+        -- (eight herbs can make only one five-herb poultice). Match vanilla's
+        -- HandcraftLogic calculation used by the batch callback instead.
+        if option.param1 and option.param2 and option.onSelect then
+            ChilaSedaDismantleAllBatchCount.correctOption(option)
+        end
         if isDismantleAllOption(option, selected) then
             option.chilaSedaDismantleAll = true
             if option.onSelect and not option.chilaSedaOriginalOnSelect then

@@ -1,4 +1,8 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.56
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.57
+
+## Version 1.0.57
+
+- Corrects Dismantle All At Once menu quantities to use vanilla `HandcraftLogic:getPossibleCraftCount(true)`, capped by the selected stack. For example, eight medicinal herbs for a five-herb poultice display one craft, not eight. The bounded diagnostic `[ChilaSeda_DismantleBatchCount]` is enabled for Jill validation and can be disabled with `TRACE_ENABLED` in `ChilaSeda_DismantleAllBatchCount.lua` after confirmation.
 
 ## Version 1.0.56
 

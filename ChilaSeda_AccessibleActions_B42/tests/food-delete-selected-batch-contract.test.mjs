@@ -28,8 +28,8 @@ test("native inventory delete button translations are valid and unique", () => {
 });
 
 test("fresh-food deletion batches mixed selected item types and removes only the confirmed selection", () => {
-  assert.match(modInfo, /^modversion=1\.0\.56$/m);
-  assert.match(readme, /^# ChilaSeda - Acciones Accesibles \(Build 42\) 1\.0\.56$/m);
+  assert.match(modInfo, /^modversion=1\.0\.57$/m);
+  assert.match(readme, /^# ChilaSeda - Acciones Accesibles \(Build 42\) 1\.0\.57$/m);
   assert.match(lua, /local TRACE_FOOD_DELETE = false/);
   assert.match(lua, /MAX_FOOD_DELETE_TRACE_LINES = 32/);
   assert.match(lua, /function M\.confirmSelectedInventoryItems\(playerIndex, items, source\)/);

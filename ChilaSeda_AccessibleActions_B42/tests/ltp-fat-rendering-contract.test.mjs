@@ -11,7 +11,12 @@ const recipePath = path.join(modRoot, "42/media/scripts/recipes/ChilaSeda_LTPFat
 const esRecipesPath = path.join(modRoot, "42/media/lua/shared/Translate/ES/Recipes.json");
 const enRecipesPath = path.join(modRoot, "42/media/lua/shared/Translate/EN/Recipes.json");
 const modInfoPath = path.join(modRoot, "42/mod.info");
-const luaSource = fs.readFileSync(luaPath, "utf8");
+// Enable the bounded runtime trace in the test copy so this contract can
+// verify recipe outcomes without changing the release default.
+const luaSource = fs.readFileSync(luaPath, "utf8").replace(
+  "local TRACE_LTP_FAT_DIAGNOSTICS = false",
+  "local TRACE_LTP_FAT_DIAGNOSTICS = true",
+);
 const recipeSource = fs.readFileSync(recipePath, "utf8");
 
 function recipeBlock(name) {
@@ -51,7 +56,7 @@ test("LTP fat routes use the exact rabbit and pork inputs and preserve native po
   assert.match(luaSource, /fallback=source-not-found/);
   assert.match(luaSource, /fallback=output-write-failed/);
   assert.match(luaSource, /stage=install result=ready/);
-  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.56[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
+  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.57[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
 });
 
 test("recipe translations parse and contain unique names in English and Spanish", () => {
