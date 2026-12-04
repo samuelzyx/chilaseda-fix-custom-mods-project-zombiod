@@ -153,6 +153,7 @@ test("Mod Options applies the native UI through PZAPI's actual onChangeApply flo
 
   const fixture = String.raw`
 local logs = {}
+ChilaSedaViewpointNativeInventoryOptionsTraceEnabled = true
 print = function(message) logs[#logs + 1] = tostring(message) end
 local native = { enabled = true, saveResult = 1 }
 function native.integratedInventoryEnabled() return native.enabled and 1 or 0 end
@@ -248,6 +249,10 @@ assert(string.find(joined, "event=load-sync", 1, true), "native-state resync mus
 assert(string.find(joined, "event=apply-result result=saved", 1, true), "successful Apply must be traced")
 assert(string.find(joined, "event=apply-fallback", 1, true), "failed save must be traced")
 assert(string.find(joined, "event=native-setting-fallback", 1, true), "unavailable bridge must be traced")
+local logsBeforeDisabledTrace = #logs
+ChilaSedaViewpointNativeInventoryOptionsTraceEnabled = false
+events.start()
+assert(#logs == logsBeforeDisabledTrace, "native inventory diagnostics must be runtime-disableable")
 `;
   const result = compileAndRunKahlua(`${fixture}\n${lua}\n${assertions}`, "viewpoint-inventory-options-");
   assert.match(result, /Kahlua contract passed/);

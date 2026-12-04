@@ -81,7 +81,7 @@ test("catalog coverage and corrected English labels are present", () => {
   assert.equal(igUi.IGUI_VehicleName86fordE150slide, "'86 Ford Econoline E-150 con puerta corrediza");
   assert.equal(ui.UI_equipment_options_clean_header, "Encabezado limpio");
   assert.equal(contextMenu.ContextMenu_MinimalDisplayBars_menu, "Menu");
-  assert.equal(evolvedRecipeNames["Base.Thistle"], "Cardo");
+    assert.equal(evolvedRecipeNames["EvolvedRecipeName_Base.Thistle"], "Cardo");
   assert.equal(language.language_name, "Español");
 });
 

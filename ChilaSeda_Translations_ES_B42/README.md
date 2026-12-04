@@ -1,4 +1,4 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.16
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.17
 
 <div align="center">
 
@@ -8,9 +8,13 @@
 
 ---
 
+## Cambios en 1.5.17 (local; validacion Jill pendiente)
+
+- Corrige la clave `EvolvedRecipeName_Base.Thistle` para que el nombre `Base.Thistle` aparezca como `Cardo` en las etiquetas de comidas preparadas; el nombre vanilla del item ya estaba traducido.
+
 ## Cambios en 1.5.16 (local; validacion Jill pendiente)
 
-- Traduce como `Cardo` el nombre `Base.Thistle` en el catalogo `EvolvedRecipeName` para las etiquetas de comidas preparadas; el nombre vanilla del item ya estaba traducido.
+- Agrega una traduccion para el nombre de `Base.Thistle` en etiquetas de comidas preparadas.
 
 ## Cambios en 1.5.15 (local; validacion Jill pendiente)
 

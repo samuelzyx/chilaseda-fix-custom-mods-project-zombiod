@@ -37,7 +37,7 @@ function assertNoDuplicateJsonKeys(json, file) {
 }
 
 test("Viewpoint water fill rows use concise labels and keep vanilla options intact", () => {
-  assert.match(modInfo, /^modversion=2\.0\.194$/m);
+  assert.match(modInfo, /^modversion=2\.0\.195$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(viewpointInfo, /^modversion=0\.1\.7$/m);
   assert.match(readme, /Llenar: item/);
@@ -77,18 +77,20 @@ local logs = {}
 print = function(message) table.insert(logs, tostring(message)) end
 local item = { getName = function() return "Cuenco (Vacío)" end }
 local waterList = { {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }
-local vanillaFill = function(...) return ... end
+local fillCalls = {}
+local vanillaFill = function(...) fillCalls[#fillCalls + 1] = { ... }; return true end
 local waterObject = {
     getFluidAmount = function() return 100 end,
     isTaintedWater = function() return false end,
 }
+local worldobjects = { waterObject }
 local fillAll = {
-    name = "Llenar todos (10)", onSelect = vanillaFill, target = "worldobjects",
+    name = "Llenar todos (10)", onSelect = vanillaFill, target = worldobjects,
     param1 = waterObject, param2 = waterList, param3 = nil, param4 = 0,
     iconTexture = "water-icon",
 }
 local fillOne = {
-    name = "Llenar: Cuenco (Vacío)", onSelect = vanillaFill, target = "worldobjects",
+    name = "Llenar: Cuenco (Vacío)", onSelect = vanillaFill, target = worldobjects,
     param1 = waterObject, param2 = nil, param3 = item, param4 = 0,
     iconTexture = "bowl-icon",
 }
@@ -126,8 +128,16 @@ assert(fillOne.name == "Cuenco (Vacío)", "item names should remain concise belo
 assert(root.iconTexture == "water-icon" and fillAll.iconTexture == "water-icon")
 assert(fillOne.iconTexture == "bowl-icon", "the container icon must remain unchanged")
 assert(fillAll.onSelect == vanillaFill and fillOne.onSelect == vanillaFill)
-assert(fillAll.target == "worldobjects" and fillAll.param1 == waterObject and fillAll.param2 == waterList and fillAll.param4 == 0)
-assert(fillOne.target == "worldobjects" and fillOne.param1 == waterObject and fillOne.param3 == item and fillOne.param4 == 0)
+assert(fillAll.target == worldobjects and fillAll.param1 == waterObject and fillAll.param2 == waterList and fillAll.param4 == 0)
+assert(fillOne.target == worldobjects and fillOne.param1 == waterObject and fillOne.param3 == item and fillOne.param4 == 0)
+fillAll.onSelect(fillAll.target, fillAll.param1, fillAll.param2, fillAll.param3, fillAll.param4)
+fillOne.onSelect(fillOne.target, fillOne.param1, fillOne.param2, fillOne.param3, fillOne.param4)
+assert(fillCalls[1][1] == worldobjects and fillCalls[1][2] == waterObject
+    and fillCalls[1][3] == waterList and fillCalls[1][4] == nil and fillCalls[1][5] == 0,
+    "Fill All must preserve vanilla onTakeWater arguments")
+assert(fillCalls[2][1] == worldobjects and fillCalls[2][2] == waterObject
+    and fillCalls[2][3] == nil and fillCalls[2][4] == item and fillCalls[2][5] == 0,
+    "single-container fill must preserve vanilla onTakeWater arguments")
 assert(string.find(table.concat(logs, "\n"), "menu result=formatted fill-actions=2 callbacks=vanilla icons=preserved", 1, true))
 
 local ordinaryRoot = { name = "Llenar recipientes", subOption = 1 }

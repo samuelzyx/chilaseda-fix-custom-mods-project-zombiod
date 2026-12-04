@@ -84,6 +84,7 @@ function require(name)
   return true
 end
 TestLog = {}
+ChilaSedaViewpointFilterCategoryTraceEnabled = true
 print = function(value) TestLog[#TestLog + 1] = tostring(value) end
 local translations = {
   ${luaTranslations}

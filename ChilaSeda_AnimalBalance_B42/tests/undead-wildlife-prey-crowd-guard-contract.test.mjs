@@ -44,7 +44,7 @@ test("local override stays pinned to installed Undead Wildlife 1.1.0", () => {
   assert.match(upstreamInfo, /id=UndeadWildlife/);
   assert.match(upstreamInfo, /modversion=1\.1\.0/);
   assert.match(localInfo, /loadModAfter=[^\r\n]*UndeadWildlife/);
-  assert.match(localInfo, /modversion=2\.3\.10/);
+  assert.match(localInfo, /modversion=2\.3\.11/);
   assert.notEqual(local, upstream, "local override must contain the crowd guard");
 });
 
@@ -66,7 +66,7 @@ test("Build 42 Mod Options exposes and persists the three tuning controls", () =
   assert.match(local, /stallTimeoutMs = readIntegerSetting\(SETTING_LIMITS\.stallTimeoutSeconds\) \* 1000/);
   assert.match(local, /unreachablePreyMs = readIntegerSetting\(SETTING_LIMITS\.unreachablePreySeconds\) \* 1000/);
   assert.match(local, /read result=fallback setting=/);
-  assert.match(localInfo, /modversion=2\.3\.10/);
+  assert.match(localInfo, /modversion=2\.3\.11/);
   assert.match(readme, /Opciones > Mods > Interaccion zombies vs animales/);
 });
 

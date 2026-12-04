@@ -1,4 +1,4 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.194
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.195
 
 <div align="center">
 
@@ -7,6 +7,10 @@
 </div>
 
 ---
+
+## Version 2.0.195 (local; Jill validation pending)
+
+- Makes the native-inventory Mod Options trace explicitly runtime-toggleable with `ChilaSedaViewpointNativeInventoryOptionsTraceEnabled`; it stays off unless enabled for diagnosis. Extends the water-fill contract to execute captured vanilla callbacks and verify their exact object, container-list and player arguments.
 
 ## Version 2.0.194 (local; Jill validation pending)
 

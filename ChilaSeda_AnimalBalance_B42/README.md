@@ -15,7 +15,7 @@ reading its animal target. With `PredationDebug` enabled, it emits up to eight
 
 Paquete local para rendimiento, productos y manipulacion de animales. ID:
 `ChilaSeda_AnimalBalance_B42`. Reune Animal Yield, Heavy Animal Pickup y las reparaciones
-locales de Undead Wildlife. Version 2.3.10. No modifica archivos de Workshop.
+locales de Undead Wildlife. Version 2.3.11. No modifica archivos de Workshop.
 
 La opción de carnicería desde contenedor usa el icono vanilla B42 de cuchilla y
 queda tras las opciones nativas de equipar/recetas.
@@ -97,16 +97,22 @@ cambia, revisar el flujo upstream antes de actualizar este archivo local.
 
 ## Guardia de trepada zombi
 
-El juego puede llamar `attackFromWindowsLunge` durante el evento de ataque de una trepada y leer
-`getMoodles()` del objetivo sin comprobar si existe. La guardia compartida escucha `OnAIStateChange`
-para zombis que entran a trepar una ventana o valla; si el objetivo no tiene Moodles, lo limpia
-antes del evento de animacion. Los objetivos con Moodles y los demas cambios de estado se conservan.
-La traza acotada `[ChilaSeda_ZombieClimbMoodlesGuard]` informa carga, objetivo limpiado y fallback;
-se controla con `ChilaSedaAnimalClimbGuardTraceEnabled` y queda encendida para la validacion inicial.
+El evento de ataque de la trepada puede quedar encolado antes de que la guardia Lua limpie el objetivo
+de un zombi. Si el evento llega a `attackFromWindowsLunge` y el personaje atacado no tiene Moodles,
+el codigo vanilla los lee sin comprobar `null` y puede cerrar el juego. Se conservan ambas defensas:
+la guardia Lua temprana limpia el objetivo y el advice Java omite solo ese ataque inseguro cuando
+`getMoodles()` del receptor devuelve `null`. Las llamadas con Moodles siguen por el flujo vanilla.
+
+La traza acotada `[ChilaSeda_ZombieClimbMoodlesGuard]` informa la limpieza temprana, y
+`[ChilaSeda_ZombieLungeMoodlesGuard]` registra el ataque omitido. Ambas trazas se pueden apagar
+con `ChilaSedaAnimalClimbGuardTraceEnabled=false` y
+`ZombieLungeNullMoodlesGuard.setTraceEnabled(false)` respectivamente; quedan encendidas para la
+validacion inicial.
 
 ## Dependencias y validacion
 
-Requiere `ChilaSeda_Fix_True_Weight_VanillaWeights_B42_3768669395` y `ChilaSeda_AuditSuite_B42`.
+Requiere `ChilaSeda_Fix_True_Weight_VanillaWeights_B42_3768669395`, `ChilaSeda_AuditSuite_B42`
+y `ZombieBuddy` 2.3.4 o posterior para el advice Java de seguridad de trepada.
 `AnimalRemasterApproved` es opcional: el paquete no llama codigo de ese mod; su entrada en
 `loadModAfter` solo conserva el orden si esta instalado, no lo activa ni lo exige. Undead Wildlife
 tambien es opcional y sus integraciones se cargan despues solo cuando esta activo.

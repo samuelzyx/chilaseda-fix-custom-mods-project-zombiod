@@ -69,6 +69,7 @@ Events = {
     OnClothingUpdated = makeEvent(),
 }
 local logs = {}
+ViewpointInventory = { chilaSedaEquippedBagRefreshTraceEnabled = true }
 print = function(message) table.insert(logs, tostring(message)) end
 local bagInventory = {}
 local bag = {}
@@ -93,7 +94,7 @@ function page:refreshBackpacks()
 end
 getSpecificPlayer = function(playerNum) assert(playerNum == 0); return player end
 getPlayerInventory = function(playerNum) assert(playerNum == 0); return page end
-ViewpointInventory = {}
+ViewpointInventory = { chilaSedaEquippedBagRefreshTraceEnabled = true }
 ViewpointInvScreen = { instance = { dirty = false } }
 ` + lua + String.raw`
 assert(#Events.OnEquipSecondary.callbacks == 1)

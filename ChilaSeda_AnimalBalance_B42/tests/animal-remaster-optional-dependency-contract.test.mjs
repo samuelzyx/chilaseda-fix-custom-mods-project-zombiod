@@ -21,7 +21,9 @@ test("Animal Remaster is optional while required local dependencies remain", () 
   assert.deepEqual(required, [
     "ChilaSeda_Fix_True_Weight_VanillaWeights_B42_3768669395",
     "ChilaSeda_AuditSuite_B42",
+    "ZombieBuddy",
   ]);
+  assert.equal(orderedAfter[0], "ZombieBuddy", "the Java guard must load after ZombieBuddy");
   assert.ok(orderedAfter.includes("AnimalRemasterApproved"), "keep optional load order when RRAR is present");
   assert.equal(required.includes("AnimalRemasterApproved"), false, "RRAR must not be a hard requirement");
   assert.match(info, /^modversion=\d+\.\d+\.\d+$/m);

@@ -1,15 +1,18 @@
 local TAG = "[ChilaSeda_ViewpointInventoryOptions] "
 local MOD_OPTIONS_ID = "ChilaSeda_ViewpointNativeInventory"
 local OPTION_ID = "integratedInventoryUI"
-local TRACE_ENABLED = false
 local MAX_TRACE_LINES = 24
+
+if ChilaSedaViewpointNativeInventoryOptionsTraceEnabled == nil then
+    ChilaSedaViewpointNativeInventoryOptionsTraceEnabled = false
+end
 
 local page
 local option
 local traceLines = 0
 
 local function trace(event, details)
-    if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end
+    if ChilaSedaViewpointNativeInventoryOptionsTraceEnabled ~= true or traceLines >= MAX_TRACE_LINES then return end
     traceLines = traceLines + 1
     print(TAG .. "event=" .. tostring(event) .. " " .. tostring(details or ""))
 end
