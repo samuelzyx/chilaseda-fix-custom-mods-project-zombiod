@@ -1,6 +1,7 @@
 require "ISUI/ISContextMenu"
 require "ISUI/ISInventoryPaneContextMenu"
 require "SRMMenuObject"
+require "ChilaSeda_SmartRadialDrinkStartGuard"
 
 local MOD_ID = "ChilaSeda_SmartRadialNativeOptions_B42"
 local INSTALL_KEY = "_ChilaSedaSmartRadialNativeOptionsInstalled"
@@ -529,6 +530,10 @@ local function openDrinkOptions(menu, playerObj, item, radialAction)
 end
 
 local function install()
+    local drinkGuard = rawget(_G, "ChilaSedaSmartRadialDrinkStartGuard")
+    if type(drinkGuard) == "table" and type(drinkGuard.install) == "function" then
+        drinkGuard.install()
+    end
     if _G[INSTALL_KEY] then return end
     if not SRMMenuObject or type(SRMMenuObject.addSlice) ~= "function" then
         print("[" .. MOD_ID .. "] Smart Radial Menu API not loaded")
@@ -601,7 +606,7 @@ local function install()
         end
         return result
     end
-    print("[" .. MOD_ID .. "] Drink Smart is first and localized; radial callbacks stay aligned (1.1.14)")
+    print("[" .. MOD_ID .. "] Drink Smart is first and localized; vanilla drink callback preflight is installed (1.1.16)")
 end
 
 Events.OnGameBoot.Add(install)

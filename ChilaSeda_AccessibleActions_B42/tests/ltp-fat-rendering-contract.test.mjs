@@ -11,6 +11,7 @@ const recipePath = path.join(modRoot, "42/media/scripts/recipes/ChilaSeda_LTPFat
 const esRecipesPath = path.join(modRoot, "42/media/lua/shared/Translate/ES/Recipes.json");
 const enRecipesPath = path.join(modRoot, "42/media/lua/shared/Translate/EN/Recipes.json");
 const modInfoPath = path.join(modRoot, "42/mod.info");
+const localRecipesPath = path.join(modRoot, "42/media/scripts/recipes/ChilaSeda_LTPFatRendering.txt");
 // Enable the bounded runtime trace in the test copy so this contract can
 // verify recipe outcomes without changing the release default.
 const luaSource = fs.readFileSync(luaPath, "utf8").replace(
@@ -18,6 +19,7 @@ const luaSource = fs.readFileSync(luaPath, "utf8").replace(
   "local TRACE_LTP_FAT_DIAGNOSTICS = true",
 );
 const recipeSource = fs.readFileSync(recipePath, "utf8");
+const localRecipeSource = fs.readFileSync(localRecipesPath, "utf8");
 
 function recipeBlock(name) {
   const start = recipeSource.indexOf(`craftRecipe ${name}`);
@@ -40,6 +42,7 @@ test("LTP fat routes use the exact rabbit and pork inputs and preserve native po
   assert.match(luaSource, /\["Base\.PorkChop"\]\s*=\s*"ChilaSedaReducePorkChopLard"/);
   assert.match(luaSource, /\["Base\.Pork"\]\s*=\s*"ReduceMeatLard"/);
   assert.match(luaSource, /\["Base\.Beef"\]\s*=\s*"ReduceTallow"/);
+  assert.match(luaSource, /\["Base\.Steak"\]\s*=\s*"ChilaSedaReduceSteakTallow"/);
   assert.match(luaSource, /\["Base\.Rabbitmeat"\]\s*=\s*"ReduceFat"/);
 
   const rabbit = recipeBlock("ChilaSedaReduceDeadRabbitFat");
@@ -52,11 +55,20 @@ test("LTP fat routes use the exact rabbit and pork inputs and preserve native po
   assert.match(pork, /item 1 \[Base\.PorkChop\] flags\[ItemCount\]/);
   assert.match(pork, /item 1 Base\.Lard,/);
 
+  const steak = localRecipeSource.slice(localRecipeSource.indexOf("craftRecipe ChilaSedaReduceSteakTallow"));
+  assert.match(steak, /timedAction = MixingBowl/);
+  assert.match(steak, /Time = 30/);
+  assert.match(steak, /xpAward = Cooking:5;Butchering:5/);
+  assert.match(steak, /item 1 \[Base\.Steak\] flags\[ItemCount\]/);
+  assert.match(steak, /item 8 Skittles\.Tallow,/);
+  assert.match(steak, /base:dullknife;base:sharpknife;base:meatcleaver/);
+  assert.match(steak, /Base\.PanForged;Base\.Pan;Base\.Saucepan;Base\.SaucepanCopper;Base\.Pot;Base\.PotForged/);
+
   assert.match(luaSource, /fallback=recipe-data-unavailable/);
   assert.match(luaSource, /fallback=source-not-found/);
   assert.match(luaSource, /fallback=output-write-failed/);
   assert.match(luaSource, /stage=install result=ready/);
-  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.60[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
+  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.63[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
 });
 
 test("recipe translations parse and contain unique names in English and Spanish", () => {
@@ -64,11 +76,13 @@ test("recipe translations parse and contain unique names in English and Spanish"
   const en = parseUniqueJson(enRecipesPath);
   assert.equal(es.ChilaSedaReduceDeadRabbitFat, "Reducir conejo entero a grasa");
   assert.equal(es.ChilaSedaReducePorkChopLard, "Fundir chuleta de cerdo para obtener manteca");
+  assert.equal(es.ChilaSedaReduceSteakTallow, "Reducir bistec de res para obtener sebo");
   assert.equal(en.ChilaSedaReduceDeadRabbitFat, "Render whole rabbit into fat");
   assert.equal(en.ChilaSedaReducePorkChopLard, "Render pork chop into lard");
+  assert.equal(en.ChilaSedaReduceSteakTallow, "Render beef steak into tallow");
 });
 
-test("Kahlua renders low-calorie beef and pork chop options while retaining craft requirements", () => {
+test("Kahlua renders beef, beef steak, and pork chop options while retaining craft requirements", () => {
   const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
@@ -226,6 +240,7 @@ visibleContainers = makeContainerList({})
 menuRecipes = {
     ["Base.ReduceTallow"] = { name = "ReduceTallow" },
     ["Base.ChilaSedaReducePorkChopLard"] = { name = "ChilaSedaReducePorkChopLard" },
+    ["Base.ChilaSedaReduceSteakTallow"] = { name = "ChilaSedaReduceSteakTallow" },
 }
 local function menuContext()
     local context = { options = {} }
@@ -254,6 +269,17 @@ beefContext.options[1].onSelect(beefContext.options[1].target,
 assert(#queuedBatches == 1 and queuedBatches[1].quantity == 1,
     "beef option queues the native reduction recipe")
 
+local lowCalorieSteak = menuItem("Base.Steak", 3)
+local steakContext = menuContext()
+menuCallbacks[1](0, steakContext, { lowCalorieSteak })
+assert(#steakContext.options == 1 and steakContext.options[1].notAvailable ~= true,
+    "butchered beef steak shows an enabled tallow option when required tools are available")
+assert(hasTrace("stage=menu result=ready item=Base.Steak recipe=ChilaSedaReduceSteakTallow calories=3"))
+steakContext.options[1].onSelect(steakContext.options[1].target,
+    steakContext.options[1].param1, steakContext.options[1].param2)
+assert(#queuedBatches == 2 and queuedBatches[2].quantity == 1,
+    "steak option queues the local tallow recipe")
+
 local lowCaloriePorkChop = menuItem("Base.PorkChop", 2)
 local porkChopContext = menuContext()
 menuCallbacks[1](0, porkChopContext, { lowCaloriePorkChop })
@@ -262,7 +288,7 @@ assert(#porkChopContext.options == 1 and porkChopContext.options[1].notAvailable
 assert(hasTrace("stage=menu result=ready item=Base.PorkChop recipe=ChilaSedaReducePorkChopLard calories=2"))
 porkChopContext.options[1].onSelect(porkChopContext.options[1].target,
     porkChopContext.options[1].param1, porkChopContext.options[1].param2)
-assert(#queuedBatches == 2 and queuedBatches[2].quantity == 1,
+assert(#queuedBatches == 3 and queuedBatches[3].quantity == 1,
     "pork chop option queues the local lard recipe")
 
 local rottenBeef = menuItem("Base.Beef", 1)
@@ -277,7 +303,7 @@ local missingPotContext = menuContext()
 menuCallbacks[1](0, missingPotContext, { menuItem("Base.Beef", 1) })
 assert(#missingPotContext.options == 1 and missingPotContext.options[1].notAvailable == true,
     "requested meat option remains visible but disabled when a required pot is missing")
-assert(#queuedBatches == 2, "disabled option does not queue crafting")
+assert(#queuedBatches == 3, "disabled option does not queue crafting")
 local traceCount = 0
 for _, line in ipairs(traces) do
     if line:find("[ChilaSeda_LTPFatRendering] ", 1, true) then traceCount = traceCount + 1 end

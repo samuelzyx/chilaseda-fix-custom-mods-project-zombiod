@@ -24,13 +24,19 @@ if not grid or type(grid.footer) ~= "function"
         or not screen or type(screen.click) ~= "function"
         or not style or type(style.button) ~= "function" or type(style.rect) ~= "function"
         or type(style.fit) ~= "function" or type(style.text) ~= "function"
-        or type(style.weight) ~= "function" or type(data) ~= "table"
+        or type(style.weight) ~= "function" or type(style.icon) ~= "function"
+        or type(getTexture) ~= "function" or type(data) ~= "table"
         or type(data.chosen) ~= "function" or type(data.items) ~= "function"
         or type(data.words) ~= "function" or type(getText) ~= "function"
         or type(getTextManager) ~= "function" then
     trace("install", "fallback", 0, "missing-viewpoint-ui-api")
     return
 end
+
+local trashIcon
+local iconOk, iconTexture = pcall(getTexture, "media/ui/trashIcon.png")
+if iconOk then trashIcon = iconTexture end
+trace("trash-icon", trashIcon and "ready" or "fallback", 0, "media/ui/trashIcon.png")
 
 local function deleteApi()
     local helper = rawget(_G, "ChilaSedaConfirmItemDelete")
@@ -58,12 +64,13 @@ if type(originalHeader) == "function" and type(style.textRight) == "function" th
         local label = getText("UI_ChilaSeda_DeleteAllContainer_Button")
         if not label or label == "UI_ChilaSeda_DeleteAllContainer_Button" then label = "Borrar todo" end
         local m = self.m
-        local buttonWidth = getTextManager():MeasureStringX(UIFont.Small, label) + m.pad * 2
+        local buttonWidth = trashIcon and m.header
+            or getTextManager():MeasureStringX(UIFont.Small, label) + m.pad * 2
         local textRight = style.textRight
         local textRightCalls = 0
         style.textRight = function(target, text, right, textY, color, ...)
             textRightCalls = textRightCalls + 1
-            if textRightCalls >= 2 then right = right - buttonWidth - m.pad end
+            if textRightCalls == 1 then right = right - buttonWidth - m.pad end
             return textRight(target, text, right, textY, color, ...)
         end
         local results = { pcall(originalHeader, self, ui, section, shown, x, y, w, view, ...) }
@@ -88,25 +95,19 @@ if type(originalHeader) == "function" and type(style.textRight) == "function" th
             return unpack(results, 2)
         end
 
-        local xButton = takeAllHit.x - m.pad - buttonWidth
+        local xButton = x + w - m.pad - buttonWidth
         local buttonY, buttonH = takeAllHit.y, takeAllHit.h
         local over = view and view.hover and view.hover.kind == DELETE_ALL_KIND
             and view.hover.section == section
         local off = deleteApi() == nil
-        if not off and style.soft and style.softEdge and style.textCentre
-                and style.refuse and style.bad then
-            local radius = style.round and style.round.button or 2
-            style.soft(ui, xButton, buttonY, buttonWidth, buttonH, radius,
-                over and style.bad or style.refuse)
-            style.softEdge(ui, xButton, buttonY, buttonWidth, buttonH, radius, style.bad)
-            local fitted = style.fit(label, buttonWidth - m.pad * 2)
-            style.textCentre(ui, fitted, xButton + buttonWidth / 2,
-                buttonY + math.floor((buttonH - m.font) / 2), style.bad)
-        else
-            style.button(ui, m, xButton, buttonY, buttonWidth, buttonH,
-                label, over, off, false)
+        style.button(ui, m, xButton, buttonY, buttonWidth, buttonH,
+            trashIcon and "" or label, over, off, false)
+        if trashIcon then
+            local iconSize = math.max(1, math.min(buttonH - m.pad * 2, m.font))
+            style.icon(ui, trashIcon, xButton + math.floor((buttonWidth - iconSize) / 2),
+                buttonY + math.floor((buttonH - iconSize) / 2), iconSize, over and 1 or 0.9)
         end
-        addHit({ grid = self, kind = DELETE_ALL_KIND, section = section },
+        addHit({ grid = self, kind = DELETE_ALL_KIND, section = section, label = label },
             xButton, buttonY, buttonWidth, buttonH)
         trace("header", off and "disabled" or "ready", #section.stacks, "nearby-container")
         return unpack(results, 2)

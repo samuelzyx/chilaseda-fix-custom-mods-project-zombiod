@@ -150,6 +150,7 @@ local RECIPE_BY_INPUT = {
     ["Base.TurkeyLegs"] = "ReduceSchmaltz",
     ["Base.TurkeyWings"] = "ReduceSchmaltz",
     ["Base.Beef"] = "ReduceTallow",
+    ["Base.Steak"] = "ChilaSedaReduceSteakTallow",
     ["Base.MuttonChop"] = "ReduceTallow",
     ["Base.Venison"] = "ReduceTallow",
     ["Base.FrogMeat"] = "ReduceFat",
@@ -163,6 +164,7 @@ local reductionRecipeNames = {
     ReduceMeatLard = true, ReduceSchmaltz = true, ReduceTallow = true,
     ReduceFat = true, ReduceFishFat = true,
     ChilaSedaReduceDeadRabbitFat = true, ChilaSedaReducePorkChopLard = true,
+    ChilaSedaReduceSteakTallow = true,
 }
 
 local function isRottenReductionInput(item)
@@ -276,7 +278,8 @@ local function addReduceAllOption(playerNum, context, entries)
             or (type(entry) == "table" and entry.items and entry.items[1])
         local itemType = item and item:getFullType()
         local recipeName = itemType and RECIPE_BY_INPUT[itemType]
-        local alwaysShowTarget = itemType == "Base.Beef" or itemType == "Base.PorkChop"
+		local alwaysShowTarget = itemType == "Base.Beef" or itemType == "Base.Steak"
+			or itemType == "Base.PorkChop"
         if recipeName and not isRottenReductionInput(item) then
             local recipe = getScriptManager():getCraftRecipe("Base." .. recipeName)
             local valid = false
@@ -318,7 +321,8 @@ local function addReduceAllOption(playerNum, context, entries)
                 traceReduction("stage=menu result=skipped item=" .. tostring(itemType)
                     .. " fallback=option-not-added")
             end
-        elseif itemType == "Base.Beef" or itemType == "Base.PorkChop" then
+		elseif itemType == "Base.Beef" or itemType == "Base.Steak"
+				or itemType == "Base.PorkChop" then
             traceReduction("stage=menu result=skipped item=" .. tostring(itemType)
                 .. " fallback=rotten-input")
         end

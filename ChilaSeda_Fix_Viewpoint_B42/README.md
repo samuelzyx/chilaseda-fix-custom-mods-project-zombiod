@@ -1,4 +1,9 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.195
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.200
+
+## Version 2.0.200 (local; Jill validation pending)
+
+- Adds the vanilla `Pasar por encima` action before other right-click options when the cursor targets a climbable fence. It reuses `ISWorldObjectContextMenu.onClimbOverFence` and keeps existing gardening and dismantle options available.
+- Version 2.0.199 closes the Mirage render bridge when physical clothing weight normalization fails, preserving the 2.0.167 fallback and avoiding a temporary full-weight count. Mirage/weight diagnostic traces remain disabled.
 
 <div align="center">
 
@@ -7,6 +12,22 @@
 </div>
 
 ---
+
+## Version 2.0.199 (local; Jill validation pending)
+
+- Closes Mirage's render bridge when physical worn-item weight cannot be normalized during a garment refresh. This prevents the detached clothing render window from temporarily counting physical worn items at full inventory weight. The fallback follows the validated 2.0.167 behavior; no runtime traces are enabled.
+
+## Version 2.0.198 (local; Jill validation pending)
+
+- Moves the nearby-container trash icon to the far right of that same container header row. Its per-container scope, confirmation flow and native Viewpoint styling stay intact.
+
+## Version 2.0.197 (local; Jill validation pending)
+
+- Replaces the nearby-container `Borrar todo` text with the vanilla Build 42 `trashIcon.png` in a compact Viewpoint button. The hitbox keeps the translated `Borrar todo` hover hint and preserves the same confirmation flow.
+
+## Version 2.0.196 (local; Jill validation pending)
+
+- Renders the nearby-container `Borrar todo` action with Viewpoint's native subdued fill, light frame and white text, instead of the red error styling. Its position, availability checks, confirmation flow and bounded diagnostics are unchanged.
 
 ## Version 2.0.195 (local; Jill validation pending)
 

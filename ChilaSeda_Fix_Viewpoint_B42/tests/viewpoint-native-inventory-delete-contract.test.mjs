@@ -15,11 +15,16 @@ const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const readme = fs.readFileSync(path.join(modRoot, "README.md"), "utf8");
 const viewpointRoot =
   "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint";
+const vanillaJournal = fs.readFileSync(
+  "J:/SteamLibrary/steamapps/common/ProjectZomboid/media/lua/client/ISUI/ISUIWriteJournal.lua",
+  "utf8",
+);
 const viewpointModInfo = fs.readFileSync(path.join(viewpointRoot, "common/mod.info"), "utf8");
 const viewpointClient = path.join(viewpointRoot, "42/media/lua/client");
 const viewpointGrid = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvGrid.lua"), "utf8");
 const viewpointInput = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvInput.lua"), "utf8");
 const viewpointPad = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvPad.lua"), "utf8");
+const viewpointStyle = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvStyle.lua"), "utf8");
 
 test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit paths", () => {
   assert.match(viewpointModInfo, /^modversion=0\.1\.7$/m);
@@ -34,7 +39,12 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(lua, /chilaSedaDeleteAllNearby/);
   assert.match(lua, /kind == DELETE_ALL_KIND/);
   assert.match(lua, /viewpoint-native-inventory-delete-all/);
-  assert.match(lua, /style\.soft\(ui, xButton/);
+  assert.match(vanillaJournal, /setImage\(getTexture\("media\/ui\/trashIcon\.png"\)\)/);
+  assert.match(lua, /getTexture, "media\/ui\/trashIcon\.png"/);
+  assert.match(lua, /style\.button\(ui, m, xButton, buttonY, buttonWidth, buttonH,[\s\S]*?trashIcon and "" or label, over, off, false\)/);
+  assert.match(lua, /style\.icon\(ui, trashIcon,[\s\S]*?iconSize/);
+  assert.match(lua, /section = section, label = label/);
+  assert.match(viewpointStyle, /function S\.button\([\s\S]*?S\.softEdge\([\s\S]*?S\.textCentre\([\s\S]*?S\.bright[\s\S]*?S\.muted[\s\S]*?end/s);
   assert.match(viewpointPad, /\{ hits = self\.inventory\.hits, grid = self\.inventory \}/);
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
@@ -59,8 +69,7 @@ test("the native footer adds a selected-item delete button and safely routes con
     execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
 
     const fixture = String.raw`
-local logs, buttons, textRightPositions = {}, {}, {}
-local redDraws = 0
+local logs, buttons, textRightPositions, icons = {}, {}, {}, {}
 print = function(message) logs[#logs + 1] = tostring(message) end
 UIFont = { Small = "small" }
 local translations = {
@@ -72,6 +81,7 @@ local translations = {
   IGUI_invpage_Loot_all = "Tomar todo",
 }
 getText = function(key) return translations[key] or key end
+getTexture = function(path) return { path = path } end
 getTextManager = function()
   return { MeasureStringX = function(_, font, label) return #label * 6 end }
 end
@@ -82,16 +92,13 @@ ViewpointInvStyle = {
   fit = function(text) return text end,
   text = function() end,
   weight = function(value) return tostring(value) end,
+  icon = function(_, texture, x, y, size, alpha)
+    icons[#icons + 1] = { texture = texture, x = x, y = y, size = size, alpha = alpha }
+  end,
   button = function(_, _, x, y, w, h, label, over, off, strong)
-    buttons[#buttons + 1] = { x = x, y = y, w = w, h = h, label = label, off = off, strong = strong }
+    buttons[#buttons + 1] = { x = x, y = y, w = w, h = h, label = label, off = off, strong = strong, api = "native" }
   end,
   textRight = function(_, text, right) textRightPositions[#textRightPositions + 1] = { text=text, right=right } end,
-  soft = function(_, _, _, _, _, _, color) if color == ViewpointInvStyle.refuse or color == ViewpointInvStyle.bad then redDraws = redDraws + 1 end end,
-  softEdge = function() end,
-  textCentre = function(_, label, x) buttons[#buttons + 1] = { label=label, x=x, red=true } end,
-  refuse = { 0.85, 0.47, 0.42, 0.9 },
-  bad = { 0.85, 0.47, 0.42, 1.0 },
-  round = { button = 2 },
 }
 local itemA, itemB = { name = "A" }, { name = "B" }
 local selectedStack = { items = { itemA, itemB }, count = 2, weight = 1.5 }
@@ -212,20 +219,28 @@ local nearbySection = { mine=false, locked=false, container=container, stacks={ 
 nearbyGrid.hits = {}
 buttons = {}
 textRightPositions = {}
-redDraws = 0
+icons = {}
 ViewpointInvGrid.header(nearbyGrid, {}, nearbySection, { selectedStack }, 0, 100, 320, view)
 local deleteAllHit, takeAllHit, deleteAllButton
 for _, hit in ipairs(nearbyGrid.hits) do
   if hit.target.kind == "chilaSedaDeleteAllNearby" then deleteAllHit = hit end
   if hit.target.kind == "takeAll" then takeAllHit = hit end
 end
-for _, button in ipairs(buttons) do if button.label == "Borrar todo" then deleteAllButton = button end end
-assert(deleteAllButton and deleteAllButton.red and redDraws > 0,
-  "nearby headers should show the red Borrar todo button")
-assert(deleteAllHit and takeAllHit and deleteAllHit.x < takeAllHit.x,
-  "Borrar todo must sit beside and to the left of Tomar todo")
-assert(textRightPositions[2].right < 160,
-  "the nearby item count must move left to make room for Borrar todo")
+for _, button in ipairs(buttons) do
+  if button.api == "native" and button.label == "" then deleteAllButton = button end
+end
+assert(deleteAllButton and deleteAllButton.api == "native" and not deleteAllButton.strong
+    and not deleteAllButton.off,
+  "nearby headers should render the unlabeled delete icon with the regular native Viewpoint button style")
+assert(#icons == 1 and icons[1].texture.path == "media/ui/trashIcon.png" and icons[1].size > 0,
+  "nearby Borrar todo should draw the verified Build 42 trash icon")
+assert(deleteAllHit and takeAllHit and deleteAllHit.x > takeAllHit.x
+    and deleteAllHit.x + deleteAllHit.w == 316,
+  "Borrar todo must sit at the far right of the same nearby-container header row")
+assert(deleteAllHit.target.label == "Borrar todo" and deleteAllHit.w == nearbyGrid.m.header,
+  "the icon hitbox must retain the translated hover hint and use a compact square target")
+assert(textRightPositions[1].right == 280 and textRightPositions[2].right == 160,
+  "the nearby weight moves left for Borrar todo while the item count remains in place")
 screen.selected = { [container] = { itemA = true } }
 local beforeDeleteAllSelection = screen.selected
 contractStage = "delete-all-click"

@@ -1,4 +1,14 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.60
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.63
+
+## Version 1.0.63
+
+- Adds Spanish (ES and ES_MX) localization for Long Term Preservation Extended's `LTPE.MeatScraps` item.
+- Adds a water-fill-only runtime trace for the reported Viewpoint fill that starts but does not finish. It records the vanilla callback arguments/result and the fill action's start, validity, transfer, and terminal methods; output stops after 32 lines. The trace is enabled for this diagnosis in `zzzzz_ChilaSeda_WaterFillRuntimeTrace.lua`; turn `TRACE_ENABLED` off after capturing a failed or successful fill.
+- Adds the butchered `Base.Steak` beef cut to the Long Term Preservation Extended tallow reduction flow. It uses a local recipe with the same knife, pan, cooking time, XP, and eight-tallow output as LTP's `Reduce Tallow`; the Workshop recipe remains untouched.
+
+## Version 1.0.61
+
+- Adds the butchered `Base.Steak` beef cut to the Long Term Preservation Extended tallow reduction flow using a local recipe; the Workshop recipe remains untouched.
 
 ## Version 1.0.60
 

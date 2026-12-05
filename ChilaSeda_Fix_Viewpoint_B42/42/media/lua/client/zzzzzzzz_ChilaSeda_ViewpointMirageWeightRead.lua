@@ -140,16 +140,15 @@ if type(originalBeginBridge) == "function"
                 local beforeState = captureWornWeightState(
                         player, bridge.originalWornItems)
                 if type(beforeState) ~= "table" or not applyWeightState(beforeState) then
-                    -- A transient worn-item read/setter failure must not tear
-                    -- down Mirage's already installed render snapshot. Keep the
-                    -- skin bridge for this frame; the normal next-frame bridge
-                    -- cycle will retry weight normalization from physical gear.
                     if type(beforeState) == "table" then
                         restoreWeightState(beforeState)
                     end
                     activeWeightAdjustments[player] = nil
-                    bridge.chilaSedaPhysicalWeightNormalizationPending = true
-                    return true, "physical-worn-weight-normalization-deferred"
+                    -- Do not leave Mirage's detached clothing installed when
+                    -- physical weight cannot be normalized. That render window
+                    -- makes worn items count at their full inventory weight.
+                    pcall(core.endAppearanceRenderBridges)
+                    return false, "physical-worn-weight-normalization-failed"
                 end
                 bridge.chilaSedaPhysicalWeightState = beforeState
                 bridge.chilaSedaPhysicalWeightNormalizationPending = nil

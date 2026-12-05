@@ -131,27 +131,23 @@ assert(worn.items[1].item == physical and math.abs(player:getInventoryWeight() -
 physical.actual = 1
 physical.contents = 5
 local began, reason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
-assert(began == true and reason == "physical-worn-weight-normalization-deferred",
-    "unavailable normalization must defer the weight adjustment without rejecting the skin bridge")
-assert(MirageWardrobeCore.appearanceRenderBridges[player] == bridge
-        and physical.actual == 1 and worn.items[1].item == donor,
-    "a failed normalization must preserve Mirage's render snapshot and physical weight")
-assert(bridge.chilaSedaPhysicalWeightNormalizationPending == true,
-    "the bridge must expose its deferred normalization state for retry")
-MirageWardrobeCore.endAppearanceRenderBridges()
+assert(began == false and reason == "physical-worn-weight-normalization-failed",
+    "unavailable normalization must reject and close the render bridge")
+assert(MirageWardrobeCore.appearanceRenderBridges[player] == nil
+        and physical.actual == 1 and worn.items[1].item == physical,
+    "a failed normalization must restore physical clothing and close Mirage's render window")
 assert(worn.items[1].item == physical and physical.actual == 1,
-    "ending a deferred bridge must restore physical clothing and weight")
+    "failed normalization must leave the physical item's weight unchanged")
 
 physical.actual = 7
 physical.contents = 0
 failNextWeightSet = true
 local retryBegan, retryReason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
-assert(retryBegan == true and retryReason == "physical-worn-weight-normalization-deferred",
-    "a transient setter failure must keep the visual bridge active")
-assert(MirageWardrobeCore.appearanceRenderBridges[player] == bridge
-        and worn.items[1].item == donor and physical.actual == 7,
-    "a setter failure must not flash the physical vanilla appearance")
-MirageWardrobeCore.endAppearanceRenderBridges()
+assert(retryBegan == false and retryReason == "physical-worn-weight-normalization-failed",
+    "a transient setter failure must close the render bridge instead of exposing full weight")
+assert(MirageWardrobeCore.appearanceRenderBridges[player] == nil
+        and worn.items[1].item == physical and physical.actual == 7,
+    "a setter failure must restore physical equipment and preserve its original weight")
 local recovered = MirageWardrobeCore.beginAppearanceRenderBridge(player)
 assert(recovered == true and math.abs(physical.actual - 0.7) < 0.0001,
     "the next normal bridge cycle must retry and apply the physical weight normalization")

@@ -1,4 +1,9 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.17
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.18
+
+## Cambios en 1.5.18 (local; validacion Jill pendiente)
+
+- Corrige el titulo y la especie visibles de los gansos canadienses de RRAR para usar las etiquetas localizadas del mod; la especie deja de aparecer como "Goose".
+- Agrega un parche local despues de Animal Remaster; no modifica archivos de Workshop. Traza acotada de carga: `[ChilaSeda_RRARCanadaGooseLabels]`; desactiva `TRACE_ENABLED` tras confirmar.
 
 <div align="center">
 

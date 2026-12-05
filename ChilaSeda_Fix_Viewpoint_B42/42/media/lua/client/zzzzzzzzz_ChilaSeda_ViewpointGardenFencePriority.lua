@@ -57,7 +57,57 @@ local function collectVanillaFenceActions(player, object)
 	return actions, nil, state.title, state.seen or #actions
 end
 
+local function addVanillaFenceRightClick(playerNum, context, worldobjects, test)
+	if test or type(context) ~= "table" or type(context.addOptionOnTop) ~= "function"
+		or type(ISWorldObjectContextMenu) ~= "table"
+		or type(ISWorldObjectContextMenu.onClimbOverFence) ~= "function"
+		or type(getSpecificPlayer) ~= "function" or type(getText) ~= "function" then
+		return
+	end
+	local okPlayer, player = pcall(getSpecificPlayer, playerNum)
+	if not okPlayer or not player then return end
+	for _, object in ipairs(worldobjects or {}) do
+		local okHoppable, hoppable = pcall(function() return object:isHoppable() end)
+		local okCanClimb, canClimb = pcall(function() return object:canClimbOver(player) end)
+		if okHoppable and hoppable == true and okCanClimb and canClimb == true then
+			for _, option in ipairs(context.options or {}) do
+				if option.onSelect == ISWorldObjectContextMenu.onClimbOverFence
+					and option.param1 == object then
+					return
+				end
+			end
+			local okLabel, label = pcall(getText, "ContextMenu_Climb_over")
+			if not okLabel or type(label) ~= "string" or label == "" then return end
+			local okAdd = pcall(context.addOptionOnTop, context, label, worldobjects,
+				ISWorldObjectContextMenu.onClimbOverFence, object, nil, playerNum)
+			if okAdd then
+				trace("menu result=added target=hoppable-fence right-click=vanilla-climb callback=vanilla",
+					"right-click:" .. tostring(object))
+			end
+			return
+		end
+	end
+end
+
+local function installVanillaFenceRightClick()
+	local event = Events and Events.OnPreFillWorldObjectContextMenu
+	if not event or type(event.Add) ~= "function" or type(ISWorldObjectContextMenu) ~= "table" then
+		fallback("vanilla-fence-context-event-unavailable")
+		if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
+			Events.OnGameStart.Add(installVanillaFenceRightClick)
+		end
+		return false
+	end
+	if ISWorldObjectContextMenu._ChilaSedaFenceRightClickInstalled then return true end
+	event.Add(addVanillaFenceRightClick)
+	ISWorldObjectContextMenu._ChilaSedaFenceRightClickInstalled = true
+	trace("hook result=installed target=OnPreFillWorldObjectContextMenu fence=vanilla-climb",
+		"right-click-hook")
+	return true
+end
+
 local function install()
+	installVanillaFenceRightClick()
 	if not (ViewpointGround and type(ViewpointGround.harvest) == "function"
 		and ViewpointInteract and type(ViewpointInteract.finish) == "function") then
 		fallback("Viewpoint-ground-api-unavailable")
@@ -115,4 +165,5 @@ local function install()
 	return true
 end
 
+installVanillaFenceRightClick()
 install()

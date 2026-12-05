@@ -39,4 +39,23 @@ module Base
             item 1 Base.Lard,
         }
     }
+
+    craftRecipe ChilaSedaReduceSteakTallow
+    {
+        timedAction = MixingBowl,
+        Time = 30,
+        Tags = InHandCraft;Cooking,
+        category = Preservation,
+        xpAward = Cooking:5;Butchering:5,
+        inputs
+        {
+            item 1 tags[base:dullknife;base:sharpknife;base:meatcleaver] mode:keep flags[MayDegradeLight],
+            item 1 [Base.Steak] flags[ItemCount],
+            item 1 [Base.PanForged;Base.Pan;Base.Saucepan;Base.SaucepanCopper;Base.Pot;Base.PotForged] mode:keep,
+        }
+        outputs
+        {
+            item 8 Skittles.Tallow,
+        }
+    }
 }

@@ -3,6 +3,11 @@
 Parche local para Smart Radial Menu. Conserva las opciones nativas de inventario y
 los iconos de Drink Smart.
 
+## Version 1.1.16
+
+- Preflights vanilla `ISDrinkFluidAction:isValidStart()` before calling the original drink callback. If drinking cannot begin, the callback does not remove the mask or queue transfers. The guard is installed from the mod lifecycle and retains vanilla callback arguments.
+- Keeps a bounded `[ChilaSeda_SmartRadialDrinkStartGuard]` trace for the diagnosis; disable `TRACE_ENABLED` after Jill confirms the result.
+
 ## Version 1.1.15
 
 - Añade trazas acotadas para Drink Smart desde el radial: registra si la selección invoca la acción, el orden de transferencia, quitar máscara, beber y volver a ponerla, además de validación, finalización o cancelación. No reemplaza el callback nativo de bebida.
