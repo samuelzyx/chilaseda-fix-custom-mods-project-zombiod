@@ -76,7 +76,7 @@ if type(originalHeader) == "function" and type(style.textRight) == "function" th
         local label = getText("UI_ChilaSeda_DeleteAllContainer_Button")
         if not label or label == "UI_ChilaSeda_DeleteAllContainer_Button" then label = "Borrar todo" end
         local m = self.m
-        local eligible = not section.mine and not section.locked
+        local eligible = (not section.mine or section.main == false) and not section.locked
             and type(section.stacks) == "table" and #section.stacks > 0
         local buttonWidth = trashIcon and m.header
             or getTextManager():MeasureStringX(UIFont.Small, label) + m.pad * 2
@@ -216,8 +216,9 @@ screen.click = function(self, hit)
 
     if hit.kind == DELETE_ALL_KIND then
         local section = hit.section
-        if not section or section.mine or section.locked then
-            trace("delete-all", "fallback", 0, "invalid-or-locked-nearby-section")
+        local ownBackpack = section and section.mine and section.main == false
+        if not section or (section.mine and not ownBackpack) or section.locked then
+            trace("delete-all", "fallback", 0, "invalid-or-locked-container-section")
             return
         end
         local okItems, items = pcall(function() return data.items(section.stacks or {}) end)

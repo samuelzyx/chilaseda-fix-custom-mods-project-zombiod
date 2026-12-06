@@ -62,7 +62,7 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
   assert.match(lua, /chilaSedaDeleteSelected/);
   assert.match(lua, /TRACE_LIMIT = 24/);
-  assert.match(readme, /^## Version 2\.0\.205$/m);
+  assert.match(readme, /^## Version 2\.0\.207$/m);
   assert.match(readme, /Reserves space inside each eligible nearby-container header/);
 });
 
@@ -292,6 +292,31 @@ assert(#apiCalls == 3 and #apiCalls[3].items == 2
   "Borrar todo must send every item in the container to the confirmation dialog")
 assert(screen.selected ~= beforeDeleteAllSelection,
   "the Viewpoint selection should clear only after the dialog opens")
+
+local ownedBagGrid = {
+  mine = true, x = 0, w = 320, m = mainGrid.m, hits = {}, selectedStacks = {},
+}
+local ownedBagSection = {
+  mine = true, main = false, bag = true, locked = false, container = {}, stacks = { selectedStack },
+}
+buttons = {}
+ownedBagGrid.hits = {}
+ViewpointInvGrid.header(ownedBagGrid, {}, ownedBagSection, { selectedStack }, 0, 100, 320, view)
+local ownedBagDeleteAll
+for _, hit in ipairs(ownedBagGrid.hits) do
+  if hit.target.kind == "chilaSedaDeleteAllNearby" then ownedBagDeleteAll = hit.target end
+end
+assert(ownedBagDeleteAll and ownedBagDeleteAll.section == ownedBagSection,
+  "Borrar todo must appear on an unlocked backpack section inside the player's inventory")
+local beforeOwnedBagDeleteAll = screen.selected
+contractStage = "owned-backpack-delete-all-click"
+ViewpointInvScreen.click(screen, ownedBagDeleteAll)
+assert(#apiCalls == 4 and #apiCalls[4].items == 2
+    and apiCalls[4].source == "viewpoint-native-inventory-delete-all",
+  "Borrar todo on a carried backpack must send all its items through confirmation")
+assert(screen.selected ~= beforeOwnedBagDeleteAll,
+  "the carried backpack selection should clear only after confirmation opens")
+
 buttons = {}
 ViewpointInvGrid.header(mainGrid, {}, { mine=true, locked=false, stacks={ selectedStack } },
   { selectedStack }, 0, 100, 320, view)

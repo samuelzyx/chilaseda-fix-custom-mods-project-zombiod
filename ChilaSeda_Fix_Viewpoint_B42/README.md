@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.206
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.207
+
+## Version 2.0.207
+
+- Show the confirmed `Borrar todo` action on unlocked backpack containers carried in the player's inventory. The root inventory and locked containers remain ineligible.
 
 ## Version 2.0.206
 
