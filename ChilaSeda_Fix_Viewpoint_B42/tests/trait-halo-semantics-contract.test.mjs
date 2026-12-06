@@ -115,8 +115,8 @@ test("installed B42 labels LessSleep as a beneficial reduction in sleep need", (
 
   assert.equal(ui.UI_trait_LessSleep, "Insomne");
   assert.equal(ui.UI_trait_LessSleepDesc, "Necesita dormir menos.");
-  assert.equal(ui.UI_trait_MoreSleep, "Dormilón");
-  assert.equal(ui.UI_trait_Insomniac, "Sueño inquieto");
+  assert.equal(ui.UI_trait_MoreSleep, "Dormil\u00f3n");
+  assert.equal(ui.UI_trait_Insomniac, "Sue\u00f1o inquieto");
   assert.match(traits.slice(lessStart, moreStart), /Cost\s*=\s*3/);
   assert.match(traits.slice(moreStart, nightOwlStart), /Cost\s*=\s*-4/);
 });
@@ -177,12 +177,12 @@ local translations = {
   UI_ChilaSeda_ViewpointHalo_HeartyAppetite = "Necesitas comer mas",
   UI_ChilaSeda_ViewpointHalo_LightEater = "Comes con menos frecuencia",
   UI_trait_lighteater = "Comedor ligero",
-  UI_trait_Insomniac = "Sueño inquieto",
-  UI_trait_heartyappetite = "Comilón",
+  UI_trait_Insomniac = "Sue\u00f1o inquieto",
+  UI_trait_heartyappetite = "Comil\u00f3n",
   UI_trait_LessSleep = "Insomne",
-  UI_trait_MoreSleep = "Dormilón",
+  UI_trait_MoreSleep = "Dormil\u00f3n",
   UI_ChilaSeda_ViewpointHalo_LessSleep = "Necesitas dormir menos",
-  UI_ChilaSeda_ViewpointHalo_MoreSleep = "Necesitas dormir mÃ¡s",
+  UI_ChilaSeda_ViewpointHalo_MoreSleep = "Necesitas dormir m\u00e1s",
 }
 function getText(key) return translations[key] or key end
 ${helpers}
@@ -198,16 +198,16 @@ local heartyNoticeColor, heartyNoticeEffect = traitSemanticColor(appetiteTraitDi
 assert(heartyNoticeColor == TRAIT_HARMFUL_RED and heartyNoticeEffect == "harmful")
 local lightNoticeColor, lightNoticeEffect = traitSemanticColor(appetiteTraitDisplay("Comedor ligero"))
 assert(lightNoticeColor == LEVEL_UP_GREEN and lightNoticeEffect == "beneficial")
-assert(traitSemanticColor("Sueño inquieto") == TRAIT_HARMFUL_RED,
+assert(traitSemanticColor("Sue\u00f1o inquieto") == TRAIT_HARMFUL_RED,
   "Insomniac must be red even when the trait arrow points up")
 assert(traitSemanticColor("Comedor ligero") == LEVEL_UP_GREEN,
   "Light Eater must be green")
 assert(traitSemanticColor("Insomniac") == TRAIT_HARMFUL_RED,
   "English trait labels must retain their harmful semantic color")
 assert(sleepTraitKind("Wakeful") == "lessSleep")
-assert(sleepTraitKind("Dormilón") == "moreSleep")
+assert(sleepTraitKind("Dormil\u00f3n") == "moreSleep")
 assert(sleepTraitKind("Sleepyhead") == "moreSleep")
-assert(sleepTraitKind("SueÃ±o inquieto") == nil)
+assert(sleepTraitKind("Sue\u00f1o inquieto") == nil)
 local lessLabel, lessSource = sleepTraitDisplay("lessSleep", true)
 assert(lessLabel == translations.UI_ChilaSeda_ViewpointHalo_LessSleep)
 assert(lessSource == "translation")
@@ -217,7 +217,7 @@ assert(moreSource == "translation")
 assert(sleepTraitDisplay("lessSleep", false) == translations.UI_ChilaSeda_ViewpointHalo_MoreSleep,
   "removing Insomne must report that Jill needs more sleep")
 assert(sleepTraitDisplay("moreSleep", false) == translations.UI_ChilaSeda_ViewpointHalo_LessSleep,
-  "removing DormilÃ³n must report that Jill needs less sleep")
+  "removing Dormilon must report that Jill needs less sleep")
 local up, color, effect = sleepTraitDelta("lessSleep", true)
 assert(up == true and effect == "beneficial" and color.r == 137 / 255
   and color.g == 232 / 255 and color.b == 148 / 255)
