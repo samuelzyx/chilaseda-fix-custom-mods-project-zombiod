@@ -62,7 +62,7 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
   assert.match(lua, /chilaSedaDeleteSelected/);
   assert.match(lua, /TRACE_LIMIT = 24/);
-  assert.match(readme, /^## Version 2\.0\.204$/m);
+  assert.match(readme, /^## Version 2\.0\.205$/m);
   assert.match(readme, /Reserves space inside each eligible nearby-container header/);
 });
 

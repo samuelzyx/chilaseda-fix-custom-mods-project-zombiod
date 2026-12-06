@@ -68,6 +68,28 @@ local function collectVanillaFenceActions(player, object)
 	return actions, nil, state.title, state.seen or #actions
 end
 
+local function nativeFenceClimbAction(player, fence)
+	local callback = ISWorldObjectContextMenu and ISWorldObjectContextMenu.onClimbOverFence
+	if type(callback) ~= "function" or type(getText) ~= "function" then
+		return nil, "vanilla-fence-climb-callback-unavailable"
+	end
+	local okPlayerNum, playerNum = pcall(function() return player:getPlayerNum() end)
+	if not okPlayerNum or type(playerNum) ~= "number" then return nil, "player-number-unavailable" end
+	local okLabel, label = pcall(getText, "ContextMenu_Climb_over")
+	if not okLabel or type(label) ~= "string" or label == "" then return nil, "vanilla-fence-climb-label-unavailable" end
+	local worldobjects = { fence }
+	return {
+		name = label,
+		fn = callback,
+		args = { worldobjects, fence, nil, playerNum, n = 4 },
+		n = 4,
+		enabled = true,
+		first = true,
+		menu = true,
+		chilaSedaFencePrimary = true,
+	}, nil
+end
+
 local function addVanillaFenceRightClick(playerNum, context, worldobjects, test)
 	if test or type(context) ~= "table" or type(context.addOptionOnTop) ~= "function"
 		or type(ISWorldObjectContextMenu) ~= "table"
@@ -137,10 +159,15 @@ local function install()
 			return originalHarvest(player, square)
 		end
 
-		local actions, collectReason, fenceTitle, fenceSeen = collectVanillaFenceActions(player, fence)
-		if not actions then
-			fallback(collectReason)
-			return originalHarvest(player, square)
+		local climbAction, climbReason = nativeFenceClimbAction(player, fence)
+		if not climbAction then
+			fallback("hoppable-fence-menu-suppressed:" .. tostring(climbReason))
+			return nil
+		end
+		local fenceActions, collectReason, fenceTitle, fenceSeen = collectVanillaFenceActions(player, fence)
+		if not fenceActions then
+			fallback("fence-actions-unavailable:" .. tostring(collectReason))
+			fenceActions = {}
 		end
 
 		local originalFinish = ViewpointInteract.finish
@@ -148,18 +175,26 @@ local function install()
 		ViewpointInteract.finish = function(list, title, seen, thing)
 			if not merged then
 				merged = true
-				local groundCount = #list
+				local previous = {}
+				for _, action in ipairs(list) do previous[#previous + 1] = action end
 				for index = #list, 1, -1 do list[index] = nil end
-				for _, action in ipairs(actions) do list[#list + 1] = action end
-				seen = fenceSeen
+				list[#list + 1] = climbAction
+				local climbCallback = climbAction.fn
+				for _, action in ipairs(fenceActions) do
+					local isDuplicateClimb = action.fn == climbCallback
+					if not isDuplicateClimb then list[#list + 1] = action end
+				end
+				for _, action in ipairs(previous) do list[#list + 1] = action end
+				seen = (fenceSeen or 0) + #previous
 				title = fenceTitle or title
 				if ViewpointInteractIcons and type(ViewpointInteractIcons.thing) == "function" then
 					local okIcon, icon = pcall(ViewpointInteractIcons.thing, fence)
 					if okIcon and icon then thing = icon end
 				end
 				ViewpointInteract.target = { square = square, object = fence }
-				trace("menu result=isolated target=hoppable-fence picked=" .. tostring(targetKind) .. " native=" .. tostring(#actions)
-					.. " omitted-ground=" .. tostring(groundCount), "isolated:" .. tostring(fence))
+				trace("menu result=prioritized target=hoppable-fence picked=" .. tostring(targetKind)
+					.. " climb=first fence-options=" .. tostring(#fenceActions)
+					.. " remaining-options=" .. tostring(#previous), "isolated:" .. tostring(fence))
 			end
 			return originalFinish(list, title, seen, thing)
 		end

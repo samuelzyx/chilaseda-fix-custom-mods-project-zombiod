@@ -17,9 +17,10 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Viewpoint shows fence actions without exposing same-square ground actions behind the fence", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-  assert.match(modInfo, /^modversion=2\.0\.204$/m);
+  assert.match(modInfo, /^modversion=2\.0\.205$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.ok(lua.includes('picked=" .. tostring(targetKind)'));
+  assert.match(lua, /climb=first/);
   assert.match(lua, /MAX_TRACE_LINES, traceLines = 24, 0/);
   assert.ok(fs.existsSync(gameJar));
   assert.ok(fs.existsSync(viewpointJar));
@@ -50,9 +51,14 @@ test("Viewpoint shows fence actions without exposing same-square ground actions 
       "local fence = {}",
       "local selected = fence",
       "local forceThumpable = false",
+      "local forceCollectionFailure = false",
       "local player = { getPlayerNum = function() return 0 end }",
       "function fence:getSquare() return square end",
       "function fence:isHoppable() return true end",
+      "getText = function(key) assert(key == \"ContextMenu_Climb_over\"); return \"Brincar cerca\" end",
+      "ISWorldObjectContextMenu = { onClimbOverFence = function(objects, target, direction, playerNum)",
+      "  ViewpointInteract.climbInvoked = objects[1] == fence and target == fence and playerNum == 0",
+      "end }",
       "local pickedKind",
       "luajava = { bindClass = function(name)",
       "  assert(name == \"viewpoint.interact.MouseTargets\", \"unexpected Java target API\")",
@@ -73,7 +79,7 @@ test("Viewpoint shows fence actions without exposing same-square ground actions 
       "    return { object = object, worldobjects = objects, skip = {}, own = {}, first = {}, rank = {} }",
       "  end,",
       "  collect = function(context, _, _, out, state)",
-      "    if context.kind == \"fence\" and state.object == fence then",
+      "    if context.kind == \"fence\" and state.object == fence and not forceCollectionFailure then",
       "      table.insert(out, { name = \"Subir valla\", target = fence, fn = function() end, enabled = true })",
       "    end",
       "  end,",
@@ -98,20 +104,34 @@ test("Viewpoint shows fence actions without exposing same-square ground actions 
     const postlude = [
       "local result = ViewpointGround.harvest(player, square)",
       "assert(pickedKind == 4, \"verified HOPPABLE target kind must be queried\")",
-      "assert(#result.labels == 1 and result.labels[1] == \"Subir valla\", \"only the native fence action may remain\")",
-      "assert(ViewpointInteract.actions[1].chilaSedaFencePrimary == true, \"fence selection marker missing\")",
+      "assert(#result.labels == 4 and result.labels[1] == \"Brincar cerca\" and result.labels[2] == \"Subir valla\"",
+      "  and result.labels[3] == \"Cavar surco con las manos\", \"fence climb must precede fence and tile options\")",
+      "assert(ViewpointInteract.actions[1].chilaSedaFencePrimary == true and ViewpointInteract.actions[1].first == true,",
+      "  \"the native climb action must be marked as the primary action\")",
       "assert(ViewpointInteract.target.object == fence and ViewpointInteract.target.ground ~= true, \"menu target must remain the selected fence\")",
+      "ViewpointInteract.actions[1].fn(unpack(ViewpointInteract.actions[1].args, 1, ViewpointInteract.actions[1].n))",
+      "assert(ViewpointInteract.climbInvoked == true, \"the primary action must call the native fence-climb callback with its original arguments\")",
       "forceThumpable = true",
       "local lowerAim = ViewpointGround.harvest(player, square)",
-      "assert(pickedKind == 3 and #lowerAim.labels == 1 and lowerAim.labels[1] == \"Subir valla\",",
-      "  \"a picked same-square hoppable thumpable must retain the fence action when HOPPABLE misses\")",
+      "assert(pickedKind == 3 and lowerAim.labels[1] == \"Brincar cerca\" and lowerAim.labels[2] == \"Subir valla\",",
+      "  \"a picked same-square hoppable thumpable must put the climb action first when HOPPABLE misses\")",
+      "forceCollectionFailure = true",
+      "local collectionFallback = ViewpointGround.harvest(player, square)",
+      "assert(collectionFallback.labels[1] == \"Brincar cerca\" and collectionFallback.labels[2] == \"Cavar surco con las manos\",",
+      "  \"the native climb action must stay first even when Viewpoint cannot collect fence-specific actions\")",
+      "local nativeClimb = ISWorldObjectContextMenu.onClimbOverFence",
+      "ISWorldObjectContextMenu.onClimbOverFence = nil",
+      "local suppressed = ViewpointGround.harvest(player, square)",
+      "assert(suppressed == nil, \"a confirmed hoppable fence must never fall back to the soil menu when climb action is unavailable\")",
+      "ISWorldObjectContextMenu.onClimbOverFence = nativeClimb",
+      "forceCollectionFailure = false",
       "forceThumpable = false",
       "selected = { getSquare = function() return otherSquare end }",
       "local fallback = ViewpointGround.harvest(player, square)",
       "assert(#fallback.labels == 2 and fallback.labels[1] == \"Cavar surco con las manos\",",
       "  \"another square must not inject fence actions\")",
-      "assert(table.concat(logs, \"\\n\"):find(\"menu result=isolated target=hoppable%-fence picked=HOPPABLE native=1 omitted%-ground=2\"),",
-      "  \"selected fence and omitted ground actions must have a trace marker\")",
+      "assert(table.concat(logs, \"\\n\"):find(\"menu result=prioritized target=hoppable%-fence picked=HOPPABLE climb=first\"),",
+      "  \"selected fence and primary climb action must have a trace marker\")",
       "assert(#logs <= 24, \"trace must remain bounded\")",
       "print(\"Viewpoint fence/gardening priority fixture passed\")",
     ];

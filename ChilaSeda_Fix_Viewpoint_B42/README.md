@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.204
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.205
+
+## Version 2.0.205
+
+- When Viewpoint targets a hoppable fence, the native climb action is inserted first for E. Existing fence and tile actions follow it; failure to collect fence-specific options no longer removes the climb action.
 
 ## Version 2.0.204
 
