@@ -139,7 +139,16 @@ if type(originalBeginBridge) == "function"
                 -- ticks where no render bridge is installed.
                 local beforeState = captureWornWeightState(
                         player, bridge.originalWornItems)
-                if type(beforeState) ~= "table" or not applyWeightState(beforeState) then
+                local normalized = type(beforeState) == "table"
+                        and applyWeightState(beforeState)
+                -- A garment setter can fail transiently during an outfit
+                -- refresh. Retry once in this same bridge attempt so Mirage
+                -- can keep the last valid appearance without opening a frame
+                -- where detached clothes count at full inventory weight.
+                if type(beforeState) == "table" and not normalized then
+                    normalized = applyWeightState(beforeState)
+                end
+                if type(beforeState) ~= "table" or not normalized then
                     if type(beforeState) == "table" then
                         restoreWeightState(beforeState)
                     end

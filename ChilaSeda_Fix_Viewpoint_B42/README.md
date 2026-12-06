@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.200
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.201
+
+## Version 2.0.201 (local; Jill validation pending)
+
+- Retries physical clothing weight normalization once immediately when a setter fails transiently during a Mirage outfit refresh. A successful retry keeps the render bridge and last valid skin installed without restoring the temporary weight spike; persistent failures still close the bridge safely. No runtime diagnostics were added.
 
 ## Version 2.0.200 (local; Jill validation pending)
 
