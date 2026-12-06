@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.205
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.206
+
+## Version 2.0.206
+
+- Trust Viewpoint's current reticle-picked hoppable fence even when its IsoGridSquare differs from the ground square used to build the gardening menu. The native climb action now stays first for E in this layout too.
 
 ## Version 2.0.205
 

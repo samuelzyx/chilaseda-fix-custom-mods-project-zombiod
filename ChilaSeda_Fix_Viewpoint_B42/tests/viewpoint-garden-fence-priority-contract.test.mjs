@@ -14,10 +14,10 @@ const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const viewpointJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar";
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
-test("Viewpoint shows fence actions without exposing same-square ground actions behind the fence", () => {
+test("Viewpoint puts the reticle-picked fence action first when fence and ground squares differ", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-  assert.match(modInfo, /^modversion=2\.0\.205$/m);
+  assert.match(modInfo, /^modversion=2\.0\.206$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.ok(lua.includes('picked=" .. tostring(targetKind)'));
   assert.match(lua, /climb=first/);
@@ -47,14 +47,15 @@ test("Viewpoint shows fence actions without exposing same-square ground actions 
     const fixtureLines = [
       "local logs = {}",
       "print = function(message) table.insert(logs, tostring(message)) end",
-      "local square, otherSquare = {}, {}",
+      "local square, fenceSquare, otherSquare = {}, {}, {}",
       "local fence = {}",
       "local selected = fence",
       "local forceThumpable = false",
       "local forceCollectionFailure = false",
       "local player = { getPlayerNum = function() return 0 end }",
-      "function fence:getSquare() return square end",
+      "function fence:getSquare() return fenceSquare end",
       "function fence:isHoppable() return true end",
+      "assert(fenceSquare ~= square, \"fixture must reproduce a fence attached to a different square than the ground target\")",
       "getText = function(key) assert(key == \"ContextMenu_Climb_over\"); return \"Brincar cerca\" end",
       "ISWorldObjectContextMenu = { onClimbOverFence = function(objects, target, direction, playerNum)",
       "  ViewpointInteract.climbInvoked = objects[1] == fence and target == fence and playerNum == 0",
@@ -72,7 +73,8 @@ test("Viewpoint shows fence actions without exposing same-square ground actions 
       "ViewpointInteract = {",
       "  menu = function() return { hideAndChildren = function() end } end,",
       "  build = function(_, objects, targetSquare)",
-      "    assert(targetSquare == square, \"fence context must use the hovered square\")",
+      "    if objects[1] == fence then assert(targetSquare == fenceSquare, \"fence actions must use the fence square\")",
+      "    else assert(targetSquare == square, \"ground context must use the hovered square\") end",
       "    return true, { kind = objects[1] == fence and \"fence\" or \"other\" }",
       "  end,",
       "  state = function(object, objects)",
@@ -105,7 +107,7 @@ test("Viewpoint shows fence actions without exposing same-square ground actions 
       "local result = ViewpointGround.harvest(player, square)",
       "assert(pickedKind == 4, \"verified HOPPABLE target kind must be queried\")",
       "assert(#result.labels == 4 and result.labels[1] == \"Brincar cerca\" and result.labels[2] == \"Subir valla\"",
-      "  and result.labels[3] == \"Cavar surco con las manos\", \"fence climb must precede fence and tile options\")",
+      "  and result.labels[3] == \"Cavar surco con las manos\", \"fence climb must precede fence and tile options even when their squares differ\")",
       "assert(ViewpointInteract.actions[1].chilaSedaFencePrimary == true and ViewpointInteract.actions[1].first == true,",
       "  \"the native climb action must be marked as the primary action\")",
       "assert(ViewpointInteract.target.object == fence and ViewpointInteract.target.ground ~= true, \"menu target must remain the selected fence\")",

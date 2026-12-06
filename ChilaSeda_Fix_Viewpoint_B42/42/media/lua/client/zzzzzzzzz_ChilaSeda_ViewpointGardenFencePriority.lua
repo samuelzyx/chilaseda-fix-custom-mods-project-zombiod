@@ -38,8 +38,9 @@ local function cursorHoppableOn(square)
 	if not object then return nil, reason or "no-hoppable-target" end
 	local okHoppable, hoppable = pcall(function() return object:isHoppable() end)
 	if not okHoppable or hoppable ~= true then return nil, "picked-object-not-hoppable" end
-	local okSquare, targetSquare = pcall(function() return object:getSquare() end)
-	if not okSquare or targetSquare ~= square then return nil, "hoppable-target-on-another-square" end
+	-- Viewpoint picks the object under the screen reticle independently from the
+	-- floor square used to build the gardening menu. A fence can occupy an
+	-- adjacent square, so square equality would discard the actual reticle target.
 	return object, nil, targetKind
 end
 
