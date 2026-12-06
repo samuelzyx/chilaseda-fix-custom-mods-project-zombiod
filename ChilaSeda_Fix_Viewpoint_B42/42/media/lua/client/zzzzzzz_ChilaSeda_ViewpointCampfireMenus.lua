@@ -9,6 +9,7 @@ local MAX_TENT_TRACE_LINES = 16
 local tentTraceLines = 0
 local tracedFuelSections = {}
 local tracedFuelTooltips = {}
+local buildingGroundMenu = false
 
 local function trace(message)
     if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end
@@ -442,7 +443,7 @@ local function wrapWorldMenu()
     interaction.build = function(playerNum, worldobjects, square)
         local tentResult, tentDetail = includeTentGridObjects(worldobjects)
         local ok, context = original(playerNum, worldobjects, square)
-        if ok and context then addFireOptions(playerNum, context, worldobjects) end
+        if ok and context and not buildingGroundMenu then addFireOptions(playerNum, context, worldobjects) end
         if tentResult == "isolated" then
             traceTent("native-menu result=" .. tentResult .. " " .. tostring(tentDetail))
         elseif tentResult == "fallback-isolated" then
@@ -451,6 +452,25 @@ local function wrapWorldMenu()
         return ok, context
     end
     trace("world-hook result=installed")
+end
+
+local function wrapGroundMenu()
+    local ground = ViewpointGround
+    if type(ground) ~= "table" or type(ground.harvest) ~= "function" then
+        trace("world-hook result=fallback reason=ViewpointGround.harvest-unavailable")
+        return
+    end
+    if ground.chilaSedaCampfireGroundWrapped then return end
+    local original = ground.harvest
+    ground.harvest = function(player, square)
+        buildingGroundMenu = true
+        local ok, result = pcall(original, player, square)
+        buildingGroundMenu = false
+        if not ok then error(result) end
+        return result
+    end
+    ground.chilaSedaCampfireGroundWrapped = true
+    trace("world-hook result=installed target=ViewpointGround.harvest fire-options=excluded")
 end
 
 local function wrapFuelHeader()
@@ -561,6 +581,7 @@ local function wrapRowMenu()
 end
 
 wrapWorldMenu()
+wrapGroundMenu()
 wrapFuelHeader()
 wrapFuelTooltip()
 wrapRowMenu()

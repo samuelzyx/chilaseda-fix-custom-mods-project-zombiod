@@ -37,7 +37,7 @@ function assertNoDuplicateJsonKeys(json, file) {
 }
 
 test("Viewpoint water fill rows use concise labels and keep vanilla options intact", () => {
-  assert.match(modInfo, /^modversion=2\.0\.202$/m);
+  assert.match(modInfo, /^modversion=2\.0\.204$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(viewpointInfo, /^modversion=0\.1\.7$/m);
   assert.match(readme, /Llenar: item/);
@@ -75,7 +75,7 @@ test("Viewpoint water fill rows use concise labels and keep vanilla options inta
     const fixture = String.raw`
 local logs = {}
 print = function(message) table.insert(logs, tostring(message)) end
-local item = { getName = function() return "Cuenco (Vacío)" end }
+local item = { getName = function() return "Cuenco (VacÃ­o)" end }
 local waterList = { {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }
 local fillCalls = {}
 local vanillaFill = function(...) fillCalls[#fillCalls + 1] = { ... }; return true end
@@ -90,7 +90,7 @@ local fillAll = {
     iconTexture = "water-icon",
 }
 local fillOne = {
-    name = "Llenar: Cuenco (Vacío)", onSelect = vanillaFill, target = worldobjects,
+    name = "Llenar: Cuenco (VacÃ­o)", onSelect = vanillaFill, target = worldobjects,
     param1 = waterObject, param2 = nil, param3 = item, param4 = 0,
     iconTexture = "bowl-icon",
 }
@@ -124,7 +124,7 @@ local ok, result = ViewpointInteract.build(0, { waterObject }, "square")
 assert(ok and result == context and originalCalls == 1)
 assert(root.name == "Llenar", "the group should use the short vanilla fill verb")
 assert(fillAll.name == "Todos (10)", "the all action should avoid a repeated fill verb")
-assert(fillOne.name == "Cuenco (Vacío)", "item names should remain concise below the fill group")
+assert(fillOne.name == "Cuenco (VacÃ­o)", "item names should remain concise below the fill group")
 assert(root.iconTexture == "water-icon" and fillAll.iconTexture == "water-icon")
 assert(fillOne.iconTexture == "bowl-icon", "the container icon must remain unchanged")
 assert(fillAll.onSelect == vanillaFill and fillOne.onSelect == vanillaFill)

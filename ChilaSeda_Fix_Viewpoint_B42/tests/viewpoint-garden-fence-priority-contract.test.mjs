@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -17,9 +17,9 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Viewpoint shows fence actions without exposing same-square ground actions behind the fence", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-  assert.match(modInfo, /^modversion=2\.0\.202$/m);
+  assert.match(modInfo, /^modversion=2\.0\.204$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
-  assert.match(lua, /menu result=isolated target=hoppable-fence native=/);
+  assert.ok(lua.includes('picked=" .. tostring(targetKind)'));
   assert.match(lua, /MAX_TRACE_LINES, traceLines = 24, 0/);
   assert.ok(fs.existsSync(gameJar));
   assert.ok(fs.existsSync(viewpointJar));
@@ -49,12 +49,14 @@ test("Viewpoint shows fence actions without exposing same-square ground actions 
       "local square, otherSquare = {}, {}",
       "local fence = {}",
       "local selected = fence",
+      "local forceThumpable = false",
       "local player = { getPlayerNum = function() return 0 end }",
       "function fence:getSquare() return square end",
+      "function fence:isHoppable() return true end",
       "local pickedKind",
       "luajava = { bindClass = function(name)",
       "  assert(name == \"viewpoint.interact.MouseTargets\", \"unexpected Java target API\")",
-      "  return { HOPPABLE = 4, picked = function(kind) pickedKind = kind; return selected end }",
+      "  return { HOPPABLE = 4, THUMPABLE = 3, picked = function(kind) pickedKind = kind; if forceThumpable and kind == 4 then return nil end; return selected end }",
       "end }",
       "ViewpointInteractOrder = { sort = function(list)",
       "  table.sort(list, function(a, b) return a.first == true and b.first ~= true end)",
@@ -99,11 +101,16 @@ test("Viewpoint shows fence actions without exposing same-square ground actions 
       "assert(#result.labels == 1 and result.labels[1] == \"Subir valla\", \"only the native fence action may remain\")",
       "assert(ViewpointInteract.actions[1].chilaSedaFencePrimary == true, \"fence selection marker missing\")",
       "assert(ViewpointInteract.target.object == fence and ViewpointInteract.target.ground ~= true, \"menu target must remain the selected fence\")",
+      "forceThumpable = true",
+      "local lowerAim = ViewpointGround.harvest(player, square)",
+      "assert(pickedKind == 3 and #lowerAim.labels == 1 and lowerAim.labels[1] == \"Subir valla\",",
+      "  \"a picked same-square hoppable thumpable must retain the fence action when HOPPABLE misses\")",
+      "forceThumpable = false",
       "selected = { getSquare = function() return otherSquare end }",
       "local fallback = ViewpointGround.harvest(player, square)",
       "assert(#fallback.labels == 2 and fallback.labels[1] == \"Cavar surco con las manos\",",
       "  \"another square must not inject fence actions\")",
-      "assert(table.concat(logs, \"\\n\"):find(\"menu result=isolated target=hoppable%-fence native=1 omitted%-ground=2\"),",
+      "assert(table.concat(logs, \"\\n\"):find(\"menu result=isolated target=hoppable%-fence picked=HOPPABLE native=1 omitted%-ground=2\"),",
       "  \"selected fence and omitted ground actions must have a trace marker\")",
       "assert(#logs <= 24, \"trace must remain bounded\")",
       "print(\"Viewpoint fence/gardening priority fixture passed\")",

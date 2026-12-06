@@ -1,4 +1,15 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.202
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.204
+
+## Version 2.0.204
+
+- Ground-tile harvest menus no longer append nearby fire actions; fire actions remain attached to menus built for the fire object itself. Fence targeting accepts Viewpoint's picked thumpable only when it is a same-square hoppable object.
+- Viewpoint's nearby `Take all` and inventory footer actions use vanilla B42 icons with their translated labels on hover. The existing confirmed trash actions and callbacks remain intact.
+
+## Version 2.0.203 (local; Jill validation pending)
+
+- Reserves space inside each eligible nearby-container header before Viewpoint lays out its weight, `Tomar todo` button and item count. Own-inventory, locked and empty headers keep their original width, preventing the delete-button layout from shifting or overlapping unrelated header text. The bounded `[ChilaSeda_ViewpointNativeInventoryDelete]` trace includes the reserved header width and can be disabled with `ChilaSedaViewpointNativeInventoryDeleteTraceEnabled = false` after Jill confirms the row layout.
+
+## Version 2.0.202 (local; Jill validation pending)
 
 ## Version 2.0.202 (local; Jill validation pending)
 

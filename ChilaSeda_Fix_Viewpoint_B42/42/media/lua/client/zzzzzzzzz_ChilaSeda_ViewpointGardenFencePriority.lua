@@ -22,14 +22,25 @@ local function cursorHoppableOn(square)
 	end
 	local okClass, mouseTargets = pcall(luajava.bindClass, "viewpoint.interact.MouseTargets")
 	if not okClass or not mouseTargets then return nil, "MouseTargets-bind-failed" end
-	local okKind, kind = pcall(function() return mouseTargets.HOPPABLE end)
-	if not okKind or type(kind) ~= "number" then return nil, "HOPPABLE-constant-unavailable" end
-	local okPick, object = pcall(function() return mouseTargets.picked(kind) end)
-	if not okPick then return nil, "hoppable-pick-failed" end
-	if not object then return nil, "no-hoppable-target" end
+	local function pick(kindName)
+		local okKind, kind = pcall(function() return mouseTargets[kindName] end)
+		if not okKind or type(kind) ~= "number" then return nil, kindName .. "-constant-unavailable" end
+		local okPick, object = pcall(function() return mouseTargets.picked(kind) end)
+		if not okPick then return nil, string.lower(kindName) .. "-pick-failed" end
+		return object, nil
+	end
+	local object, reason = pick("HOPPABLE")
+	local targetKind = "HOPPABLE"
+	if not object then
+		object, reason = pick("THUMPABLE")
+		targetKind = "THUMPABLE"
+	end
+	if not object then return nil, reason or "no-hoppable-target" end
+	local okHoppable, hoppable = pcall(function() return object:isHoppable() end)
+	if not okHoppable or hoppable ~= true then return nil, "picked-object-not-hoppable" end
 	local okSquare, targetSquare = pcall(function() return object:getSquare() end)
 	if not okSquare or targetSquare ~= square then return nil, "hoppable-target-on-another-square" end
-	return object, nil
+	return object, nil, targetKind
 end
 
 local function collectVanillaFenceActions(player, object)
@@ -120,7 +131,7 @@ local function install()
 
 	local originalHarvest = ViewpointGround.harvest
 	ViewpointGround.harvest = function(player, square)
-		local fence, reason = cursorHoppableOn(square)
+		local fence, reason, targetKind = cursorHoppableOn(square)
 		if not fence then
 			fallback(reason)
 			return originalHarvest(player, square)
@@ -147,7 +158,7 @@ local function install()
 					if okIcon and icon then thing = icon end
 				end
 				ViewpointInteract.target = { square = square, object = fence }
-				trace("menu result=isolated target=hoppable-fence native=" .. tostring(#actions)
+				trace("menu result=isolated target=hoppable-fence picked=" .. tostring(targetKind) .. " native=" .. tostring(#actions)
 					.. " omitted-ground=" .. tostring(groundCount), "isolated:" .. tostring(fence))
 			end
 			return originalFinish(list, title, seen, thing)

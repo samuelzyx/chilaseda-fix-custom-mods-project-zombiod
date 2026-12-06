@@ -21,7 +21,7 @@ local style = rawget(_G, "ViewpointInvStyle")
 local data = rawget(_G, "ViewpointInvData")
 
 if not grid or type(grid.footer) ~= "function"
-        or not screen or type(screen.click) ~= "function"
+        or not screen or type(screen.click) ~= "function" or type(screen.track) ~= "function"
         or not style or type(style.button) ~= "function" or type(style.rect) ~= "function"
         or type(style.fit) ~= "function" or type(style.text) ~= "function"
         or type(style.weight) ~= "function" or type(style.icon) ~= "function"
@@ -37,6 +37,17 @@ local trashIcon
 local iconOk, iconTexture = pcall(getTexture, "media/ui/trashIcon.png")
 if iconOk then trashIcon = iconTexture end
 trace("trash-icon", trashIcon and "ready" or "fallback", 0, "media/ui/trashIcon.png")
+
+local function loadIcon(path)
+    local ok, texture = pcall(getTexture, path)
+    return ok and texture or nil
+end
+
+local buttonIcons = {
+    take = loadIcon("media/ui/inventoryPanes/TakeSameTypeOneContainer.png"),
+    send = loadIcon("media/ui/inventoryPanes/TransferSameTypeOneContainer.png"),
+    clear = loadIcon("media/ui/inventoryPanes/Button_Close.png"),
+}
 
 local function deleteApi()
     local helper = rawget(_G, "ChilaSedaConfirmItemDelete")
@@ -54,6 +65,7 @@ local function deleteLabel()
 end
 
 local function addHit(target, x, y, w, h)
+    target.x, target.y, target.w, target.h = x, y, w, h
     table.insert(target.grid.hits, { x = x, y = y, w = w, h = h, target = target })
 end
 
@@ -64,21 +76,16 @@ if type(originalHeader) == "function" and type(style.textRight) == "function" th
         local label = getText("UI_ChilaSeda_DeleteAllContainer_Button")
         if not label or label == "UI_ChilaSeda_DeleteAllContainer_Button" then label = "Borrar todo" end
         local m = self.m
+        local eligible = not section.mine and not section.locked
+            and type(section.stacks) == "table" and #section.stacks > 0
         local buttonWidth = trashIcon and m.header
             or getTextManager():MeasureStringX(UIFont.Small, label) + m.pad * 2
-        local textRight = style.textRight
-        local textRightCalls = 0
-        style.textRight = function(target, text, right, textY, color, ...)
-            textRightCalls = textRightCalls + 1
-            if textRightCalls == 1 then right = right - buttonWidth - m.pad end
-            return textRight(target, text, right, textY, color, ...)
-        end
-        local results = { pcall(originalHeader, self, ui, section, shown, x, y, w, view, ...) }
-        style.textRight = textRight
+        local headerWidth = eligible and (w - buttonWidth - m.pad) or w
+        local results = { pcall(originalHeader, self, ui, section, shown,
+            x, y, headerWidth, view, ...) }
         if not results[1] then error(results[2]) end
 
-        if section.mine or section.locked or type(section.stacks) ~= "table"
-                or #section.stacks == 0 then
+        if not eligible then
             return unpack(results, 2)
         end
         local takeAllHit
@@ -94,12 +101,27 @@ if type(originalHeader) == "function" and type(style.textRight) == "function" th
             trace("header", "fallback", 0, "take-all-hit-not-found")
             return unpack(results, 2)
         end
+        takeAllHit.target.x, takeAllHit.target.y = takeAllHit.x, takeAllHit.y
+        takeAllHit.target.w, takeAllHit.target.h = takeAllHit.w, takeAllHit.h
 
         local xButton = x + w - m.pad - buttonWidth
         local buttonY, buttonH = takeAllHit.y, takeAllHit.h
+        local takeAllLabel = getText("IGUI_invpage_Loot_all")
         local over = view and view.hover and view.hover.kind == DELETE_ALL_KIND
             and view.hover.section == section
         local off = deleteApi() == nil
+        local takeOver = view and view.hover and view.hover.kind == "takeAll"
+            and view.hover.section == section
+        style.button(ui, m, takeAllHit.x, takeAllHit.y, takeAllHit.w, takeAllHit.h,
+            buttonIcons.take and "" or takeAllLabel, takeOver, false, true)
+        if buttonIcons.take then
+            local size = math.max(1, math.min(takeAllHit.h - m.pad * 2, m.font * 2))
+            style.icon(ui, buttonIcons.take, takeAllHit.x + math.floor((takeAllHit.w - size) / 2),
+                takeAllHit.y + math.floor((takeAllHit.h - size) / 2), size, takeOver and 1 or 0.9)
+            takeAllHit.target.label = takeAllLabel
+        else
+            trace("take-all-icon", "fallback", 0, "vanilla-take-icon-unavailable")
+        end
         style.button(ui, m, xButton, buttonY, buttonWidth, buttonH,
             trashIcon and "" or label, over, off, false)
         if trashIcon then
@@ -109,11 +131,28 @@ if type(originalHeader) == "function" and type(style.textRight) == "function" th
         end
         addHit({ grid = self, kind = DELETE_ALL_KIND, section = section, label = label },
             xButton, buttonY, buttonWidth, buttonH)
-        trace("header", off and "disabled" or "ready", #section.stacks, "nearby-container")
+        trace("header", off and "disabled" or "ready", #section.stacks,
+            "nearby-container layout=reserved header-width=" .. tostring(headerWidth))
         return unpack(results, 2)
     end
 else
     trace("header", "fallback", 0, "header-or-layout-api-unavailable")
+end
+
+local originalTrack = screen.track
+screen.track = function(self, ...)
+    local result = originalTrack(self, ...)
+    local hover = self.hover
+    if hover and (hover.kind == "takeAll" or hover.kind == DELETE_ALL_KIND
+            or hover.kind == "sendSelected" or hover.kind == DELETE_KIND
+            or hover.kind == "clearSelected") and hover.y then
+        local m = self.m
+        self.pointer = {
+            x = hover.x + math.floor(hover.w / 2),
+            y = hover.y - ((m and m.font or 14) * 2 + (m and m.pad or 4) * 2 + 20),
+        }
+    end
+    return result
 end
 
 local originalFooter = grid.footer
@@ -136,17 +175,25 @@ grid.footer = function(self, ui, view, chosen, y)
 
     local apiReady = deleteApi() ~= nil
     local buttons = {
-        { kind = "sendSelected", label = getText(self.mine and "ContextMenu_Drop" or "ContextMenu_Grab"), strong = true },
-        { kind = DELETE_KIND, label = deleteLabel(), off = selectedCount == 0 or not apiReady },
-        { kind = "clearSelected", label = getText("UI_chat_Clear") },
+        { kind = "sendSelected", label = getText(self.mine and "ContextMenu_Drop" or "ContextMenu_Grab"),
+            icon = self.mine and buttonIcons.send or buttonIcons.take, strong = true },
+        { kind = DELETE_KIND, label = deleteLabel(), icon = trashIcon, off = selectedCount == 0 or not apiReady },
+        { kind = "clearSelected", label = getText("UI_chat_Clear"), icon = buttonIcons.clear },
     }
     for _, button in ipairs(buttons) do
-        local width = getTextManager():MeasureStringX(UIFont.Small, button.label) + m.pad * 2
+        local width = button.icon and math.max(h - 2, m.font + m.pad * 2)
+            or getTextManager():MeasureStringX(UIFont.Small, button.label) + m.pad * 2
         local xButton = right - width
         local over = view and view.hover and view.hover.kind == button.kind and view.hover.grid == self
-        style.button(ui, m, xButton, y + 2, width, h - 4, button.label,
+        style.button(ui, m, xButton, y + 2, width, h - 4, button.icon and "" or button.label,
             over, button.off or false, button.strong or false)
-        addHit({ grid = self, kind = button.kind }, xButton, y + 2, width, h - 4)
+        if button.icon then
+            local size = math.max(1, math.min(h - m.pad * 3, m.font + m.pad))
+            style.icon(ui, button.icon, xButton + math.floor((width - size) / 2),
+                y + 2 + math.floor((h - 4 - size) / 2), size,
+                button.off and 0.45 or over and 1 or 0.9)
+        end
+        addHit({ grid = self, kind = button.kind, label = button.label }, xButton, y + 2, width, h - 4)
         right = xButton - m.pad
     end
 

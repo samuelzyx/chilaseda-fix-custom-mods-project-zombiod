@@ -25,6 +25,7 @@ const viewpointGrid = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvG
 const viewpointInput = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvInput.lua"), "utf8");
 const viewpointPad = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvPad.lua"), "utf8");
 const viewpointStyle = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvStyle.lua"), "utf8");
+const gameUi = "J:/SteamLibrary/steamapps/common/ProjectZomboid/media/ui";
 
 test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit paths", () => {
   assert.match(viewpointModInfo, /^modversion=0\.1\.7$/m);
@@ -44,6 +45,16 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(lua, /style\.button\(ui, m, xButton, buttonY, buttonWidth, buttonH,[\s\S]*?trashIcon and "" or label, over, off, false\)/);
   assert.match(lua, /style\.icon\(ui, trashIcon,[\s\S]*?iconSize/);
   assert.match(lua, /section = section, label = label/);
+  assert.match(lua, /takeAllHit\.target\.label = takeAllLabel/);
+  assert.match(lua, /addHit\(\{ grid = self, kind = button\.kind, label = button\.label \}/);
+  assert.match(lua, /TakeSameTypeOneContainer\.png/);
+  assert.match(lua, /TransferSameTypeOneContainer\.png/);
+  assert.match(lua, /Button_Close\.png/);
+  for (const icon of ["inventoryPanes/TakeSameTypeOneContainer.png",
+    "inventoryPanes/TransferSameTypeOneContainer.png", "inventoryPanes/Button_Close.png",
+    "cursor_normal.png"]) {
+    assert.ok(fs.existsSync(path.join(gameUi, icon)), `missing vanilla icon: ${icon}`);
+  }
   assert.match(viewpointStyle, /function S\.button\([\s\S]*?S\.softEdge\([\s\S]*?S\.textCentre\([\s\S]*?S\.bright[\s\S]*?S\.muted[\s\S]*?end/s);
   assert.match(viewpointPad, /\{ hits = self\.inventory\.hits, grid = self\.inventory \}/);
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
@@ -51,7 +62,8 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
   assert.match(lua, /chilaSedaDeleteSelected/);
   assert.match(lua, /TRACE_LIMIT = 24/);
-  assert.match(readme, /^## Version \d+\.\d+\.\d+ \(Jill validation confirmed; GitHub release pending\)$/m);
+  assert.match(readme, /^## Version 2\.0\.204$/m);
+  assert.match(readme, /Reserves space inside each eligible nearby-container header/);
 });
 
 test("the native footer adds a selected-item delete button and safely routes confirmation", () => {
@@ -68,8 +80,8 @@ test("the native footer adds a selected-item delete button and safely routes con
     );
     execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
 
-    const fixture = String.raw`
-local logs, buttons, textRightPositions, icons = {}, {}, {}, {}
+const fixture = String.raw`
+local logs, buttons, textRightPositions, icons, headerWidths = {}, {}, {}, {}, {}
 print = function(message) logs[#logs + 1] = tostring(message) end
 UIFont = { Small = "small" }
 local translations = {
@@ -134,17 +146,23 @@ local originalFooterCalls, originalClickCalls = 0, 0
 ViewpointInvGrid = {
   footer = function() originalFooterCalls = originalFooterCalls + 1 end,
   header = function(self, ui, section, shown, x, y, w, view)
-    ViewpointInvStyle.textRight(ui, "50 / 80", x + w - 4, y, ViewpointInvStyle.muted)
-    ViewpointInvStyle.textRight(ui, "2 objetos", 160, y, ViewpointInvStyle.muted)
+    headerWidths[#headerWidths + 1] = w
+    local right = x + w - self.m.pad
+    local weight = "50 / 80"
+    ViewpointInvStyle.textRight(ui, weight, right, y, ViewpointInvStyle.muted)
+    right = right - getTextManager():MeasureStringX(UIFont.Small, weight) - self.m.pad * 2
     local takeWidth = getTextManager():MeasureStringX(UIFont.Small, "Tomar todo") + self.m.pad * 2
-    local takeX = 200
+    local takeX = right - takeWidth
     buttons[#buttons + 1] = { x = takeX, y = y + 2, w = takeWidth, h = self.m.header - 4, label = "Tomar todo" }
     table.insert(self.hits, { x = takeX, y = y + 2, w = takeWidth, h = self.m.header - 4,
       target = { kind = "takeAll", section = section } })
+    right = takeX - self.m.pad
+    ViewpointInvStyle.textRight(ui, "2 objetos", right, y, ViewpointInvStyle.muted)
   end,
 }
 ViewpointInvScreen = {
   click = function() originalClickCalls = originalClickCalls + 1 end,
+  track = function(self) self.hint = self.hover and self.hover.label; return "tracked" end,
 }
 local apiCalls = {}
 ChilaSedaConfirmItemDelete = {
@@ -160,13 +178,19 @@ local view = { hover = nil }
 local screen = { selected = { [container] = { itemA = true } } }
 contractStage = "footer-render"
 ViewpointInvGrid.footer(mainGrid, {}, view, mainGrid.selectedStacks, 200)
+local footerLabels = {}
+for _, hit in ipairs(mainGrid.hits) do
+  if hit.target.label then footerLabels[#footerLabels + 1] = { x = hit.x, label = hit.target.label } end
+end
+table.sort(footerLabels, function(a, b) return a.x < b.x end)
 local labels = {}
-for _, button in ipairs(buttons) do labels[#labels + 1] = button.label end
-table.sort(buttons, function(a, b) return a.x < b.x end)
-labels = {}
-for _, button in ipairs(buttons) do labels[#labels + 1] = button.label end
+for _, hit in ipairs(footerLabels) do labels[#labels + 1] = hit.label end
 assert(labels[1] == "Limpiar" and labels[2] == "Eliminar" and labels[3] == "Soltar",
   "Delete must sit between Clear and Drop in the native inventory footer")
+assert(#icons == 3 and icons[1].texture.path == "media/ui/inventoryPanes/TransferSameTypeOneContainer.png"
+    and icons[2].texture.path == "media/ui/trashIcon.png"
+    and icons[3].texture.path == "media/ui/inventoryPanes/Button_Close.png",
+  "the footer must draw native transfer, delete and clear icons in action order")
 local deleteHit
 for _, hit in ipairs(mainGrid.hits) do
   if hit.target.kind == "chilaSedaDeleteSelected" then deleteHit = hit.target end
@@ -193,8 +217,12 @@ nearbyGrid.selectedStacks = { selectedStack }
 buttons = {}
 nearbyGrid.hits = {}
 ViewpointInvGrid.footer(nearbyGrid, {}, view, nearbyGrid.selectedStacks, 200)
-table.sort(buttons, function(a, b) return a.x < b.x end)
-assert(buttons[1].label == "Limpiar" and buttons[2].label == "Eliminar" and buttons[3].label == "Grab",
+local nearbyLabels = {}
+for _, hit in ipairs(nearbyGrid.hits) do
+  if hit.target.label then nearbyLabels[#nearbyLabels + 1] = { x = hit.x, label = hit.target.label } end
+end
+table.sort(nearbyLabels, function(a, b) return a.x < b.x end)
+assert(nearbyLabels[1].label == "Limpiar" and nearbyLabels[2].label == "Eliminar" and nearbyLabels[3].label == "Grab",
   "Delete must also appear between Clear and Grab in the nearby-container footer")
 deleteHit = nil
 for _, hit in ipairs(nearbyGrid.hits) do
@@ -232,15 +260,28 @@ end
 assert(deleteAllButton and deleteAllButton.api == "native" and not deleteAllButton.strong
     and not deleteAllButton.off,
   "nearby headers should render the unlabeled delete icon with the regular native Viewpoint button style")
-assert(#icons == 1 and icons[1].texture.path == "media/ui/trashIcon.png" and icons[1].size > 0,
-  "nearby Borrar todo should draw the verified Build 42 trash icon")
+assert(#icons == 2 and icons[1].texture.path == "media/ui/inventoryPanes/TakeSameTypeOneContainer.png"
+    and icons[2].texture.path == "media/ui/trashIcon.png" and icons[1].size > 0 and icons[2].size > 0,
+  "nearby take-all and delete-all buttons should draw their expected icons count=" .. tostring(#icons)
+    .. " first=" .. tostring(icons[1] and icons[1].texture.path)
+    .. " second=" .. tostring(icons[2] and icons[2].texture.path))
 assert(deleteAllHit and takeAllHit and deleteAllHit.x > takeAllHit.x
     and deleteAllHit.x + deleteAllHit.w == 316,
   "Borrar todo must sit at the far right of the same nearby-container header row")
 assert(deleteAllHit.target.label == "Borrar todo" and deleteAllHit.w == nearbyGrid.m.header,
   "the icon hitbox must retain the translated hover hint and use a compact square target")
-assert(textRightPositions[1].right == 280 and textRightPositions[2].right == 160,
-  "the nearby weight moves left for Borrar todo while the item count remains in place")
+assert(takeAllHit.target.label == "Tomar todo",
+  "the take-all icon hitbox must retain its native translated tooltip label")
+ViewpointInvScreen.track(screen)
+local takeAllHitTarget = takeAllHit.target
+screen.hover = takeAllHitTarget
+assert(ViewpointInvScreen.track(screen) == "tracked" and screen.hint == "Tomar todo"
+    and screen.pointer.y < takeAllHitTarget.y,
+  "icon hover text must retain its label and anchor above the header row")
+screen.hover = nil
+assert(headerWidths[1] == 284 and textRightPositions[1].right == 280
+    and textRightPositions[2].right < takeAllHit.x,
+  "nearby headers must reserve button space before laying out weight, take-all, and item count")
 screen.selected = { [container] = { itemA = true } }
 local beforeDeleteAllSelection = screen.selected
 contractStage = "delete-all-click"
@@ -254,6 +295,8 @@ assert(screen.selected ~= beforeDeleteAllSelection,
 buttons = {}
 ViewpointInvGrid.header(mainGrid, {}, { mine=true, locked=false, stacks={ selectedStack } },
   { selectedStack }, 0, 100, 320, view)
+assert(headerWidths[#headerWidths] == 320,
+  "own-inventory headers must keep their full width when no delete-all button is rendered")
 for _, button in ipairs(buttons) do
   assert(button.label ~= "Borrar todo", "own inventory must not expose the nearby delete-all action")
 end
@@ -277,7 +320,7 @@ buttons = {}
 mainGrid.hits = {}
 ViewpointInvGrid.footer(mainGrid, {}, view, mainGrid.selectedStacks, 200)
 local emptyButton
-for _, button in ipairs(buttons) do if button.label == "Eliminar" then emptyButton = button end end
+for _, button in ipairs(buttons) do if button.off then emptyButton = button end end
 assert(emptyButton and emptyButton.off, "Delete must be disabled without selected items")
 local emptyHit
 for _, hit in ipairs(mainGrid.hits) do
@@ -295,7 +338,7 @@ buttons = {}
 mainGrid.hits = {}
 ViewpointInvGrid.footer(mainGrid, {}, view, mainGrid.selectedStacks, 200)
 emptyButton = nil
-for _, button in ipairs(buttons) do if button.label == "Eliminar" then emptyButton = button end end
+for _, button in ipairs(buttons) do if button.off then emptyButton = button end end
 assert(emptyButton and emptyButton.off, "Delete must be disabled when the confirmation API is unavailable")
 ViewpointInvScreen.click(screen, deleteHit)
 contractStage = "missing-api-clicked"
@@ -309,7 +352,7 @@ buttons = {}
 nearbyGrid.hits = {}
 ViewpointInvGrid.footer(nearbyGrid, {}, view, nearbyGrid.selectedStacks, 200)
 local nearbyEmptyButton
-for _, button in ipairs(buttons) do if button.label == "Eliminar" then nearbyEmptyButton = button end end
+for _, button in ipairs(buttons) do if button.off then nearbyEmptyButton = button end end
 contractStage = "nearby-empty-footer-rendered"
 assert(nearbyEmptyButton and nearbyEmptyButton.off, "nearby Delete must be disabled without selected items")
 assert(originalFooterCalls == 0, "both native inventory footers must use the selected-item footer")
