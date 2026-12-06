@@ -4,7 +4,6 @@ local MAX_TRACE_LINES, traceLines = 24, 0
 local traced = {}
 
 local function trace(message, key)
-    if ChilaSedaDiagnosticTraceFocusMode == true then return end
 	if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end
 	if key and traced[key] then return end
 	if key then traced[key] = true end
@@ -91,6 +90,35 @@ local function nativeFenceClimbAction(player, fence)
 	}, nil
 end
 
+local function harvestGroundWithNativeClimbFirst(originalHarvest, player, square)
+	local originalFinish = ViewpointInteract.finish
+	local promoted = nil
+	ViewpointInteract.finish = function(list, title, seen, thing)
+		local climb = ISWorldObjectContextMenu
+			and ISWorldObjectContextMenu.onClimbOverFence or nil
+		for _, action in ipairs(list or {}) do
+			if climb and action.fn == climb then
+				action.first = true
+				action.chilaSedaFencePrimary = true
+				promoted = action
+				break
+			end
+		end
+		if promoted then
+			local args = promoted.args
+			local fence = type(args) == "table" and args[2] or nil
+			ViewpointInteract.target = { square = square, object = fence }
+			trace("menu result=prioritized target=native-fence-action climb=first fallback=ground-list",
+				"ground-native-climb:" .. tostring(fence))
+		end
+		return originalFinish(list, title, seen, thing)
+	end
+	local ok, result = pcall(originalHarvest, player, square)
+	ViewpointInteract.finish = originalFinish
+	if not ok then error(result) end
+	return result
+end
+
 local function addVanillaFenceRightClick(playerNum, context, worldobjects, test)
 	if test or type(context) ~= "table" or type(context.addOptionOnTop) ~= "function"
 		or type(ISWorldObjectContextMenu) ~= "table"
@@ -101,24 +129,29 @@ local function addVanillaFenceRightClick(playerNum, context, worldobjects, test)
 	local okPlayer, player = pcall(getSpecificPlayer, playerNum)
 	if not okPlayer or not player then return end
 	for _, object in ipairs(worldobjects or {}) do
-		local okHoppable, hoppable = pcall(function() return object:isHoppable() end)
-		local okCanClimb, canClimb = pcall(function() return object:canClimbOver(player) end)
-		if okHoppable and hoppable == true and okCanClimb and canClimb == true then
-			for _, option in ipairs(context.options or {}) do
-				if option.onSelect == ISWorldObjectContextMenu.onClimbOverFence
-					and option.param1 == object then
-					return
+		local okHoppableMethod, hoppableMethod = pcall(function() return object.isHoppable end)
+		local okCanClimbMethod, canClimbMethod = pcall(function() return object.canClimbOver end)
+		if okHoppableMethod and type(hoppableMethod) == "function"
+			and okCanClimbMethod and type(canClimbMethod) == "function" then
+			local okHoppable, hoppable = pcall(hoppableMethod, object)
+			local okCanClimb, canClimb = pcall(canClimbMethod, object, player)
+			if okHoppable and hoppable == true and okCanClimb and canClimb == true then
+				for _, option in ipairs(context.options or {}) do
+					if option.onSelect == ISWorldObjectContextMenu.onClimbOverFence
+						and option.param1 == object then
+						return
+					end
 				end
+				local okLabel, label = pcall(getText, "ContextMenu_Climb_over")
+				if not okLabel or type(label) ~= "string" or label == "" then return end
+				local okAdd = pcall(context.addOptionOnTop, context, label, worldobjects,
+					ISWorldObjectContextMenu.onClimbOverFence, object, nil, playerNum)
+				if okAdd then
+					trace("menu result=added target=hoppable-fence right-click=vanilla-climb callback=vanilla",
+						"right-click:" .. tostring(object))
+				end
+				return
 			end
-			local okLabel, label = pcall(getText, "ContextMenu_Climb_over")
-			if not okLabel or type(label) ~= "string" or label == "" then return end
-			local okAdd = pcall(context.addOptionOnTop, context, label, worldobjects,
-				ISWorldObjectContextMenu.onClimbOverFence, object, nil, playerNum)
-			if okAdd then
-				trace("menu result=added target=hoppable-fence right-click=vanilla-climb callback=vanilla",
-					"right-click:" .. tostring(object))
-			end
-			return
 		end
 	end
 end
@@ -157,7 +190,7 @@ local function install()
 		local fence, reason, targetKind = cursorHoppableOn(square)
 		if not fence then
 			fallback(reason)
-			return originalHarvest(player, square)
+			return harvestGroundWithNativeClimbFirst(originalHarvest, player, square)
 		end
 
 		local climbAction, climbReason = nativeFenceClimbAction(player, fence)

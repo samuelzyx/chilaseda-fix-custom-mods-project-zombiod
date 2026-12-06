@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.208
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.209
+
+## Version 2.0.209
+
+- Prioritizes the native fence climb action ahead of digging when Viewpoint's ground menu already includes it. Skips nearby objects without fence methods to avoid Lua errors during menu construction.
 
 ## Version 2.0.208
 

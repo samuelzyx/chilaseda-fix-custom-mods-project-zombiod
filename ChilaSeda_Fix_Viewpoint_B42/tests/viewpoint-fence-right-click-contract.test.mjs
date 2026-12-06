@@ -16,7 +16,7 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("right-click offers vanilla fence climbing before gardening and dismantle options", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-  assert.match(modInfo, /^modversion=2\.0\.208$/m);
+  assert.match(modInfo, /^modversion=2\.0\.209$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(lua, /ContextMenu_Climb_over/);
   assert.match(lua, /onClimbOverFence/);
@@ -90,6 +90,15 @@ local duplicateContext = { options = {
 function duplicateContext:addOptionOnTop(name) self.options[#self.options + 1] = name end
 callback(0, duplicateContext, { fence }, false)
 assert(#duplicateContext.options == 1, "existing vanilla climb option must not be duplicated")
+
+local unrelatedContext = { options = {} }
+function unrelatedContext:addOptionOnTop(name, target, onSelect, param1, param2, param3)
+  self.options[1] = { name = name, target = target, onSelect = onSelect,
+    param1 = param1, param2 = param2, param3 = param3 }
+end
+callback(0, unrelatedContext, { {}, fence }, false)
+assert(unrelatedContext.options[1] and unrelatedContext.options[1].name == "Pasar por encima",
+  "nearby world objects without fence methods must be skipped without raising a Lua error")
 
 callback(0, blockedContext, { other }, false)
 assert(#logs <= 24, "fence traces must remain bounded")

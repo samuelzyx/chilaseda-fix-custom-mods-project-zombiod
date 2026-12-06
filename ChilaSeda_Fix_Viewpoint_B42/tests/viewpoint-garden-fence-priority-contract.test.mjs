@@ -17,7 +17,7 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Viewpoint puts the reticle-picked fence action first when fence and ground squares differ", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-  assert.match(modInfo, /^modversion=2\.0\.208$/m);
+  assert.match(modInfo, /^modversion=2\.0\.209$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.ok(lua.includes('picked=" .. tostring(targetKind)'));
   assert.match(lua, /climb=first/);
@@ -46,12 +46,14 @@ test("Viewpoint puts the reticle-picked fence action first when fence and ground
 
     const fixtureLines = [
       "local logs = {}",
+      "ChilaSedaDiagnosticTraceFocusMode = true",
       "print = function(message) table.insert(logs, tostring(message)) end",
       "local square, fenceSquare, otherSquare = {}, {}, {}",
       "local fence = {}",
       "local selected = fence",
       "local forceThumpable = false",
       "local forceCollectionFailure = false",
+      "local includeGroundClimb = false",
       "local player = { getPlayerNum = function() return 0 end }",
       "function fence:getSquare() return fenceSquare end",
       "function fence:isHoppable() return true end",
@@ -87,6 +89,7 @@ test("Viewpoint puts the reticle-picked fence action first when fence and ground
       "  end,",
       "  label = function(action) return action.name end,",
       "  finish = function(list, title)",
+      "    table.sort(list, function(a, b) if a.first ~= b.first then return a.first == true end return false end)",
       "    ViewpointInteract.actions = list",
       "    local labels = {}",
       "    for index, action in ipairs(list) do labels[index] = action.name end",
@@ -97,10 +100,10 @@ test("Viewpoint puts the reticle-picked fence action first when fence and ground
       "ViewpointGround = { harvest = function(_, targetSquare)",
       "  assert(targetSquare == square, \"original ground result must be preserved\")",
       "  ViewpointInteract.target = { square = targetSquare, ground = true }",
-      "  return ViewpointInteract.finish({",
-      "    { name = \"Cavar surco con las manos\", enabled = true },",
-      "    { name = \"Quitar hierba\", enabled = true },",
-      "  }, \"JARDINERIA\", 2, \"ground-icon\")",
+      "  local actions = { { name = \"Cavar surco con las manos\", enabled = true } }",
+      "  if includeGroundClimb then table.insert(actions, { name = \"Pasar por encima\", fn = ISWorldObjectContextMenu.onClimbOverFence, args = { {}, fence, nil, 0, n = 4 }, enabled = true }) end",
+      "  table.insert(actions, { name = \"Quitar hierba\", enabled = true })",
+      "  return ViewpointInteract.finish(actions, \"JARDINERIA\", #actions, \"ground-icon\")",
       "end }",
     ];
     const postlude = [
@@ -129,6 +132,13 @@ test("Viewpoint puts the reticle-picked fence action first when fence and ground
       "forceCollectionFailure = false",
       "forceThumpable = false",
       "selected = { getSquare = function() return otherSquare end }",
+      "includeGroundClimb = true",
+      "local nativeGroundList = ViewpointGround.harvest(player, square)",
+      "assert(nativeGroundList.labels[1] == \"Pasar por encima\" and nativeGroundList.labels[2] == \"Cavar surco con las manos\",",
+      "  \"when the native ground list already contains fence climbing, it must be promoted ahead of digging\")",
+      "includeGroundClimb = false",
+      "forceCollectionFailure = false",
+      "forceThumpable = false",
       "local fallback = ViewpointGround.harvest(player, square)",
       "assert(#fallback.labels == 2 and fallback.labels[1] == \"Cavar surco con las manos\",",
       "  \"another square must not inject fence actions\")",
