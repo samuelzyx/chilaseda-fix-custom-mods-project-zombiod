@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.209
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.210
+
+## Version 2.0.210 (local diagnostic build)
+
+- Temporarily enables up to 48 Mirage snapshot, capture and render-bridge trace lines to diagnose the remaining visual skin flicker during clothing changes. Disable the trace after reviewing one Jill clothing change.
 
 ## Version 2.0.209
 

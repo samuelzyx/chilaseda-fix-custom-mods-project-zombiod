@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -47,8 +47,8 @@ test("normal Viewpoint render retains the last Mirage snapshot until replacement
     path.join(modRoot, "42/media/lua/shared/ChilaSeda_DiagnosticTraceFocus_B42.lua"),
     "utf8",
   );
-  assert.match(traceConfig, /ChilaSedaViewpointMirageTraceEnabled = false/);
-  assert.match(traceConfig, /Set true temporarily to collect up to 48 Mirage startup\/bridge trace lines/);
+  assert.match(traceConfig, /ChilaSedaViewpointMirageTraceEnabled = true/);
+  assert.match(traceConfig, /Turn off after capturing one clothing change and reviewing its render handoff/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-mirage-continuity-"));
