@@ -14,13 +14,14 @@ const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
-test("Mirage render bridge preserves physical inventory weight and restores item weights", () => {
+test("Mirage render bridge preserves physical weight without mutating clothing", () => {
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
   const lua = fs.readFileSync(luaPath, "utf8");
   assert.match(modInfo, /^loadModAfter=.*MirageWardrobe42/m);
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
-  assert.match(lua, /getEquippedWeight/);
-  assert.match(lua, /adjustedActualWeight/);
+  assert.match(lua, /ChilaSedaViewpointMiragePhysicalWornJ/);
+  assert.match(lua, /player\.isEquippedClothing/);
+  assert.match(lua, /activeIdentityBridges/);
   assert.match(lua, /core\.endAppearanceRenderBridges = function/);
   assert.doesNotMatch(lua, /wardrobeTrace|traceWardrobe|ChilaSeda_MirageWardrobeTrace/);
 
@@ -34,10 +35,67 @@ test("Mirage render bridge preserves physical inventory weight and restores item
   assert.match(inventoryApis, /getEquippedWeight\(\)/);
   assert.match(inventoryApis, /getContentsWeight\(\)/);
   assert.match(inventoryApis, /setActualWeight\(float\)/);
+  const characterApis = execFileSync(
+    path.join(jdkBin, "javap.exe"),
+    ["-classpath", gameJar, "-p", "zombie.characters.IsoGameCharacter"],
+    { encoding: "utf8" },
+  );
+  assert.match(characterApis, /public boolean isEquippedClothing\(zombie\.inventory\.InventoryItem\);/);
+  const bridgeSource = fs.readFileSync(
+    path.join(modRoot, "Source/chilaseda/viewpointhalo/MiragePhysicalWornWeightBridge.java"),
+    "utf8",
+  );
+  assert.match(bridgeSource, /IdentityHashMap/);
+  const patchSource = fs.readFileSync(
+    path.join(modRoot, "Source/chilaseda/viewpointhalo/MiragePhysicalWornEquippedPatch.java"),
+    "utf8",
+  );
+  assert.match(patchSource, /methodName = "isEquippedClothing", warmUp = true/);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-mirage-weight-integrity-"));
   try {
     const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");
     execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
+    const buddyJar =
+      "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";
+    const bridgeSource = path.join(
+      modRoot,
+      "Source/chilaseda/viewpointhalo/MiragePhysicalWornWeightBridge.java",
+    );
+    const patchSource = path.join(
+      modRoot,
+      "Source/chilaseda/viewpointhalo/MiragePhysicalWornEquippedPatch.java",
+    );
+    execFileSync(path.join(jdkBin, "javac.exe"), [
+      "-classpath",
+      `${gameJar};${buddyJar}`,
+      "-d",
+      tempDir,
+      bridgeSource,
+      patchSource,
+    ]);
+    const builtPatch = path.join(
+      tempDir,
+      "chilaseda/viewpointhalo/MiragePhysicalWornEquippedPatch.class",
+    );
+    const patchBytecode = execFileSync(
+      path.join(jdkBin, "javap.exe"),
+      ["-classpath", tempDir, "-p", "-c", "chilaseda.viewpointhalo.MiragePhysicalWornEquippedPatch"],
+      { encoding: "utf8" },
+    );
+    assert.match(patchBytecode, /countPhysicalClothingDuringMirageRender/);
+    assert.match(patchBytecode, /MiragePhysicalWornWeightBridge\.contains/);
+
+    const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
+    const archiveRelative = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
+    assert.ok(archiveRelative, "the mod must select its Java archive");
+    const archive = path.join(modRoot, "42", archiveRelative);
+    assert.ok(fs.existsSync(archive), `missing selected Java archive: ${archive}`);
+    const archiveEntries = execFileSync(path.join(jdkBin, "jar.exe"), ["tf", archive], {
+      encoding: "utf8",
+    });
+    assert.match(archiveEntries, /MiragePhysicalWornWeightBridge\.class/);
+    assert.match(archiveEntries, /MiragePhysicalWornEquippedPatch\.class/);
+
     const classpath = `${tempDir};${gameJar}`;
     const java = path.join(jdkBin, "java.exe");
     execFileSync(
@@ -57,16 +115,11 @@ local function makeWorn(items)
 end
 require = function() return true end
 local physical = { actual = 7, contents = 0 }
-local failNextWeightSet = false
-local failAllWeightSets = false
+local hookAvailable = true
 function physical:getActualWeight() return self.actual end
 function physical:getEquippedWeight() return (self.actual + self.contents) * 0.1 end
 function physical:getContentsWeight() return self.contents end
 function physical:setActualWeight(value)
-    if failNextWeightSet or failAllWeightSets then
-        failNextWeightSet = false
-        error("temporary-weight-set-failure")
-    end
     self.actual = math.max(0, value)
 end
 local donor = { actual = 42 }
@@ -74,15 +127,32 @@ local worn = makeWorn({ { location = "jacket", item = physical } })
 local player = { worn = worn }
 local wornReads = 0
 function player:getWornItems() wornReads = wornReads + 1; return self.worn end
+function player:isEquippedClothing(item)
+    local registered = ChilaSedaViewpointMiragePhysicalWornJ.active[self]
+    if hookAvailable and registered and registered[item] then return true end
+    for _, record in ipairs(self.worn.items) do if record.item == item then return true end end
+    return false
+end
 function player:getInventoryWeight()
-    local equipped = false
-    for _, record in ipairs(self.worn.items) do
-        if record.item == physical then equipped = true end
-    end
+    local equipped = self:isEquippedClothing(physical)
     if equipped then return 20 + physical:getEquippedWeight() end
     return 20 + physical:getActualWeight() + physical:getContentsWeight()
 end
 function player:getMaxWeight() return 14 end
+ChilaSedaViewpointMiragePhysicalWornJ = { active = {} }
+function ChilaSedaViewpointMiragePhysicalWornJ.begin(currentPlayer)
+    ChilaSedaViewpointMiragePhysicalWornJ.active[currentPlayer] = {}
+    return true
+end
+function ChilaSedaViewpointMiragePhysicalWornJ.add(currentPlayer, item)
+    local set = ChilaSedaViewpointMiragePhysicalWornJ.active[currentPlayer]
+    if not set then return false end
+    set[item] = true
+    return true
+end
+function ChilaSedaViewpointMiragePhysicalWornJ.clear(currentPlayer)
+    ChilaSedaViewpointMiragePhysicalWornJ.active[currentPlayer] = nil
+end
 ViewpointInvData = { load = function(section, currentPlayer)
     if section.main then return currentPlayer:getInventoryWeight(), currentPlayer:getMaxWeight() end
     return 1, 2
@@ -116,62 +186,32 @@ local baseline = player:getInventoryWeight()
 assert(baseline == 20.7, "fixture baseline should use equipped weight")
 assert(MirageWardrobeCore.beginAppearanceRenderBridge(player) == true)
 assert(wornReads == 1, "weight bridge must reuse Mirage's original worn-item records")
-local firstWeightState = bridge.chilaSedaPhysicalWeightState
-assert(type(firstWeightState) == "table", "the bridge must retain its reusable weight-state buffer")
-assert(math.abs(physical.actual - 0.7) < 0.0001, "physical item must be normalized while it is temporarily unequipped")
+assert(bridge.chilaSedaPhysicalWornIdentityBridge == true,
+    "the render bridge must register original physical clothing by identity")
+assert(physical.actual == 7, "weight preservation must never mutate a physical item's actual weight")
 assert(math.abs(player:getInventoryWeight() - baseline) < 0.0001, "render bridge must not change gameplay inventory weight")
 local nativeWeight = ViewpointInvData.load({ main = true }, player)
 assert(nativeWeight == baseline, "native Viewpoint weight read must use restored physical weight")
-assert(math.abs(physical.actual - 0.7) < 0.0001, "native read must restore bridge-time normalization afterward")
+assert(physical.actual == 7, "native reads must preserve the physical item's exact weight")
 assert(worn.items[1].item == donor, "appearance snapshot must remain installed for rendering")
 local ended, count = MirageWardrobeCore.endAppearanceRenderBridges()
 assert(ended == true and count == 1)
-assert(physical.actual == 7, "physical item's exact actual weight must be restored after render")
+assert(physical.actual == 7 and ChilaSedaViewpointMiragePhysicalWornJ.active[player] == nil,
+    "ending Mirage's bridge must clear only its temporary identity registration")
 assert(worn.items[1].item == physical and math.abs(player:getInventoryWeight() - baseline) < 0.0001)
 
-physical.actual = 1
-physical.contents = 5
-local began, reason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
-assert(began == false and reason == "physical-worn-weight-normalization-failed",
-    "unavailable normalization must reject and close the render bridge")
-assert(MirageWardrobeCore.appearanceRenderBridges[player] == nil
-        and physical.actual == 1 and worn.items[1].item == physical,
-    "a failed normalization must restore physical clothing and close Mirage's render window")
-assert(worn.items[1].item == physical and physical.actual == 1,
-    "failed normalization must leave the physical item's weight unchanged")
-
+hookAvailable = false
 physical.actual = 7
-physical.contents = 0
-failNextWeightSet = true
-local retryBegan, retryReason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
-assert(retryBegan == true and retryReason == nil,
-    "one transient setter failure must be retried before rejecting the render bridge")
-assert(MirageWardrobeCore.appearanceRenderBridges[player] == bridge
-        and worn.items[1].item == donor and math.abs(physical.actual - 0.7) < 0.0001,
-    "a successful immediate retry must preserve the skin bridge and normalized weight")
+local fallbackBegan, fallbackReason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(fallbackBegan == true and fallbackReason == nil,
+    "an unavailable injected hook must retain the proven normalization fallback")
+assert(math.abs(physical.actual - 0.7) < 0.0001,
+    "only the compatibility fallback may normalize the temporarily unequipped item")
 assert(math.abs(player:getInventoryWeight() - baseline) < 0.0001,
-    "a successful immediate retry must not reintroduce the temporary weight spike")
-assert(bridge.chilaSedaPhysicalWeightState == firstWeightState,
-    "stable worn items must reuse the same weight-state tables across render cycles")
+    "compatibility fallback must preserve the equipped weight")
 MirageWardrobeCore.endAppearanceRenderBridges()
 assert(physical.actual == 7 and worn.items[1].item == physical,
-    "transient failure recovery must restore exact physical state after rendering")
-
-failAllWeightSets = true
-local persistentBegan, persistentReason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
-assert(persistentBegan == false
-        and persistentReason == "physical-worn-weight-normalization-failed",
-    "a persistent setter failure must still reject the render bridge safely")
-assert(MirageWardrobeCore.appearanceRenderBridges[player] == nil
-        and worn.items[1].item == physical and physical.actual == 7,
-    "persistent failure must not leave detached clothing or changed weight installed")
-failAllWeightSets = false
-local recovered = MirageWardrobeCore.beginAppearanceRenderBridge(player)
-assert(recovered == true and math.abs(physical.actual - 0.7) < 0.0001,
-    "the normal bridge should recover after a persistent setter failure ends")
-MirageWardrobeCore.endAppearanceRenderBridges()
-assert(physical.actual == 7 and worn.items[1].item == physical,
-    "a recovered normalization must restore exact physical state after rendering")
+    "the fallback must restore the exact original weight after rendering")
 print("Mirage weight-integrity Kahlua contract passed")
 `;
     const fixturePath = path.join(tempDir, "ViewpointMirageWeightIntegrityFixture.lua");

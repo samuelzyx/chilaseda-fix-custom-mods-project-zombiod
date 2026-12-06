@@ -15,7 +15,9 @@ local unpackValues = unpack or (table and table.unpack)
 local originalBeginBridge = core.beginAppearanceRenderBridge
 local originalEndBridges = core.endAppearanceRenderBridges
 local activeWeightAdjustments = {}
+local activeIdentityBridges = {}
 local cachedWeightStates = {}
+local physicalWornBridge = rawget(_G, "ChilaSedaViewpointMiragePhysicalWornJ")
 
 local function pack(...)
     return { n = select("#", ...), ... }
@@ -118,6 +120,42 @@ local function applyWeightState(state)
     return true
 end
 
+local function beginIdentityBridge(player, bridge)
+    if type(physicalWornBridge) ~= "table"
+            or type(physicalWornBridge.begin) ~= "function"
+            or type(physicalWornBridge.add) ~= "function"
+            or type(physicalWornBridge.clear) ~= "function"
+            or type(player.isEquippedClothing) ~= "function" then
+        return false
+    end
+    local began, accepted = pcall(physicalWornBridge.begin, player)
+    if not began or accepted ~= true then return false end
+    local probeItem = nil
+    for _, record in ipairs(bridge.originalWornItems or {}) do
+        local item = type(record) == "table" and record.item or nil
+        if item then
+            local added, registered = pcall(physicalWornBridge.add, player, item)
+            if not added or registered ~= true then
+                pcall(physicalWornBridge.clear, player)
+                return false
+            end
+            probeItem = probeItem or item
+        end
+    end
+    if probeItem then
+        -- Prove the injected hook is live while Mirage has removed the originals
+        -- from WornItems. If not, keep the established weight-normalization path.
+        local probed, equipped = pcall(player.isEquippedClothing, player, probeItem)
+        if not probed or equipped ~= true then
+            pcall(physicalWornBridge.clear, player)
+            return false
+        end
+    end
+    activeIdentityBridges[player] = true
+    bridge.chilaSedaPhysicalWornIdentityBridge = true
+    return true
+end
+
 local function packCall(fn, ...)
     return pack(pcall(fn, ...))
 end
@@ -137,31 +175,23 @@ if type(originalBeginBridge) == "function"
                 -- installing its render snapshot. Reuse that list instead of
                 -- rescanning player:getWornItems() on every OnTick, including
                 -- ticks where no render bridge is installed.
-                local beforeState = captureWornWeightState(
-                        player, bridge.originalWornItems)
-                local normalized = type(beforeState) == "table"
-                        and applyWeightState(beforeState)
-                -- A garment setter can fail transiently during an outfit
-                -- refresh. Retry once in this same bridge attempt so Mirage
-                -- can keep the last valid appearance without opening a frame
-                -- where detached clothes count at full inventory weight.
-                if type(beforeState) == "table" and not normalized then
-                    normalized = applyWeightState(beforeState)
-                end
-                if type(beforeState) ~= "table" or not normalized then
-                    if type(beforeState) == "table" then
-                        restoreWeightState(beforeState)
+                if not beginIdentityBridge(player, bridge) then
+                    local beforeState = captureWornWeightState(
+                            player, bridge.originalWornItems)
+                    local normalized = type(beforeState) == "table"
+                            and applyWeightState(beforeState)
+                    if type(beforeState) ~= "table" or not normalized then
+                        if type(beforeState) == "table" then
+                            restoreWeightState(beforeState)
+                        end
+                        activeWeightAdjustments[player] = nil
+                        pcall(core.endAppearanceRenderBridges)
+                        return false, "physical-worn-weight-normalization-failed"
                     end
-                    activeWeightAdjustments[player] = nil
-                    -- Do not leave Mirage's detached clothing installed when
-                    -- physical weight cannot be normalized. That render window
-                    -- makes worn items count at their full inventory weight.
-                    pcall(core.endAppearanceRenderBridges)
-                    return false, "physical-worn-weight-normalization-failed"
+                    bridge.chilaSedaPhysicalWeightState = beforeState
+                    bridge.chilaSedaPhysicalWeightNormalizationPending = nil
+                    activeWeightAdjustments[player] = beforeState
                 end
-                bridge.chilaSedaPhysicalWeightState = beforeState
-                bridge.chilaSedaPhysicalWeightNormalizationPending = nil
-                activeWeightAdjustments[player] = beforeState
             end
         end
         return unpackPacked({ n = results.n - 1,
@@ -173,6 +203,10 @@ if type(originalBeginBridge) == "function"
         for player, state in pairs(activeWeightAdjustments) do
             restoreWeightState(state)
             activeWeightAdjustments[player] = nil
+        end
+        for player in pairs(activeIdentityBridges) do
+            pcall(physicalWornBridge.clear, player)
+            activeIdentityBridges[player] = nil
         end
         if not results[1] then error(results[2]) end
         return unpackPacked({ n = results.n - 1,

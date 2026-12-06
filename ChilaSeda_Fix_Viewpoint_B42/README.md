@@ -1,8 +1,12 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.201
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.202
+
+## Version 2.0.202 (local; Jill validation pending)
+
+- Preserves the equipped-weight classification of Mirage's original physical worn items by object identity while detached appearance snapshots are rendered. This avoids rewriting each item's actual weight; if the injected hook is unavailable, the established normalization fallback remains. Mirage's screenshot capture path is unchanged, and runtime validation is needed to confirm the clothing-change frame and F10 observation.
 
 ## Version 2.0.201 (local; Jill validation pending)
 
-- Retries physical clothing weight normalization once immediately when a setter fails transiently during a Mirage outfit refresh. A successful retry keeps the render bridge and last valid skin installed without restoring the temporary weight spike; persistent failures still close the bridge safely. No runtime diagnostics were added.
+- Retries physical clothing weight normalization once immediately when a setter fails transiently during a Mirage outfit refresh. Superseded by 2.0.202's identity-based equipped classification. No runtime diagnostics were added.
 
 ## Version 2.0.200 (local; Jill validation pending)
 

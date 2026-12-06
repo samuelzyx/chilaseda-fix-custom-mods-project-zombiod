@@ -16,7 +16,7 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("right-click offers vanilla fence climbing before gardening and dismantle options", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-  assert.match(modInfo, /^modversion=2\.0\.201$/m);
+  assert.match(modInfo, /^modversion=2\.0\.202$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(lua, /ContextMenu_Climb_over/);
   assert.match(lua, /onClimbOverFence/);
