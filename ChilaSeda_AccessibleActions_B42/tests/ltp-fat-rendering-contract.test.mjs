@@ -10,6 +10,8 @@ const luaPath = path.join(modRoot, "42/media/lua/client/ChilaSeda_LTPReduceAllFa
 const recipePath = path.join(modRoot, "42/media/scripts/recipes/ChilaSeda_LTPFatRendering.txt");
 const esRecipesPath = path.join(modRoot, "42/media/lua/shared/Translate/ES/Recipes.json");
 const enRecipesPath = path.join(modRoot, "42/media/lua/shared/Translate/EN/Recipes.json");
+const esItemNamesPath = path.join(modRoot, "42/media/lua/shared/Translate/ES/ItemName.json");
+const esMxItemNamesPath = path.join(modRoot, "42/media/lua/shared/Translate/ES_MX/ItemName.json");
 const modInfoPath = path.join(modRoot, "42/mod.info");
 const localRecipesPath = path.join(modRoot, "42/media/scripts/recipes/ChilaSeda_LTPFatRendering.txt");
 // Enable the bounded runtime trace in the test copy so this contract can
@@ -68,7 +70,7 @@ test("LTP fat routes use the exact rabbit and pork inputs and preserve native po
   assert.match(luaSource, /fallback=source-not-found/);
   assert.match(luaSource, /fallback=output-write-failed/);
   assert.match(luaSource, /stage=install result=ready/);
-  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.63[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
+  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.64[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
 });
 
 test("recipe translations parse and contain unique names in English and Spanish", () => {
@@ -80,6 +82,15 @@ test("recipe translations parse and contain unique names in English and Spanish"
   assert.equal(en.ChilaSedaReduceDeadRabbitFat, "Render whole rabbit into fat");
   assert.equal(en.ChilaSedaReducePorkChopLard, "Render pork chop into lard");
   assert.equal(en.ChilaSedaReduceSteakTallow, "Render beef steak into tallow");
+});
+
+test("LTP raw animal fat item name is localized in Spanish catalogs with unique keys", () => {
+  const es = parseUniqueJson(esItemNamesPath);
+  const esMx = parseUniqueJson(esMxItemNamesPath);
+  assert.equal(es["LTPE.RawAnimalFat"], "Grasa animal cruda");
+  assert.equal(esMx["LTPE.RawAnimalFat"], "Grasa animal cruda");
+  assert.equal(es["LTPE.MeatScraps"], "Recortes de carne");
+  assert.equal(esMx["LTPE.MeatScraps"], "Recortes de carne");
 });
 
 test("Kahlua renders beef, beef steak, and pork chop options while retaining craft requirements", () => {

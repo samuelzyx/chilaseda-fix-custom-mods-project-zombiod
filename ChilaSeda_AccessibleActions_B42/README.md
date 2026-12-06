@@ -1,4 +1,8 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.63
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.64
+
+## Version 1.0.64
+
+- Adds Spanish (ES and ES_MX) localization for Long Term Preservation Extended's `LTPE.RawAnimalFat` item as `Grasa animal cruda`.
 
 ## Version 1.0.63
 

@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +23,7 @@ test("CutTurkey keeps vanilla behavior and permits a rotten turkey", () => {
     "the local definition should differ from vanilla only by AllowRottenItem");
 
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-  assert.match(modInfo, /^modversion=1\.0\.63$/m);
+  assert.match(modInfo, /^modversion=1\.0\.64$/m);
   assert.match(modInfo, /loadModAfter=.*LongTermPreservationExtended/);
 
   const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
