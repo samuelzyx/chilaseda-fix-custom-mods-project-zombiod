@@ -37,7 +37,7 @@ function assertNoDuplicateJsonKeys(json, file) {
 }
 
 test("Viewpoint water fill rows use concise labels and keep vanilla options intact", () => {
-  assert.match(modInfo, /^modversion=2\.0\.207$/m);
+  assert.match(modInfo, /^modversion=2\.0\.208$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(viewpointInfo, /^modversion=0\.1\.7$/m);
   assert.match(readme, /Llenar: item/);

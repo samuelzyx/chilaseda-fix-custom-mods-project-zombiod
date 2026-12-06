@@ -43,10 +43,14 @@ local function loadIcon(path)
     return ok and texture or nil
 end
 
+local deleteAllIcon = loadIcon("media/ui/Entity/icon_clear_fluids.png")
+trace("delete-all-icon", deleteAllIcon and "ready" or "fallback", 0,
+    "media/ui/Entity/icon_clear_fluids.png")
+
 local buttonIcons = {
     take = loadIcon("media/ui/inventoryPanes/TakeSameTypeOneContainer.png"),
     send = loadIcon("media/ui/inventoryPanes/TransferSameTypeOneContainer.png"),
-    clear = loadIcon("media/ui/inventoryPanes/Button_Close.png"),
+    clear = loadIcon("media/ui/inventoryPanes/Tickbox_Cross.png"),
 }
 
 local function deleteApi()
@@ -78,7 +82,7 @@ if type(originalHeader) == "function" and type(style.textRight) == "function" th
         local m = self.m
         local eligible = (not section.mine or section.main == false) and not section.locked
             and type(section.stacks) == "table" and #section.stacks > 0
-        local buttonWidth = trashIcon and m.header
+        local buttonWidth = deleteAllIcon and m.header
             or getTextManager():MeasureStringX(UIFont.Small, label) + m.pad * 2
         local headerWidth = eligible and (w - buttonWidth - m.pad) or w
         local results = { pcall(originalHeader, self, ui, section, shown,
@@ -123,10 +127,10 @@ if type(originalHeader) == "function" and type(style.textRight) == "function" th
             trace("take-all-icon", "fallback", 0, "vanilla-take-icon-unavailable")
         end
         style.button(ui, m, xButton, buttonY, buttonWidth, buttonH,
-            trashIcon and "" or label, over, off, false)
-        if trashIcon then
+            deleteAllIcon and "" or label, over, off, false)
+        if deleteAllIcon then
             local iconSize = math.max(1, math.min(buttonH - m.pad * 2, m.font))
-            style.icon(ui, trashIcon, xButton + math.floor((buttonWidth - iconSize) / 2),
+            style.icon(ui, deleteAllIcon, xButton + math.floor((buttonWidth - iconSize) / 2),
                 buttonY + math.floor((buttonH - iconSize) / 2), iconSize, over and 1 or 0.9)
         end
         addHit({ grid = self, kind = DELETE_ALL_KIND, section = section, label = label },

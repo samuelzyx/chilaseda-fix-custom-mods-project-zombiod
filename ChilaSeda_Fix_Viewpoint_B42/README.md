@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.207
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.208
+
+## Version 2.0.208
+
+- Use B42's plain tickbox cross for Limpiar, keep the trash can for selected-item deletion, and use the native clear-container icon for confirmed Borrar todo. Soltar and Agarrar retain the vanilla transfer/take icons. All actions keep their hover labels.
 
 ## Version 2.0.207
 

@@ -42,16 +42,18 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(lua, /viewpoint-native-inventory-delete-all/);
   assert.match(vanillaJournal, /setImage\(getTexture\("media\/ui\/trashIcon\.png"\)\)/);
   assert.match(lua, /getTexture, "media\/ui\/trashIcon\.png"/);
-  assert.match(lua, /style\.button\(ui, m, xButton, buttonY, buttonWidth, buttonH,[\s\S]*?trashIcon and "" or label, over, off, false\)/);
-  assert.match(lua, /style\.icon\(ui, trashIcon,[\s\S]*?iconSize/);
+  assert.match(lua, /deleteAllIcon = loadIcon\("media\/ui\/Entity\/icon_clear_fluids\.png"\)/);
+  assert.match(lua, /style\.button\(ui, m, xButton, buttonY, buttonWidth, buttonH,[\s\S]*?deleteAllIcon and "" or label, over, off, false\)/);
+  assert.match(lua, /style\.icon\(ui, deleteAllIcon,[\s\S]*?iconSize/);
   assert.match(lua, /section = section, label = label/);
   assert.match(lua, /takeAllHit\.target\.label = takeAllLabel/);
   assert.match(lua, /addHit\(\{ grid = self, kind = button\.kind, label = button\.label \}/);
   assert.match(lua, /TakeSameTypeOneContainer\.png/);
   assert.match(lua, /TransferSameTypeOneContainer\.png/);
-  assert.match(lua, /Button_Close\.png/);
+  assert.match(lua, /Tickbox_Cross\.png/);
   for (const icon of ["inventoryPanes/TakeSameTypeOneContainer.png",
-    "inventoryPanes/TransferSameTypeOneContainer.png", "inventoryPanes/Button_Close.png",
+    "inventoryPanes/TransferSameTypeOneContainer.png", "inventoryPanes/Tickbox_Cross.png",
+    "Entity/icon_clear_fluids.png",
     "cursor_normal.png"]) {
     assert.ok(fs.existsSync(path.join(gameUi, icon)), `missing vanilla icon: ${icon}`);
   }
@@ -62,7 +64,7 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
   assert.match(lua, /chilaSedaDeleteSelected/);
   assert.match(lua, /TRACE_LIMIT = 24/);
-  assert.match(readme, /^## Version 2\.0\.207$/m);
+  assert.match(readme, /^## Version 2\.0\.208$/m);
   assert.match(readme, /Reserves space inside each eligible nearby-container header/);
 });
 
@@ -189,7 +191,7 @@ assert(labels[1] == "Limpiar" and labels[2] == "Eliminar" and labels[3] == "Solt
   "Delete must sit between Clear and Drop in the native inventory footer")
 assert(#icons == 3 and icons[1].texture.path == "media/ui/inventoryPanes/TransferSameTypeOneContainer.png"
     and icons[2].texture.path == "media/ui/trashIcon.png"
-    and icons[3].texture.path == "media/ui/inventoryPanes/Button_Close.png",
+    and icons[3].texture.path == "media/ui/inventoryPanes/Tickbox_Cross.png",
   "the footer must draw native transfer, delete and clear icons in action order")
 local deleteHit
 for _, hit in ipairs(mainGrid.hits) do
@@ -261,7 +263,7 @@ assert(deleteAllButton and deleteAllButton.api == "native" and not deleteAllButt
     and not deleteAllButton.off,
   "nearby headers should render the unlabeled delete icon with the regular native Viewpoint button style")
 assert(#icons == 2 and icons[1].texture.path == "media/ui/inventoryPanes/TakeSameTypeOneContainer.png"
-    and icons[2].texture.path == "media/ui/trashIcon.png" and icons[1].size > 0 and icons[2].size > 0,
+    and icons[2].texture.path == "media/ui/Entity/icon_clear_fluids.png" and icons[1].size > 0 and icons[2].size > 0,
   "nearby take-all and delete-all buttons should draw their expected icons count=" .. tostring(#icons)
     .. " first=" .. tostring(icons[1] and icons[1].texture.path)
     .. " second=" .. tostring(icons[2] and icons[2].texture.path))
