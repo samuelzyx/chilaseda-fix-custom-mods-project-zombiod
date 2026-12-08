@@ -33,3 +33,10 @@ Para revertir tras cerrar el juego, restaura el backup anterior al primer cambio
 - Alta: 2026-12-08 16:44:02 -06:00. Backup: ackups/2026-12-08_16-44-02--0600/Saves/Sandbox/Jill_Valantine_8_12_2026_1PM/mods.txt; SHA-256 backup: $bh; SHA-256 resultante: $result.
 - Al editar, Jill seguia abierto. El directorio Workshop 3849888641 aun no estaba descargado localmente; Steam debe completar la descarga antes de que el mod pueda cargarse.
 - Reversion: elimina solo mod = KineticsParkour, o restaura el backup si no hubo cambios posteriores.
+## Inicio detenido en confirmacion de mods - 2026-12-08
+
+La captura C:\Users\zyxsa\Zomboid\Screenshots\screenshot_08-12-2026_16-44-30.png muestra el selector de partida de Jill con los cuatro IDs nuevos en rojo y el dialogo de confirmacion Si/No. No muestra un crash ni un error dentro del mundo.
+
+Logs/2026-12-08_16-36_DebugLog.txt y console.txt pertenecen al proceso que empezo a las 16:36, antes de editar el mods.txt desde las 16:39. En ese proceso ZombieBuddy reporto lista Java vacia aparte de su agente, por lo que Daisy Chaining no pudo activarse ahi. GameThread exited a las 16:44:51 indica salida normal; no hay Error_2026-12-08_*.txt ni marcador Error Magnifier en ese DebugLog. La causa confirmada es intentar activar los nuevos mods desde un proceso ya iniciado. Cierra por completo y abre PZ de nuevo; despues acepta la lista de mods al cargar Jill. Los cuatro directorios Workshop ya estan presentes.
+
+Check-WorkshopFixUpdates.ps1 se ejecuto despues de esa sesion y no encontro cambios nuevos.
