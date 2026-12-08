@@ -36,12 +36,13 @@ function assertNoDuplicateJsonKeys(json, file) {
   JSON.parse(json);
 }
 
-test("Viewpoint water fill rows use concise labels and keep vanilla options intact", () => {
-  assert.match(modInfo, /^modversion=2\.0\.210$/m);
+test("Viewpoint water actions stay after object actions and keep vanilla options intact", () => {
+  assert.match(modInfo, /^modversion=2\.0\.219$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(viewpointInfo, /^modversion=0\.1\.7$/m);
   assert.match(readme, /Llenar: item/);
   assert.match(lua, /option\.onSelect == ISWorldObjectContextMenu\.onTakeWater/);
+  assert.match(lua, /menu-order result=object-actions-first deferred-water-groups=/);
   assert.match(lua, /root\.name = fillLabel/);
   assert.match(lua, /option\.name = tostring\(itemName\)/);
   assert.match(lua, /option\.name = allLabel:gsub/);
@@ -75,7 +76,7 @@ test("Viewpoint water fill rows use concise labels and keep vanilla options inta
     const fixture = String.raw`
 local logs = {}
 print = function(message) table.insert(logs, tostring(message)) end
-local item = { getName = function() return "Cuenco (VacÃƒÂ­o)" end }
+local item = { getName = function() return "Cuenco (VacÃƒÆ’Ã‚Â­o)" end }
 local waterList = { {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }
 local fillCalls = {}
 local vanillaFill = function(...) fillCalls[#fillCalls + 1] = { ... }; return true end
@@ -90,14 +91,16 @@ local fillAll = {
     iconTexture = "water-icon",
 }
 local fillOne = {
-    name = "Llenar: Cuenco (VacÃƒÂ­o)", onSelect = vanillaFill, target = worldobjects,
+    name = "Llenar: Cuenco (VacÃƒÆ’Ã‚Â­o)", onSelect = vanillaFill, target = worldobjects,
     param1 = waterObject, param2 = nil, param3 = item, param4 = 0,
     iconTexture = "bowl-icon",
 }
 local submenu = { options = { fillAll, fillOne }, numOptions = 3 }
 local root = { name = "Llenar recipientes", subOption = 1, iconTexture = "water-icon" }
+local trapAction = { name = "Comprobar trampa", onSelect = function() end }
+local fireAction = { name = "Hoguera", onSelect = function() end }
 local context = {
-    options = { root }, numOptions = 2,
+    options = { root, trapAction, fireAction }, numOptions = 4,
     getSubMenu = function(self, subOption) assert(subOption == 1); return submenu end,
 }
 local originalCalls = 0
@@ -123,8 +126,11 @@ end
 local ok, result = ViewpointInteract.build(0, { waterObject }, "square")
 assert(ok and result == context and originalCalls == 1)
 assert(root.name == "Llenar", "the group should use the short vanilla fill verb")
+assert(context.options[1] == trapAction and context.options[2] == fireAction and context.options[3] == root,
+    "object actions should stay ahead of water-fill groups")
+assert(string.find(table.concat(logs, "\n"), "menu-order result=object-actions-first deferred-water-groups=1", 1, true))
 assert(fillAll.name == "Todos (10)", "the all action should avoid a repeated fill verb")
-assert(fillOne.name == "Cuenco (VacÃƒÂ­o)", "item names should remain concise below the fill group")
+assert(fillOne.name == "Cuenco (VacÃƒÆ’Ã‚Â­o)", "item names should remain concise below the fill group")
 assert(root.iconTexture == "water-icon" and fillAll.iconTexture == "water-icon")
 assert(fillOne.iconTexture == "bowl-icon", "the container icon must remain unchanged")
 assert(fillAll.onSelect == vanillaFill and fillOne.onSelect == vanillaFill)
@@ -145,6 +151,11 @@ local ordinaryContext = { options = { ordinaryRoot }, numOptions = 2, getSubMenu
 ViewpointInteract.build(0, { {} }, "square")
 assert(ordinaryRoot.name == "Llenar recipientes", "non-water menus must not be reformatted")
 assert(#logs <= 16, "water diagnostics must remain bounded")
+context.options = { root, trapAction, fireAction }
+ViewpointInteract.build(0, {}, "square")
+assert(context.options[1] == trapAction and context.options[2] == fireAction and context.options[3] == root,
+    "object actions should precede water options even when the source is absent from worldobjects")
+assert(string.find(table.concat(logs, "\n"), "menu-order result=object-actions-first deferred-water-groups=1", 1, true))
 print("Viewpoint water menu fixture passed")
 `;
     const fixturePath = path.join(tempDir, "ViewpointWaterMenuFixture.lua");

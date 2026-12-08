@@ -1,10 +1,10 @@
 local TAG = "[ChilaSeda_ViewpointWaterMenu] "
-local TRACE_ENABLED = true
 local MAX_TRACE_LINES = 16
 local traceLines = 0
 
 local function trace(message)
-	if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end
+	if rawget(_G, "ChilaSedaViewpointWaterMenuTraceEnabled") == false
+			or traceLines >= MAX_TRACE_LINES then return end
 	traceLines = traceLines + 1
 	if type(print) == "function" then pcall(print, TAG .. message) end
 end
@@ -76,6 +76,47 @@ local function formatAccessibleFillOptions(context)
 	return 0, "accessible-fill-root-not-found"
 end
 
+local function containsWaterAction(context, option, depth)
+	if not context or not option or depth > 5 then return false end
+	if ISWorldObjectContextMenu and option.onSelect == ISWorldObjectContextMenu.onTakeWater then
+		return true
+	end
+	if option.subOption and type(context.getSubMenu) == "function" then
+		local ok, submenu = pcall(context.getSubMenu, context, option.subOption)
+		if ok and submenu and type(submenu.options) == "table" then
+			local count = type(submenu.numOptions) == "number" and submenu.numOptions - 1 or #submenu.options
+			for index = 1, count do
+				if containsWaterAction(submenu, submenu.options[index], depth + 1) then return true end
+			end
+		end
+	end
+	return false
+end
+
+local function deferWaterActions(context)
+	if type(context) ~= "table" or type(context.options) ~= "table" then
+		return 0, "context-api-unavailable"
+	end
+	local count = type(context.numOptions) == "number" and context.numOptions - 1 or #context.options
+	local nonWater, water = {}, {}
+	for index = 1, count do
+		local option = context.options[index]
+		if option then
+			local bucket = containsWaterAction(context, option, 0) and water or nonWater
+			bucket[#bucket + 1] = option
+		end
+	end
+	if #water == 0 then return 0, "no-water-actions" end
+	local ordered = {}
+	for _, option in ipairs(nonWater) do ordered[#ordered + 1] = option end
+	for _, option in ipairs(water) do ordered[#ordered + 1] = option end
+	for index, option in ipairs(ordered) do
+		option.id = index
+		context.options[index] = option
+	end
+	return #water, "deferred"
+end
+
 local function install()
 	local interaction = ViewpointInteract
 	if type(interaction) ~= "table" or type(interaction.build) ~= "function" then
@@ -89,12 +130,20 @@ local function install()
 	local original = interaction.build
 	interaction.build = function(playerNum, worldobjects, square)
 		local ok, context = original(playerNum, worldobjects, square)
-		if ok and context and hasWaterSource(worldobjects) then
-			local formatted, result = formatAccessibleFillOptions(context)
-			if formatted > 0 then
-				trace("menu result=formatted fill-actions=" .. tostring(formatted) .. " callbacks=vanilla icons=preserved")
-			elseif result ~= "accessible-fill-root-not-found" then
-				trace("menu result=fallback reason=" .. tostring(result))
+		if ok and context then
+			local moved, orderResult = deferWaterActions(context)
+			if moved > 0 then
+				trace("menu-order result=object-actions-first deferred-water-groups=" .. tostring(moved))
+			elseif orderResult ~= "no-water-actions" then
+				trace("menu-order result=fallback reason=" .. tostring(orderResult))
+			end
+			if hasWaterSource(worldobjects) then
+				local formatted, result = formatAccessibleFillOptions(context)
+				if formatted > 0 then
+					trace("menu result=formatted fill-actions=" .. tostring(formatted) .. " callbacks=vanilla icons=preserved")
+				elseif result ~= "accessible-fill-root-not-found" then
+					trace("menu result=fallback reason=" .. tostring(result))
+				end
 			end
 		end
 		return ok, context
