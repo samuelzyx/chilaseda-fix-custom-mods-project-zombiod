@@ -15,7 +15,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "proje
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("climb guard only clears targets with missing Moodles before window/fence attack events", () => {
-  assert.match(modInfo, /modversion=2\.3\.11/);
+  assert.match(modInfo, /modversion=2\.3\.12/);
   assert.match(modInfo, /id=ChilaSeda_AnimalBalance_B42/);
   assert.match(readme, /Guardia de trepada zombi/);
   assert.match(lua, /Events\.OnAIStateChange\.Add\(onAIStateChange\)/);

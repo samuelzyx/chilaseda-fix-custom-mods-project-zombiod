@@ -13,9 +13,11 @@ reading its animal target. With `PredationDebug` enabled, it emits up to eight
 ---
 
 
+Interfaz compacta para la configuracion de predacion: los rótulos de los tres deslizadores caben junto a sus controles y la descripcion conserva su significado. Version 2.3.12.
+
 Paquete local para rendimiento, productos y manipulacion de animales. ID:
 `ChilaSeda_AnimalBalance_B42`. Reune Animal Yield, Heavy Animal Pickup y las reparaciones
-locales de Undead Wildlife. Version 2.3.11. No modifica archivos de Workshop.
+locales de Undead Wildlife. No modifica archivos de Workshop.
 
 La opción de carnicería desde contenedor usa el icono vanilla B42 de cuchilla y
 queda tras las opciones nativas de equipar/recetas.

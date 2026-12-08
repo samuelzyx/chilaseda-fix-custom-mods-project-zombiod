@@ -20,7 +20,7 @@ test('skip only the unsafe lunge callback and package public ZombieBuddy helpers
   assert.match(source, /@Patch\.This IsoGameCharacter character/);
   assert.match(source, /character\.getMoodles\(\) != null/);
   assert.match(source, /return true;/);
-  assert.match(modInfo, /^modversion=2\.3\.11$/m);
+  assert.match(modInfo, /^modversion=2\.3\.12$/m);
   assert.match(modInfo, /^require=.*ZombieBuddy$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,/m);
 
@@ -61,7 +61,7 @@ test('skip only the unsafe lunge callback and package public ZombieBuddy helpers
     assert.match(target, /descriptor: \(Lzombie\/characters\/IsoZombie;\)V/);
 
     const javaJarFile = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
-    assert.equal(javaJarFile, 'media/java/client/ChilaSedaAnimalBalanceFix_2_3_11.jar');
+    assert.equal(javaJarFile, 'media/java/client/ChilaSedaAnimalBalanceFix_2_3_12.jar');
     const packagedJar = path.join(modRoot, '42', javaJarFile.replaceAll('/', path.sep));
     const archiveEntries = execFileSync(path.join(jdkBin, 'jar.exe'), ['tf', packagedJar], { encoding: 'utf8' });
     assert.match(archiveEntries, /chilaseda\/animalbalance\/ZombieLungeNullMoodlesGuard\.class/);
