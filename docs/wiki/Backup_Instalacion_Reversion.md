@@ -290,3 +290,18 @@ El HTML autorizado `D:\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChila
 La sintaxis del JavaScript embebido pasa `node --check`. Hash instalado: `A0401F2BD365930266BAB5BE2E957A2DCDB14AD0CF5CF8603A68385E55A3E0ED`. Backup previo y verificado: `C:\Users\zyxsa\Zomboid\mods\backups\2026-12-03_18-13-05-0600\D\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayChilaSedaZombicidio.html`, SHA-256 `E18389FE04864EA4B042307F2B93BB339B5FB125B1DA70F8ADD649BD80E59186`.
 
 Para revertir, con el overlay cerrado, copia el backup sobre el destino y comprueba que el hash vuelva al original. Recarga la fuente Browser en OBS para cargar el nuevo HTML. La reproduccion en runtime sigue pendiente de confirmacion.
+## Parche de menu Edificio en Jill - 2026-12-04
+
+Se activo `ChilaSeda_Fix_BuildingMenu_B42_Vanilla` version `0.1.0` en el save `C:\Users\zyxsa\Zomboid\Saves\Sandbox\Jill_Valantine_3_12_2026_5PM\mods.txt`. El parche local fuerza el refresco de requisitos al moverse y ordena las recetas por `LastUsed`. En `mods.txt` queda despues de los mods locales y antes de `ZeroWeightKeys_B42`. Su contrato Node/Kahlua pasa 4/4; la carga y el comportamiento en juego siguen pendientes de Chila.
+
+Antes de editar, se respaldo el destino en `backups/2026-12-04_11-54-32-0600/Saves/Sandbox/Jill_Valantine_3_12_2026_5PM/mods.txt`. SHA-256 original/backup: `0A04093D18FF29987B248FA20C7A47DA8FDCBD3ED295888B7DEB96E3A360A1C4`. SHA-256 instalado: `394C2115EB7CA8F56C07E89788C50CA07E3D50B3B3E4504F1C589A1A6EDCAC37`. El archivo conserva `VERSION = 1,`, UTF-8 sin BOM y no tiene IDs duplicados.
+
+Para cargarlo, inicia un proceso nuevo de Project Zomboid. Para revertir, con el juego cerrado y solo si `mods.txt` no recibio cambios posteriores, restaura el backup sobre el destino y verifica que su SHA-256 vuelva a `0A04093D18FF29987B248FA20C7A47DA8FDCBD3ED295888B7DEB96E3A360A1C4`; comprueba tambien encabezado, BOM e IDs.
+
+## Rediseño del overlay informativo de Project Zomboid - 2026-12-07
+
+Se actualizo `OverlayProjectZomboidInfo.html` en `D:\Archivos\Stream\BackupsOBS\RecursosOBSStream\OverlayProjectZomboidInfo.html` con una tarjeta oscura translucida, logotipo grande con silueta y tipografia ampliada inspirados en la pantalla de pausa `codex-clipboard-u4SlED.png`. Se conservaron la configuracion externa, los eventos de visibilidad/activacion de OBS y el temporizador de 30 segundos. SHA-256 instalado: `DEFC2FADA007AA83E6763650E02DB1536BB6BEAB33C5992C0AC21EC14018809C`. La configuracion `OverlayProjectZomboidInfo.config.js` no cambio y conserva el SHA-256 `4F64F42B5CBCF9F5238898AFEA2014E868EAE8D5A825BEED34D0CA661EBF4C29`.
+
+Antes de instalar se respaldaron y verificaron el HTML y la configuracion en `C:\Users\zyxsa\Zomboid\mods\backups\2026-12-07_16-21-13-0600\D\Archivos\Stream\BackupsOBS\RecursosOBSStream\`. El HTML previo tiene SHA-256 `762D9D33FDA1BC71A23A31143F6E115F13A52270B780DD1FE5153C2C47D82174` y la configuracion `4F64F42B5CBCF9F5238898AFEA2014E868EAE8D5A825BEED34D0CA661EBF4C29`.
+
+Para desplegar de nuevo, copia `C:\Users\zyxsa\Zomboid\mods\OverlayProjectZomboidInfo.html` al destino anterior y verifica el SHA-256 instalado. Para revertir, restaura el HTML del backup indicado sobre el destino solo si no hubo ediciones posteriores; verifica que el hash vuelva al original. La configuracion no necesita restaurarse. En OBS, actualiza la fuente Browser local para cargar el archivo.
