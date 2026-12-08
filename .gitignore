@@ -74,3 +74,9 @@
 # Historical Viewpoint Java build artifacts are local; keep only the archive selected by mod.info.
 /ChilaSeda_Fix_Viewpoint_B42/42/media/java/client/ChilaSedaViewpointHalo-*.jar
 !/ChilaSeda_Fix_Viewpoint_B42/42/media/java/client/ChilaSedaViewpointHalo-2.0.168.jar
+
+# Local overlay previews, session evidence, and misplaced Mirage continuity drafts
+/.overlay-preview/
+/evidence/2026-12-05_pre-jill-session/
+/viewpoint-mirage-snapshot-continuity-contract.test.mjs
+/zzzzzzzzzzz_ChilaSeda_ViewpointMirageSnapshotContinuity.lua
