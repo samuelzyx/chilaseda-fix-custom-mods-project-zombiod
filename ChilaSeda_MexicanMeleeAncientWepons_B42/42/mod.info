@@ -1,0 +1,10 @@
+name=Mexican Ancient Armory - B42 and Viewpoint compatibility
+id=ChilaSeda_MexicanMeleeAncientWepons_B42
+authors=ChilaSeda
+description=Independent B42 compatibility bridge for Mexiox's Mexican Melee Ancient Weapons; keeps the Workshop content intact and restores the native B42 forage action contract.
+require=ZombieBuddy,Viewpoint
+loadModAfter=ZombieBuddy,Viewpoint
+loadModBefore=\MexicanMeleeAncientWepons
+versionMin=42.22
+versionMax=42.22.2
+modversion=0.1.0
