@@ -4,10 +4,12 @@
 
 - Workshop: `2861943662`, mod ID `MexicanMeleeAncientWepons`.
 - La copia instalada no declara `modversion` y no incluye una carpeta `42`; su Lua de foraging y `ISForageAction` usa el contrato de Build 41.
-- Parche local: `ChilaSeda_MexicanMeleeAncientWepons_B42`, version `0.1.0`, compatible con B42.22 a B42.22.2.
+- Parche local: `ChilaSeda_MexicanMeleeAncientWepons_B42`, version `0.1.1`, compatible con B42.22 a B42.22.2.
 - Shim local: `MexicanMeleeAncientWepons_B42Shim`, version `0.1.0`, aporta metadatos B42 para el ID original y enlaza su contenido Workshop instalado.
 - El parche no copia archivos ni assets del Workshop. Usa las tablas de foraging de B42, adapta las zonas antiguas y restaura el constructor/inicio cliente nativos; B42 mantiene `perform` y `complete`.
 - B42.22.2 busca `mod.info` dentro de `42/` o `common/` y omite el `mod.info` de raiz del Workshop. El shim proporciona `42/mod.info` con `id=MexicanMeleeAncientWepons` y el junction `common/media` hacia la carpeta `media` Workshop; no modifica ni copia el original.
+- Auditoria de API: el mod usa `ISForageAction:new` con 3 argumentos frente a los 5 de B42; su `forage()` llama `giveItemXP` (retirado) y `addOrDropItems` con 4 argumentos (B42 acepta 3). El puente restaura `new` y `start` nativos, quita `forage` y conserva `perform`/`complete`. La unica clave de loot renombrada entre sus 27 distribuciones es `BedroomSideTable` -> `BedroomSidetable`, ahora aliasada antes de cargar el Lua server del Workshop.
+- Se revisaron permisos publicos y parametros Java de `ItemContainer:AddItems(String,int)`, `IsoGameCharacter`, `InventoryItem`, `DrainableComboItem`, `Food`, `Texture` y `ArrayList` con el JAR instalado; todos los llamados activos del mod coinciden. Eventos de muerte/distribucion y las tablas de pelo/zombies existen en B42. El contrato Java/Kahlua verifica estas firmas y el mapeo de la clave de loot.
 - Dependencias: `ZombieBuddy` y `Viewpoint`; `loadModBefore=\MexicanMeleeAncientWepons` ordena el bootstrap antes del mod B41.
 - Commit del parche: `53df21b`, publicado directamente en `main`.
 

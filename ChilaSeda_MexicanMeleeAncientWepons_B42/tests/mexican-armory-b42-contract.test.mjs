@@ -15,7 +15,11 @@ const actionLuaPath = path.join(
   modRoot,
   "42/media/lua/client/Foraging/ChilaSedaMexicanArmoryB42Action.lua",
 );
-const lua = `${fs.readFileSync(luaPath, "utf8")}\n${fs.readFileSync(actionLuaPath, "utf8")}`;
+const distributionLuaPath = path.join(
+  modRoot,
+  "42/media/lua/server/Items/ChilaSedaMexicanArmoryB42Distributions.lua",
+);
+const lua = `${fs.readFileSync(luaPath, "utf8")}\n${fs.readFileSync(actionLuaPath, "utf8")}\n${fs.readFileSync(distributionLuaPath, "utf8")}`;
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const shimInfo = fs.readFileSync(path.join(shimRoot, "42/mod.info"), "utf8");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
@@ -51,10 +55,65 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     path.join(gameLuaRoot, "shared/Foraging/forageSystem.lua"),
     "utf8",
   );
+  const workshopAction = fs.readFileSync(
+    path.join(linkedMedia, "lua/client/Foraging/MexicanMeleeAncientWeponsBaseIcon.lua"),
+    "utf8",
+  );
+  const workshopDistributions = fs.readFileSync(
+    path.join(linkedMedia, "lua/server/items/MexicanMeleeAncientWepons_Distributions.lua"),
+    "utf8",
+  );
+  const vanillaDistributions = fs.readFileSync(
+    path.join(gameLuaRoot, "server/Items/ProceduralDistributions.lua"),
+    "utf8",
+  );
+  const vanillaHairDefinitions = fs.readFileSync(
+    path.join(gameLuaRoot, "shared/Definitions/HairOutfitDefinitions.lua"),
+    "utf8",
+  );
+  const vanillaZombieDefinitions = fs.readFileSync(
+    path.join(gameLuaRoot, "shared/NPCs/ZombiesZoneDefinition.lua"),
+    "utf8",
+  );
+  const vanillaSuburbDistributions = fs.readFileSync(
+    path.join(gameLuaRoot, "server/Items/SuburbsDistributions.lua"),
+    "utf8",
+  );
+  const vanillaTutorial = fs.readFileSync(
+    path.join(gameLuaRoot, "client/Tutorial/Steps.lua"),
+    "utf8",
+  );
+  const actionAdapter = fs.readFileSync(actionLuaPath, "utf8");
   assert.match(vanillaAction, /function ISForageAction:new\(character, iconID, itemDataList, targetContainer, itemType\)/);
   assert.doesNotMatch(vanillaAction, /function ISForageAction:forage\(/);
+  assert.match(workshopAction, /function ISForageAction:new\(_forageIcon, _targetContainer, _discardItems\)/);
+  assert.match(workshopAction, /forageSystem\.giveItemXP\(/);
+  assert.match(workshopAction, /addOrDropItems\(self\.character, self\.targetContainer, self\.forageIcon\.itemList, self\.discardItems\)/);
+  assert.match(vanillaForageSystem, /function forageSystem\.addOrDropItems\(_character, _inventory, _items\)/);
+  assert.doesNotMatch(vanillaForageSystem, /^[ \t]*function forageSystem\.giveItemXP\(/m);
+  assert.match(actionAdapter, /ISForageAction\.forage = nil/);
   assert.match(vanillaForageSystem, /triggerEvent\("preAddCatDefs", forageSystem\)/);
   assert.match(vanillaForageSystem, /triggerEvent\("preAddItemDefs", forageSystem\)/);
+  assert.match(vanillaForageSystem, /function forageSystem\.getPerkLevel\(_character, _itemDef\)/);
+  assert.match(workshopDistributions, /require ['"]Items\/ProceduralDistributions['"]/);
+  assert.ok(fs.existsSync(path.join(gameLuaRoot, "server/Items/ProceduralDistributions.lua")));
+  assert.ok(fs.existsSync(path.join(gameLuaRoot, "shared/Definitions/HairOutfitDefinitions.lua")));
+  assert.ok(fs.existsSync(path.join(gameLuaRoot, "shared/NPCs/ZombiesZoneDefinition.lua")));
+  assert.match(vanillaHairDefinitions, /HairOutfitDefinitions\.haircutOutfitDefinition\s*=\s*\{\}/);
+  assert.match(vanillaZombieDefinitions, /ZombiesZoneDefinition\.Default/);
+  assert.match(vanillaSuburbDistributions, /Events\.OnPostDistributionMerge\.Add\(/);
+  assert.match(vanillaTutorial, /Events\.OnZombieDead\.Add\(/);
+  const lootKeys = [...workshopDistributions.matchAll(/ProceduralDistributions\["list"\]\["([^"]+)"\]/g)]
+    .map((match) => match[1]);
+  assert.equal(new Set(lootKeys).size, 27);
+  for (const key of lootKeys) {
+    const b42Key = key === "BedroomSideTable" ? "BedroomSidetable" : key;
+    assert.match(
+      vanillaDistributions,
+      new RegExp(`(?:^|\\n)\\s*(?:\\["${b42Key}"\\]|${b42Key})\\s*=`, "m"),
+      `B42 procedural distribution missing key: ${b42Key}`,
+    );
+  }
 
   const prelude = String.raw`
 require = function() return true end
@@ -68,6 +127,7 @@ Events = {
   preAddItemDefs = event(),
   OnGameBoot = event(),
 }
+ProceduralDistributions = { list = { BedroomSidetable = { items = {} } } }
 local nativeNew = function() return "B42-new" end
 local nativeStart = function() return "B42-start" end
 local nativePerform = function() return "B42-perform" end
@@ -93,6 +153,7 @@ assert(ChilaSedaMexicanArmoryB42TraceEnabled == false)
 assert(#Events.preAddCatDefs.callbacks == 1)
 assert(#Events.preAddItemDefs.callbacks == 1)
 assert(#Events.OnGameBoot.callbacks == 1)
+assert(ProceduralDistributions.list.BedroomSideTable == ProceduralDistributions.list.BedroomSidetable)
 
 forageCategories.CraftStones = {
   name = "CraftStones",
