@@ -1,0 +1,36 @@
+# Activacion de Mexican Ancient Armory B42 en Jill
+
+## Fuente y parche
+
+- Workshop: `2861943662`, mod ID `MexicanMeleeAncientWepons`.
+- La copia instalada no declara `modversion` y no incluye una carpeta `42`; su Lua de foraging y `ISForageAction` usa el contrato de Build 41.
+- Parche local: `ChilaSeda_MexicanMeleeAncientWepons_B42`, version `0.1.0`, compatible con B42.22 a B42.22.2.
+- El parche no copia archivos ni assets del Workshop. Usa las tablas de foraging de B42, adapta las zonas antiguas y restaura el constructor/inicio cliente nativos; B42 mantiene `perform` y `complete`.
+- Dependencias: `ZombieBuddy` y `Viewpoint`; `loadModBefore=\MexicanMeleeAncientWepons` ordena el bootstrap antes del mod B41.
+- Commit del parche: `53df21b`, publicado directamente en `main`.
+
+## Activacion preparada
+
+Se agregaron `MexicanMeleeAncientWepons` despues de `Viewpoint` y `ChilaSeda_MexicanMeleeAncientWepons_B42` al final de los mods locales, justo antes de `ZeroWeightKeys_B42`, en:
+
+`C:\Users\zyxsa\Zomboid\Saves\Sandbox\mods.txt`
+
+El archivo conserva `VERSION = 1,` como primeros bytes, UTF-8 sin BOM, IDs unicos y `ZeroWeightKeys_B42` como ultimo mod. SHA-256 resultante: `503B8DC7ACB13F26DE763F1114B7E66B84B6CE935FD1182318040E34C4AE7327`.
+
+Backup previo, con ruta relativa preservada:
+
+`backups/2026-12-08_17-17-01-0600/Saves/Sandbox/mods.txt`
+
+SHA-256 del original y del backup: `93B873B7F3C7BF1350E7A8CBDED8B5B08E340D9C5958D6C7177C093500CEBA4D`.
+
+## Instalacion en el save
+
+Con Project Zomboid cerrado, copia `C:\Users\zyxsa\Zomboid\Saves\Sandbox\mods.txt` a `C:\Users\zyxsa\Zomboid\Saves\Sandbox\Jill_Valantine_8_12_2026_1PM\mods.txt`. Verifica encabezado, ausencia de BOM, IDs unicos y `ZeroWeightKeys_B42` al final antes de abrir Jill. La copia al save y la prueba runtime todavia esperan a Chila.
+
+## Validacion runtime pendiente
+
+En una carga completa, confirma que Jill llega al mundo sin errores Lua; rebusca Obsidiana y Silex; comprueba el loot y crafteo de las armas; y revisa la apariencia de armas, ropa y modelos en Viewpoint. Al cerrar, revisar Error Magnifier, `console.txt`, `DebugLog.txt` y Weight Monitor.
+
+## Reversa
+
+Para restaurar el preset, con PZ cerrado copia el backup verificado sobre `C:\Users\zyxsa\Zomboid\Saves\Sandbox\mods.txt` y confirma que el SHA-256 vuelva a `93B873B7F3C7BF1350E7A8CBDED8B5B08E340D9C5958D6C7177C093500CEBA4D`. Si el archivo ya se copio al save, respalda primero ese destino; restaura su propio backup si existe o quita solamente los dos IDs agregados, conservando los cambios posteriores del perfil.
