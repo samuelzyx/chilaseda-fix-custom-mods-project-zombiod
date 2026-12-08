@@ -15,14 +15,14 @@
 ---
 
 > 🧭 **Estos mods siguen suscritos, pero no se cargan en Jill por decision temporal, compatibilidad o una prueba pendiente.** La pausa aplica
-> Jill tiene 8 mods activos que no se agregaron a la coleccion; conservamos esta pagina para revisar compatibilidad, decisiones temporales y recuperaciones.
+> Jill tiene 9 mods activos que no se agregaron a la coleccion; conservamos esta pagina para revisar compatibilidad, decisiones temporales y recuperaciones.
 
 <table>
 <tr>
 <td align="center"><strong>📦 186</strong><br>elementos en la colección</td>
 <td align="center"><strong>✅ 190</strong><br>con algún ID activo en Jill</td>
-<td align="center"><strong>⏸️ 31</strong><br>suscritos y en pausa</td>
-<td align="center"><strong>8</strong><br>mods activos faltantes</td>
+<td align="center"><strong>⏸️ 30</strong><br>suscritos y en pausa</td>
+<td align="center"><strong>9</strong><br>mods activos faltantes</td>
 </tr>
 </table>
 
@@ -55,7 +55,7 @@ Esta lista reúne los addons que Chila compartió como reportados por usuarios p
 </tr>
 <tr>
 <td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3821892101"><img src="https://images.steamusercontent.com/ugc/11893101973765294664/2C4E6FC3606C934671C180D4AA662838FC5A9550/" width="145" alt="Portada: Viewpoint Tension"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3821892101"><strong>Viewpoint Tension</strong></a><br><small>Workshop 3821892101</small></td>
-<td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3816521966"><img src="https://images.steamusercontent.com/ugc/15578835098749623387/D6F49A370C1161299F07F8E0631E395BAE7DBDB2/" width="145" alt="Portada: Viewpoint Placement Fix"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3816521966"><strong>Viewpoint Placement Fix</strong></a><br><small>Workshop 3816521966</small></td>
+
 <td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3815544725"><img src="https://images.steamusercontent.com/ugc/17434367045870402397/003F6043C7637FC30DB3062069B170A5C362A233/" width="145" alt="Portada: Viewpoint Immersive Map"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3815544725"><strong>Viewpoint Immersive Map</strong></a><br><small>Workshop 3815544725</small></td>
 <td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3823558761"><img src="https://images.steamusercontent.com/ugc/17833880770011249214/EF2AE40812FE7E567CA278596D43E0057BE17B58/" width="145" alt="Portada: Viewpoint - Wind Sway + Falling Leaves"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3823558761"><strong>Viewpoint - Wind Sway + Falling Leaves</strong></a><br><small>Workshop 3823558761</small></td>
 </tr>
@@ -187,7 +187,7 @@ El perfil Jill activa aqui mods declarados para 42.22 y pruebas solicitadas por 
 - **Simple UI library (`2760035814`, modulo `UIAPI`)** es una biblioteca para que otros mods creen ventanas y dialogos; la ficha no se actualiza desde marzo de 2022. No aparece como dependencia declarada por los mods Workshop instalados en Jill.
 - **Better Sorting - Le Gourmet Revolution Patch (`2868734860`)** y **No Hat Drop (`2508327382`)** siguen suscritos y en pausa; Chila planea desuscribirse de ambos. No retirarlos del conteo hasta confirmar la baja en Steam.
 - **Viewpoint - Interface (`3812616893`)** sigue en pausa. Viewpoint 0.1.7 ya trae su propia interfaz de inventario, menus de interaccion y opciones; reabrir solo si se identifica una funcion exclusiva de este addon que Jill necesite.
-- **Viewpoint Fishing (`3814560827`)** sigue en pausa. Viewpoint 0.1.7 ya incluye minijuego de pesca en primera y tercera persona; reabrir solo si se identifica una funcion exclusiva del addon.
+- **Viewpoint Fishing (`3814560827`)** Chila confirmo que retiro este addon de Steam el 2026-12-08; `FishingView` no esta activo en Jill. Se conserva la pesca nativa de Viewpoint 0.1.7, que ya satisface su uso.
 - **Project Viewpoint: True Weathers & Lighting (`3813908957`)** sigue en pausa. La ficha dice que fue hecho para Viewpoint 0.1.6, no tiene actualizacion posterior al 25 oct y comentarios del 16 nov reportan fallos con Viewpoint 0.1.7; no reactivar hasta que el autor publique compatibilidad nueva.
 - **Viewpoint - 3D RVs (`3820158673`)** sigue en pausa: la ficha lo marca WIP para Build 42.21, sin confirmacion para 42.22.2.
 - **Viewpoint - Immersive Effects (`3812984535`)** y **Viewpoint Tactical (`3819385365`)** siguen pausados: la informacion disponible los limita a 42.21 o alpha y no confirma soporte para 42.22.2; ampliar `versionMax` localmente no demuestra compatibilidad.
@@ -237,12 +237,12 @@ El cruce nuevo con la coleccion Steam actual (171 elementos) confirma que solo 1
 
 No quitar [6301 3D models for Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3810302175): `PZVoxelStudioViewpoint` esta activo en el save actual. [Fletcher: ViewPoint Bridge](https://steamcommunity.com/sharedfiles/filedetails/?id=3813857786) se conserva porque el mismo Workshop contiene `Fletcher`, que esta activo. [Viewpoint - Right Click Fix](https://steamcommunity.com/sharedfiles/filedetails/?id=3819018807), [Viewpoint getObjects Fix](https://steamcommunity.com/sharedfiles/filedetails/?id=3837103588) y [Viewpoint - 3D Fences](https://steamcommunity.com/sharedfiles/filedetails/?id=3814486926) quedan suscritos para reutilizar sus arreglos. Wilderness QoL (`3779759338`) se retoma en Jill: agrega habilidad Wilderness, auto-foraging, identificacion de alimentos y acciones de exterior que no aparecen cubiertas por Viewpoint nativo. Su ficha advierte posibles conflictos con mods que reemplazan el render de arboles o el cursor Walk To; validar esta combinacion en Jill. Los parches locales retirados no tienen un elemento de Workshop propio.
 
-**20 mods más** siguen suscritos y en pausa para Jill. Cada portada abre la ficha de Workshop.
+**19 mods más** siguen suscritos y en pausa para Jill. Cada portada abre la ficha de Workshop.
 
 Tres fixes marcados [OBSOLETE] se excluyen de esta página; Chila planea desuscribirlos. Hasta que lo haga, siguen incluidos en el conteo de suscripciones en pausa.
 Los últimos tres que quedaban en la colección —**Viewpoint Better Terrain** (`3815223174`),
 **Viewpoint Binoculars** (`3818585720`) y **Viewpoint Rolling Hills** (`3815630947`)— ya fueron
-quitados. La verificación actual confirma que los 20 mods en pausa están fuera de la colección; Jill tiene otros 8 mods activos que no están en la colección.
+quitados. La verificación actual confirma que los 19 mods en pausa están fuera de la colección; Jill tiene otros 9 mods activos que no están en la colección.
 
 El elemento **Carry Visible Items In Hands** (`3749026793`) sí coincide con `CVI` activo en Jill, por eso no aparece como candidato.
 
@@ -254,22 +254,23 @@ El elemento **Carry Visible Items In Hands** (`3749026793`) sí coincide con `CV
 <tr><td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2760035814"><img src="https://images.steamusercontent.com/ugc/1854924430375051429/EA0096C8A556FD2C704C0406FA88ACD163495D42/" width="150" alt="Portada: Simple UI library"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2760035814"><strong>Simple UI library</strong></a><br><small>Workshop 2760035814</small><br><small><code>UIAPI</code></small></td><td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2719327441"><img src="https://images.steamusercontent.com/ugc/1850417028306054951/E13006A3AD23A4A0DA5E6C4CAB789F277FD2090E/" width="150" alt="Portada: Snake&#39;s Mod Pack"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2719327441"><strong>Snake&#39;s Mod Pack</strong></a><br><small>Workshop 2719327441</small><br><small><code>AliceSPack, AmmoMaker, Barco Abandonado, BatesMetalicosRevived, BeerCapsRewardMachine, CustomMapBridge, Factory, FuelTanksMod, LeGourmetRevolution, LootZetaEnhancedEdition, MilitaryComplex, NumarkComplex, RPropaneTank, Riverside Gunstore, SkillsMag, SnakeUtilsPack, SnakeClothingMod, SnakeMansion, TableSaw, TallerMecanico, WPA, ZombiesAtWorkEvo41</code></small></td><td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3814451969"><img src="https://images.steamusercontent.com/ugc/16459728929457900489/650DBA62379B1D1606E8106E9E6BDD9AF9103B27/" width="150" alt="Portada: Stab Bunker - Project Viewpoint Compatibility"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3814451969"><strong>Stab Bunker - Project Viewpoint Compatibility</strong></a><br><small>Workshop 3814451969</small><br><small><code>StabBunker-ViewpointCompatibility</code></small></td></tr>
 <tr><td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3820158673"><img src="https://images.steamusercontent.com/ugc/16715228244783182748/0A5795A782D1FEAB679F8AE73CB9CD942BA24EAD/" width="150" alt="Portada: Viewpoint - 3D RVs [B42.21] [WIP]"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3820158673"><strong>Viewpoint - 3D RVs [B42.21] [WIP]</strong></a><br><small>Workshop 3820158673</small><br><small><code>DaleChieftainRV, DeadWorksDaleRV, DeadWorksNomadRV, GridRV, GridRVHost</code></small></td></tr>
 <tr><td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3812616893"><img src="https://images.steamusercontent.com/ugc/9290983805375505445/39270AD9D4D968B5601F247495846A502CFF45BE/" width="150" alt="Portada: Viewpoint - Interface"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3812616893"><strong>Viewpoint - Interface</strong></a><br><small>Workshop 3812616893</small><br><small><code>ViewpointUI</code></small></td><td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3815223174"><img src="https://images.steamusercontent.com/ugc/11948627692374523846/60EF1BE57B5AE674C6B19CBBF2347D565A63F010/" width="150" alt="Portada: Viewpoint Better Terrain"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3815223174"><strong>Viewpoint Better Terrain</strong></a><br><small>Workshop 3815223174</small><br><small><code>ViewpointBetterTerrain</code></small></td></tr>
-<tr><td align="center" valign="top"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3814560827"><img src="https://images.steamusercontent.com/ugc/15249431297992562002/E180A74291E7A2A55DC660C4D5812C68677A6DB0/" width="150" alt="Portada: Viewpoint Fishing"></a><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3814560827"><strong>Viewpoint Fishing</strong></a><br><small>Workshop 3814560827</small><br><small><code>FishingView</code></small></td></tr>
+<tr></tr>
 
 </table>
 
 ---
 
-## Steam collection audit (2026-11-13)
+## Steam collection audit (2026-12-08)
 
-The current collection has 186 items. Comparing its published item IDs with the active Workshop mods in `mods.txt` shows eight active mods missing from the collection. Add these if the collection should reproduce the current Jill profile:
+The current collection has 186 items. Comparing its published item IDs with the active Workshop mods in `mods.txt` shows nine active mods missing from the collection. Add these if the collection should reproduce the current Jill profile:
 
 - [Blood FX for Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3811472160) (`3811472160`)
 - [Viewpoint - Immersive Effects](https://steamcommunity.com/sharedfiles/filedetails/?id=3812984535) (`3812984535`)
 - [Viewpoint - Advanced Throwables](https://steamcommunity.com/sharedfiles/filedetails/?id=3813194971) (`3813194971`)
 - [Blood FX for Viewpoint - Fixes](https://steamcommunity.com/sharedfiles/filedetails/?id=3813801053) (`3813801053`)
 - [Viewpoint Tactical - 3D Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3819385365) (`3819385365`)
-- [Wall Texture Fix for Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3820609079) (`3820609079`)
+- [Wall Texture Fix for Viewpoint](https://steamcommunity.com/sharedfiles/filedetails/?id=3820609079) (3820609079)
+- [Viewpoint Placement Fix](https://steamcommunity.com/sharedfiles/filedetails/?id=3816521966) (3816521966)
 
 No collection item is marked for removal: the collection intentionally retains paused mods for later review. The official Project Viewpoint item (`3809306528`) is in the collection but absent from the installed Workshop manifest in the current local Workshop manifest; keep it in the collection. These recommendations change only the collection's coverage; they do not imply that any mod has passed Jill runtime validation.
 
@@ -277,7 +278,7 @@ No collection item is marked for removal: the collection intentionally retains p
 
 <a id="como-interpretar-la-pausa"></a>
 
-La pausa indica que el perfil Jill no carga el mod por compatibilidad, decision temporal o prueba pendiente. La coleccion contiene 186 elementos. Jill tiene 28 suscripciones en pausa; arriba se anotan los mods pausados por incompatibilidades observadas en los logs.
+La pausa indica que el perfil Jill no carga el mod por compatibilidad, decision temporal o prueba pendiente. La coleccion contiene 186 elementos. Jill tiene 27 suscripciones en pausa; arriba se anotan los mods pausados por incompatibilidades observadas en los logs.
 Conservamos esos IDs para revisar si alguno puede recuperarse más adelante.
 
 ## 📚 Referencias
