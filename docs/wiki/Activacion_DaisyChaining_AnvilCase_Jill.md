@@ -20,3 +20,9 @@ Save: C:\Users\zyxsa\Zomboid\Saves\Sandbox\Jill_Valantine_8_12_2026_1PM\mods.txt
 SHA-256 final de mods.txt: $hf. Se verifico UTF-8 sin BOM, VERSION = 1,, IDs unicos y ZeroWeightKeys_B42 como ultima entrada. La plantilla no se cambio. Jill seguia abierto; los mods se cargaran al iniciar despues de cerrar. Si el juego sobrescribe el archivo al salir, agregarlos de nuevo con backup actualizado.
 
 Para revertir tras cerrar el juego, restaura el backup anterior al primer cambio solo si no hay cambios posteriores que conservar; si los hay, elimina unicamente mod = DaisyChaining, y mod = TorontoCase,.
+## [B42] Camping & Hiking Expanded
+
+- Workshop 3849842429; ID CampingHikingExpanded; version 1.9.1.
+- Se agrego despues de TorontoCase; su mod.info de B42 no declara dependencias ni orden de carga adicional.
+- Alta: 2026-12-08 16:42:45 -06:00. Backup previo: ackups/2026-12-08_16-42-45--0600/Saves/Sandbox/Jill_Valantine_8_12_2026_1PM/mods.txt; SHA-256: $bh. SHA-256 del save resultante: $result.
+- Jill seguia abierto al editar; comprobar carga en la proxima partida. Reversion: retirar solo mod = CampingHikingExpanded, o restaurar el backup si no hubo cambios posteriores.
