@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 
 const modRoot = path.resolve(import.meta.dirname, "..");
+const shimRoot = path.resolve(modRoot, "../MexicanMeleeAncientWepons_B42Shim");
 const luaPath = path.join(
   modRoot,
   "42/media/lua/shared/Foraging/ChilaSedaMexicanArmoryB42.lua",
@@ -16,7 +17,9 @@ const actionLuaPath = path.join(
 );
 const lua = `${fs.readFileSync(luaPath, "utf8")}\n${fs.readFileSync(actionLuaPath, "utf8")}`;
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
+const shimInfo = fs.readFileSync(path.join(shimRoot, "42/mod.info"), "utf8");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
+const workshopModRoot = process.env.PZ_MEXICAN_WORKSHOP_MOD ?? "J:/SteamLibrary/steamapps/workshop/content/108600/2861943662/mods/Mexiox's - Mexican Melee Ancient Weapons";
 const gameLuaRoot = path.join(gameRoot, "media/lua");
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
@@ -26,9 +29,20 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(modInfo, /^require=ZombieBuddy,Viewpoint$/m);
   assert.match(modInfo, /^loadModBefore=\\MexicanMeleeAncientWepons$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
+  assert.match(shimInfo, /^id=MexicanMeleeAncientWepons$/m);
+  assert.match(shimInfo, /^versionMin=42\.22$/m);
+  assert.match(shimInfo, /^versionMax=42\.22\.2$/m);
+  assert.match(shimInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(lua, /ChilaSedaMexicanArmoryB42TraceEnabled = false/);
   assert.match(lua, /traceLimit = 24/);
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
+  const workshopInfo = path.join(workshopModRoot, "mod.info");
+  const linkedMedia = path.join(shimRoot, "common/media");
+  assert.match(fs.readFileSync(workshopInfo, "utf8"), /^id=MexicanMeleeAncientWepons$/m);
+  assert.equal(fs.existsSync(path.join(workshopModRoot, "42/mod.info")), false);
+  assert.equal(fs.realpathSync(linkedMedia), fs.realpathSync(path.join(workshopModRoot, "media")));
+  assert.ok(fs.existsSync(path.join(linkedMedia, "scripts/MexicanMeleeAncientWepons_items.txt")));
+  assert.ok(fs.existsSync(path.join(linkedMedia, "lua/shared/Foraging/MexicanMeleeAncientWepons_forageDefinitions.lua")));
   const vanillaAction = fs.readFileSync(
     path.join(gameLuaRoot, "shared/Foraging/ISForageAction.lua"),
     "utf8",
@@ -139,7 +153,14 @@ assert(ISForageAction.complete == CONTRACT_NATIVE[4])
     );
     const output = execFileSync(
       path.join(jdkBin, "java.exe"),
-      ["-classpath", `${gameJar};${tempDir}`, "MexicanArmoryB42KahluaContract", fixturePath],
+      [
+        "-classpath",
+        `${gameJar};${tempDir}`,
+        "MexicanArmoryB42KahluaContract",
+        fixturePath,
+        path.join(shimRoot, "common/media"),
+        path.join(shimRoot, "42/media"),
+      ],
       { cwd: gameRoot, encoding: "utf8" },
     );
     assert.match(output, /Mexican Armory B42 Kahlua contract passed/);

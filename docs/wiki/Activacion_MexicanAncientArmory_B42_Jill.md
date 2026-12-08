@@ -5,7 +5,9 @@
 - Workshop: `2861943662`, mod ID `MexicanMeleeAncientWepons`.
 - La copia instalada no declara `modversion` y no incluye una carpeta `42`; su Lua de foraging y `ISForageAction` usa el contrato de Build 41.
 - Parche local: `ChilaSeda_MexicanMeleeAncientWepons_B42`, version `0.1.0`, compatible con B42.22 a B42.22.2.
+- Shim local: `MexicanMeleeAncientWepons_B42Shim`, version `0.1.0`, aporta metadatos B42 para el ID original y enlaza su contenido Workshop instalado.
 - El parche no copia archivos ni assets del Workshop. Usa las tablas de foraging de B42, adapta las zonas antiguas y restaura el constructor/inicio cliente nativos; B42 mantiene `perform` y `complete`.
+- B42.22.2 busca `mod.info` dentro de `42/` o `common/` y omite el `mod.info` de raiz del Workshop. El shim proporciona `42/mod.info` con `id=MexicanMeleeAncientWepons` y el junction `common/media` hacia la carpeta `media` Workshop; no modifica ni copia el original.
 - Dependencias: `ZombieBuddy` y `Viewpoint`; `loadModBefore=\MexicanMeleeAncientWepons` ordena el bootstrap antes del mod B41.
 - Commit del parche: `53df21b`, publicado directamente en `main`.
 
@@ -25,11 +27,13 @@ SHA-256 del original y del backup: `93B873B7F3C7BF1350E7A8CBDED8B5B08E340D9C5958
 
 ## Instalacion en el save
 
-Con Project Zomboid cerrado, copia `C:\Users\zyxsa\Zomboid\Saves\Sandbox\mods.txt` a `C:\Users\zyxsa\Zomboid\Saves\Sandbox\Jill_Valantine_8_12_2026_1PM\mods.txt`. Verifica encabezado, ausencia de BOM, IDs unicos y `ZeroWeightKeys_B42` al final antes de abrir Jill. La copia al save y la prueba runtime todavia esperan a Chila.
+La lista raiz y el save activo contienen `MexicanMeleeAncientWepons` y `ChilaSeda_MexicanMeleeAncientWepons_B42`; ambos IDs son unicos y `ZeroWeightKeys_B42` sigue al final. El save recibio la copia de Chila el 2026-12-08. El launcher de esa sesion ya estaba abierto desde las 16:58, antes de la copia, por lo que no habia descubierto el shim nuevo.
+
+El enlace se repara desde el workspace con `MexicanMeleeAncientWepons_B42Shim/Install-MediaLink.ps1`. El script busca la carpeta Workshop por su `mod.info` ID, verifica que `media` exista y crea un junction local. Se verifico que la clase B42 `PZModFolder` resuelve ese junction y ve `MexicanMeleeAncientWepons_items.txt`.
 
 ## Validacion runtime pendiente
 
-En una carga completa, confirma que Jill llega al mundo sin errores Lua; rebusca Obsidiana y Silex; comprueba el loot y crafteo de las armas; y revisa la apariencia de armas, ropa y modelos en Viewpoint. Al cerrar, revisar Error Magnifier, `console.txt`, `DebugLog.txt` y Weight Monitor.
+Despues de cerrar completamente PZ y abrir un proceso nuevo, confirma que Jill llega al mundo sin aviso de mod ausente ni errores Lua; rebusca Obsidiana y Silex; comprueba el loot y crafteo de las armas; y revisa la apariencia de armas, ropa y modelos en Viewpoint. Al cerrar, revisar Error Magnifier, `console.txt`, `DebugLog.txt` y Weight Monitor.
 
 ## Reversa
 

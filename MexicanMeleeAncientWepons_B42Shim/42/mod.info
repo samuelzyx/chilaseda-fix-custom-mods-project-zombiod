@@ -1,0 +1,9 @@
+name=Mexiox's Mexican Melee Ancient Weapons - B42 layout shim
+id=MexicanMeleeAncientWepons
+authors=ChilaSeda
+description=Local B42 metadata shim for the subscribed Workshop content; does not copy or modify Workshop files.
+require=ZombieBuddy,Viewpoint
+loadModAfter=ZombieBuddy,Viewpoint
+versionMin=42.22
+versionMax=42.22.2
+modversion=0.1.0

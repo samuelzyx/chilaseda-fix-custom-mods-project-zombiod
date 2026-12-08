@@ -11,7 +11,9 @@ This local addon bridges the B41-only Workshop mod `MexicanMeleeAncientWepons` t
 
 ## Load order
 
-Activate the Workshop ID `2861943662` / mod ID `MexicanMeleeAncientWepons`, Project Viewpoint, ZombieBuddy, and this addon. The local addon requires Viewpoint and ZombieBuddy, loads after both, and declares `loadModBefore=MexicanMeleeAncientWepons` so its B42 bootstrap runs before the B41 Lua file. Keep the local addon with Jill's other local mods at the end of `mods.txt`; `loadModBefore` determines runtime script order.
+The Workshop item has only a root `mod.info`, which B42 does not scan. `MexicanMeleeAncientWepons_B42Shim` supplies versioned `42/mod.info` with the original ID and links its `common/media` to the installed Workshop media folder without copying or editing Workshop files. Run the shim's `Install-MediaLink.ps1` once if the junction is missing.
+
+Activate Workshop ID `2861943662` / mod ID `MexicanMeleeAncientWepons`, Project Viewpoint, ZombieBuddy, this bridge, and the local shim. The bridge requires Viewpoint and ZombieBuddy, loads after both, and declares `loadModBefore=MexicanMeleeAncientWepons` so it runs before the shim's linked Workshop Lua. Keep the local bridge at the end of Jill's local mods in `mods.txt`; `loadModBefore` determines runtime script order.
 
 ## Traces
 
