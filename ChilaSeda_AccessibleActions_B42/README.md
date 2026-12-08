@@ -1,4 +1,8 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.64
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.65
+
+## Version 1.0.65
+
+- Adds Spanish (ES and ES_MX) localization for Long Term Preservation Extended's `Base.CuredRodent` item as `Carne de roedor curada`.
 
 ## Version 1.0.64
 
