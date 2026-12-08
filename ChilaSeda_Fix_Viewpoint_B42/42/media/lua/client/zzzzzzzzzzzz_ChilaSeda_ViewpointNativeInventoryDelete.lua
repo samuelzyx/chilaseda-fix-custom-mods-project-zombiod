@@ -33,25 +33,69 @@ if not grid or type(grid.footer) ~= "function"
     return
 end
 
-local trashIcon
-local iconOk, iconTexture = pcall(getTexture, "media/ui/trashIcon.png")
-if iconOk then trashIcon = iconTexture end
-trace("trash-icon", trashIcon and "ready" or "fallback", 0, "media/ui/trashIcon.png")
-
 local function loadIcon(path)
     local ok, texture = pcall(getTexture, path)
     return ok and texture or nil
 end
 
-local deleteAllIcon = loadIcon("media/ui/Entity/icon_clear_fluids.png")
-trace("delete-all-icon", deleteAllIcon and "ready" or "fallback", 0,
-    "media/ui/Entity/icon_clear_fluids.png")
+local function loadContextMenuIcon(optionKey, fallbackPath)
+    local contextIcons = rawget(_G, "ContextMenuIcons")
+    local preferences = contextIcons and contextIcons.preferences
+    local packName = preferences and preferences.iconPackName
+    local pack = packName and contextIcons.iconPacks and contextIcons.iconPacks[packName]
+    local inventory = pack and pack.options and pack.options.inventory
+    local details = inventory and inventory[optionKey]
+    if type(details) == "table" then details = details.iconTextureName end
 
-local buttonIcons = {
-    take = loadIcon("media/ui/inventoryPanes/TakeSameTypeOneContainer.png"),
-    send = loadIcon("media/ui/inventoryPanes/TransferSameTypeOneContainer.png"),
-    clear = loadIcon("media/ui/inventoryPanes/Tickbox_Cross.png"),
-}
+    local path
+    if type(details) == "string" and details ~= "" then
+        local folderName = pack.settings and pack.settings.textureFolderName or packName
+        path = "media/ui/cmi/" .. tostring(folderName) .. "/" .. details
+        local texture = loadIcon(path)
+        if texture then return texture, path end
+    end
+
+    local texture = fallbackPath and loadIcon(fallbackPath) or nil
+    if texture then return texture, fallbackPath end
+    return nil, path or "unavailable"
+end
+
+local function loadContextDeleteIcon()
+    local texture = loadIcon("media/ui/LootableMaps/map_garbage.png")
+    if texture then return texture, "media/ui/LootableMaps/map_garbage.png" end
+    if type(getScriptManager) == "function" then
+        local okManager, manager = pcall(getScriptManager)
+        if okManager and manager and type(manager.FindItem) == "function" then
+            local okItem, item = pcall(manager.FindItem, manager, "Base.Garbagebag")
+            if okItem and item and type(item.getNormalTexture) == "function" then
+                local okTexture, itemTexture = pcall(item.getNormalTexture, item)
+                if okTexture and itemTexture then return itemTexture, "Base.Garbagebag" end
+            end
+        end
+    end
+    texture = loadIcon("media/ui/trashIcon.png")
+    if texture then return texture, "media/ui/trashIcon.png" end
+    return nil, "unavailable"
+end
+
+local trashIcon, trashIconSource = loadContextDeleteIcon()
+trace("trash-icon", trashIcon and "ready" or "fallback", 0,
+    "source=" .. tostring(trashIconSource))
+
+local deleteAllIcon = trashIcon or loadIcon("media/ui/Entity/icon_clear_fluids.png")
+trace("delete-all-icon", deleteAllIcon and "ready" or "fallback", 0,
+    trashIcon and "reuse=context-menu-delete-icon" or "vanilla-fallback=media/ui/Entity/icon_clear_fluids.png")
+
+local takeIcon, takeIconSource = loadContextMenuIcon("ContextMenu_Grab_all",
+    "media/ui/inventoryPanes/TakeSameTypeOneContainer.png")
+local sendIcon, sendIconSource = loadContextMenuIcon("ContextMenu_Drop",
+    "media/ui/MP/mp_ui_droplist.png")
+local clearIcon, clearIconSource = loadContextMenuIcon("UI_chat_Clear",
+    "media/ui/inventoryPanes/Tickbox_Cross.png")
+local buttonIcons = { take = takeIcon, send = sendIcon, clear = clearIcon }
+trace("action-icons", "ready", 0,
+    "take=" .. tostring(takeIconSource) .. " drop=" .. tostring(sendIconSource)
+        .. " clear=" .. tostring(clearIconSource))
 
 local function deleteApi()
     local helper = rawget(_G, "ChilaSedaConfirmItemDelete")

@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -17,7 +17,7 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Viewpoint puts the reticle-picked fence action first when fence and ground squares differ", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-  assert.match(modInfo, /^modversion=2\.0\.210$/m);
+  assert.match(modInfo, /^modversion=2\.0\.219$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.ok(lua.includes('picked=" .. tostring(targetKind)'));
   assert.match(lua, /climb=first/);
@@ -100,8 +100,8 @@ test("Viewpoint puts the reticle-picked fence action first when fence and ground
       "ViewpointGround = { harvest = function(_, targetSquare)",
       "  assert(targetSquare == square, \"original ground result must be preserved\")",
       "  ViewpointInteract.target = { square = targetSquare, ground = true }",
-      "  local actions = { { name = \"Cavar surco con las manos\", enabled = true } }",
-      "  if includeGroundClimb then table.insert(actions, { name = \"Pasar por encima\", fn = ISWorldObjectContextMenu.onClimbOverFence, args = { {}, fence, nil, 0, n = 4 }, enabled = true }) end",
+      "  local actions = { { name = \"Cavar surco con las manos\", enabled = true, first = true } }",
+      "  if includeGroundClimb then table.insert(actions, { name = \"Pasar por encima\", fn = ISWorldObjectContextMenu.onClimbOverFence, args = { {}, fence, nil, 0, n = 4 }, enabled = true, first = true }) end",
       "  table.insert(actions, { name = \"Quitar hierba\", enabled = true })",
       "  return ViewpointInteract.finish(actions, \"JARDINERIA\", #actions, \"ground-icon\")",
       "end }",

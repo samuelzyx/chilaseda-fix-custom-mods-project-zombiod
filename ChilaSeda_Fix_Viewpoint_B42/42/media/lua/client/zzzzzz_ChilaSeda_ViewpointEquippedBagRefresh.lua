@@ -121,9 +121,28 @@ end
 local function subscribe(eventName, event, label)
     if event and type(event.Add) == "function" then
         event.Add(function(player)
-            local ok, err = pcall(refresh, label, player)
-            if not ok then
-                trace("event=" .. label .. " result=protected-failure error=" .. tostring(err))
+            local function runRefresh()
+                local ok, err = pcall(refresh, label, player)
+                if not ok then
+                    trace("event=" .. label .. " result=protected-failure error=" .. tostring(err))
+                end
+            end
+
+            -- Clothing callbacks can fire before ISInventoryPage's next rebuild sees
+            -- the changed worn-item state. Defer one tick so all equipped containers
+            -- are enumerated from the final player state.
+            if label == "clothing" and Events and Events.OnTick
+                    and type(Events.OnTick.Add) == "function"
+                    and type(Events.OnTick.Remove) == "function" then
+                local callback
+                callback = function()
+                    Events.OnTick.Remove(callback)
+                    runRefresh()
+                end
+                Events.OnTick.Add(callback)
+                trace("event=clothing result=scheduled reason=post-update-tick")
+            else
+                runRefresh()
             end
         end)
     else

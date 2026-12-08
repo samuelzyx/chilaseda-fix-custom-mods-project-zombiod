@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,6 +34,8 @@ test("equipping a hand bag refreshes Viewpoint's native backpack list", () => {
   assert.match(vanillaPage, /function ISInventoryPage:refreshBackpacks\(\)/);
   assert.match(vanillaPage, /item:getCategory\(\) == "Container" and playerObj:isEquipped\(item\)/);
   assert.match(lua, /Events\.OnEquipSecondary/);
+  assert.match(lua, /reason=post-update-tick/);
+  assert.match(lua, /Events\.OnTick\.Remove\(callback\)/);
   assert.match(lua, /page\.refreshBackpacks, page/);
   assert.match(lua, /eventPlayer ~= player/);
   assert.match(lua, /pcall\(getSpecificPlayer, 0\)/);
@@ -67,7 +69,13 @@ Events = {
     OnEquipPrimary = makeEvent(),
     OnEquipSecondary = makeEvent(),
     OnClothingUpdated = makeEvent(),
+    OnTick = makeEvent(),
 }
+function Events.OnTick.Remove(callback)
+    for index, current in ipairs(Events.OnTick.callbacks) do
+        if current == callback then table.remove(Events.OnTick.callbacks, index); return end
+    end
+end
 local logs = {}
 ViewpointInventory = { chilaSedaEquippedBagRefreshTraceEnabled = true }
 print = function(message) table.insert(logs, tostring(message)) end
@@ -76,6 +84,7 @@ local bag = {}
 function bag:IsInventoryContainer() return true end
 function bag:getInventory() return bagInventory end
 local player = {}
+player.wornInventories = {}
 function player:getSecondaryHandItem() return bag end
 local foreignMethodCalls = 0
 local npc = setmetatable({}, { __index = function(_, key)
@@ -91,6 +100,9 @@ local page = { backpacks = {}, refreshCalls = 0 }
 function page:refreshBackpacks()
     self.refreshCalls = self.refreshCalls + 1
     self.backpacks = { { inventory = bagInventory } }
+    for _, inventory in ipairs(player.wornInventories) do
+        table.insert(self.backpacks, { inventory = inventory })
+    end
 end
 getSpecificPlayer = function(playerNum) assert(playerNum == 0); return player end
 getPlayerInventory = function(playerNum) assert(playerNum == 0); return page end
@@ -126,7 +138,16 @@ assert(page.backpacks[1].inventory == bagInventory)
 assert(string.find(logs[#logs], "event=secondary result=refreshed secondary-container=listed", 1, true))
 Events.OnEquipPrimary.callbacks[1](player)
 Events.OnClothingUpdated.callbacks[1](player)
-assert(page.refreshCalls == 3)
+assert(page.refreshCalls == 2, "clothing refresh waits until after the item state updates")
+assert(#Events.OnTick.callbacks == 1, "one post-update refresh must be queued")
+local wornBagOne, wornBagTwo = {}, {}
+player.wornInventories = { wornBagOne, wornBagTwo }
+Events.OnTick.callbacks[1]()
+assert(#Events.OnTick.callbacks == 0, "deferred callback must remove itself")
+assert(page.refreshCalls == 3 and #page.backpacks == 3,
+  "the hand container and both worn backpack containers must appear")
+assert(page.backpacks[2].inventory == wornBagOne and page.backpacks[3].inventory == wornBagTwo,
+  "all equipped bag icons must be rebuilt from the final player state")
 page.refreshBackpacks = function(self) self.backpacks = {} end
 Events.OnEquipSecondary.callbacks[1](player)
 assert(string.find(logs[#logs], "reason=secondary-container-not-listed", 1, true))

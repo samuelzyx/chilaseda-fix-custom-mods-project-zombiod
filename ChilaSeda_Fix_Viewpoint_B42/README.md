@@ -2,15 +2,37 @@
 
 ## Version 2.0.219
 
-- Plant watering shows a source status row with its container icon, followed by concise quantity choices with water-drop icons.
+- Plant watering displays one source-status row with the container icon, followed by concise `Lleno (N)` and quantity rows with a water-drop icon. The original water actions and quantities are preserved. The bounded trace can be disabled with `ChilaSedaViewpointPlantWaterTraceEnabled = false`.
 
 ## Version 2.0.218
 
-- Keeps object-specific context actions before water-fill groups, including when the source is absent from Viewpoint's world-object list.
+- Defers water-fill option groups until after object-specific context actions even when Viewpoint's world-object list omits the water source. Reordering is limited to groups containing the vanilla water callback; labels and callbacks are only reformatted when a water source is present. The bounded trace can be disabled with `ChilaSedaViewpointWaterMenuTraceEnabled = false`.
 
 ## Version 2.0.217
 
-- Hides key rings nested in carried bags from the native inventory container selector.
+- Hides nested key rings from the native inventory's container sections so a key ring stored inside a carried bag is not shown as a separate, nonfunctional container selector. The bounded trace can be disabled with `ChilaSedaViewpointNestedKeyRingTraceEnabled = false`.
+
+## Version 2.0.216
+
+- Reads the active Context Menu Icons pack for Drop and Grab all in the native inventory action bar. Clear keeps its hover label and uses the pack icon when that action is mapped; otherwise it falls back to Viewpoint's vanilla cross. The delete actions reuse the same garbage icon as the contextual delete option. Unavailable pack icons fall back to vanilla textures.
+
+## Version 2.0.214
+
+- Defers the worn-backpack container refresh by one game tick after clothing updates so Viewpoint rebuilds its equipment icons from the completed worn-item state. The trace is bounded and can be toggled with `ViewpointInventory.chilaSedaEquippedBagRefreshTraceEnabled`.
+
+## Version 2.0.213
+
+- Shows Rune Exp gains in the fixed Halo overlay and suppresses Rune Exp's duplicate floating XP number only when that custom notice was successfully queued. If the custom notice is disabled or fails, Rune Exp keeps its original XP drop.
+
+## Version 2.0.212
+
+## Version 2.0.212
+
+- Keeps object-specific context actions ahead of water-fill groups when Viewpoint builds a world menu, while preserving vanilla callbacks, arguments, labels, icons, and within-group order.
+
+## Version 2.0.211
+
+- Promotes the native fence climb option to the front of Viewpoint's stable-sorted ground action list, including when another action is already marked first.
 
 ## Version 2.0.210 (local diagnostic build)
 
@@ -22,7 +44,7 @@
 
 ## Version 2.0.208
 
-- Use B42's plain tickbox cross for Limpiar, keep the trash can for selected-item deletion, and use the native clear-container icon for confirmed Borrar todo. Soltar and Agarrar retain the vanilla transfer/take icons. All actions keep their hover labels.
+- Reuse the contextual-menu drop-list icon for Soltar and the contextual-menu garbage icon (or its `Base.Garbagebag` fallback) for selected-item deletion and confirmed Borrar todo. Agarrar keeps Viewpoint's vanilla take icon and Limpiar keeps the tickbox cross. All actions keep their hover labels; unavailable contextual icons fall back to vanilla assets.
 
 ## Version 2.0.207
 

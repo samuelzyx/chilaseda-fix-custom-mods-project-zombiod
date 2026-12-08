@@ -7,6 +7,7 @@ if not viewpointLoaded or type(ViewpointLoot) ~= "table" then
 end
 
 local TAG = "[ChilaSeda_ViewpointHaloNotifications] "
+require "ChilaSeda_ViewpointRuneExpRouting"
 local MAX_TRANSIENT_NOTIFICATIONS = 3
 local DISPLAY_MS = 6000
 local PROTECTED_DISPLAY_MS = 15000
@@ -723,9 +724,18 @@ local function installRuneExpHaloHook()
 			if ok and type(name) == "string" and name ~= "" then
 				local xp = tonumber(amount)
 				local sign = xp > 0 and "+" or ""
-				ChilaSeda_ViewpointHaloNotifications.showFixed(
+				local shown = ChilaSeda_ViewpointHaloNotifications.showFixed(
 					 getText("UI_ChilaSeda_ViewpointHalo_XP", sign .. string.format("%.2f", xp), name),
 					{ r = 1, g = 0.78, b = 0.32 }, perkIconFor(perk), nil, "RuneExp")
+				local routing = ChilaSedaViewpointRuneExpRouting
+				if routing and type(routing.shouldSuppressOriginalDrop) == "function" then
+					local okSuppress, suppress = pcall(routing.shouldSuppressOriginalDrop,
+						shown == true, ChilaSedaViewpointHaloXPEnabled ~= false)
+					if okSuppress and suppress then
+						print(TAG .. "Rune Exp duplicate floating XP suppressed after fixed Halo notice")
+						return
+					end
+				end
 			end
 		end
 		return original(self, perk, amount, ...)

@@ -96,15 +96,24 @@ local function harvestGroundWithNativeClimbFirst(originalHarvest, player, square
 	ViewpointInteract.finish = function(list, title, seen, thing)
 		local climb = ISWorldObjectContextMenu
 			and ISWorldObjectContextMenu.onClimbOverFence or nil
-		for _, action in ipairs(list or {}) do
+		local climbIndex = nil
+		for index, action in ipairs(list or {}) do
 			if climb and action.fn == climb then
 				action.first = true
 				action.chilaSedaFencePrimary = true
 				promoted = action
+				climbIndex = index
 				break
 			end
 		end
 		if promoted then
+			-- Viewpoint's stable sorter keeps the incoming order for actions with
+			-- equal `first` priority. Move the climb action ahead of other native
+			-- first actions (for example digging) before handing the list back.
+			if climbIndex and climbIndex > 1 then
+				table.remove(list, climbIndex)
+				table.insert(list, 1, promoted)
+			end
 			local args = promoted.args
 			local fence = type(args) == "table" and args[2] or nil
 			ViewpointInteract.target = { square = square, object = fence }

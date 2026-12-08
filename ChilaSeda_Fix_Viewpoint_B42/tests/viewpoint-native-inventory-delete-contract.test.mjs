@@ -26,6 +26,16 @@ const viewpointInput = fs.readFileSync(path.join(viewpointClient, "Viewpoint_Inv
 const viewpointPad = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvPad.lua"), "utf8");
 const viewpointStyle = fs.readFileSync(path.join(viewpointClient, "Viewpoint_InvStyle.lua"), "utf8");
 const gameUi = "J:/SteamLibrary/steamapps/common/ProjectZomboid/media/ui";
+const contextMenuIconsRoot =
+  "J:/SteamLibrary/steamapps/workshop/content/108600/3634921763/mods/SimpleContextMenuIcons";
+const contextMenuAliases = fs.readFileSync(
+  path.join(contextMenuIconsRoot, "42/media/lua/client/cmi/simple/configuration/Aliases.lua"),
+  "utf8",
+);
+const contextMenuOptions = fs.readFileSync(
+  path.join(contextMenuIconsRoot, "42/media/lua/client/cmi/simple/configuration/Options.lua"),
+  "utf8",
+);
 
 test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit paths", () => {
   assert.match(viewpointModInfo, /^modversion=0\.1\.7$/m);
@@ -41,19 +51,33 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(lua, /kind == DELETE_ALL_KIND/);
   assert.match(lua, /viewpoint-native-inventory-delete-all/);
   assert.match(vanillaJournal, /setImage\(getTexture\("media\/ui\/trashIcon\.png"\)\)/);
-  assert.match(lua, /getTexture, "media\/ui\/trashIcon\.png"/);
-  assert.match(lua, /deleteAllIcon = loadIcon\("media\/ui\/Entity\/icon_clear_fluids\.png"\)/);
+  assert.match(lua, /media\/ui\/LootableMaps\/map_garbage\.png/);
+  assert.match(lua, /function loadContextDeleteIcon\(\)/);
+  assert.match(lua, /manager\.FindItem, manager, "Base\.Garbagebag"/);
+  assert.match(lua, /source=" \.\. tostring\(trashIconSource\)/);
+  assert.match(lua, /vanilla-fallback=media\/ui\/Entity\/icon_clear_fluids\.png/);
   assert.match(lua, /style\.button\(ui, m, xButton, buttonY, buttonWidth, buttonH,[\s\S]*?deleteAllIcon and "" or label, over, off, false\)/);
   assert.match(lua, /style\.icon\(ui, deleteAllIcon,[\s\S]*?iconSize/);
   assert.match(lua, /section = section, label = label/);
   assert.match(lua, /takeAllHit\.target\.label = takeAllLabel/);
   assert.match(lua, /addHit\(\{ grid = self, kind = button\.kind, label = button\.label \}/);
   assert.match(lua, /TakeSameTypeOneContainer\.png/);
-  assert.match(lua, /TransferSameTypeOneContainer\.png/);
+  assert.match(lua, /loadContextMenuIcon\("ContextMenu_Grab_all"/);
+  assert.match(lua, /loadContextMenuIcon\("ContextMenu_Drop"/);
+  assert.match(lua, /loadContextMenuIcon\("UI_chat_Clear"/);
+  assert.match(lua, /media\/ui\/MP\/mp_ui_droplist\.png/);
   assert.match(lua, /Tickbox_Cross\.png/);
+  assert.match(contextMenuAliases, /drop = "Drop\.png"/);
+  assert.match(contextMenuAliases, /grabAll = "GrabAll\.png"/);
+  assert.match(contextMenuOptions, /\["ContextMenu_Drop"\] = aliases\.drop/);
+  assert.match(contextMenuOptions, /\["ContextMenu_Grab_all"\] = aliases\.grabAll/);
+  for (const icon of ["Drop.png", "GrabAll.png"]) {
+    assert.ok(fs.existsSync(path.join(contextMenuIconsRoot, "common/media/ui/cmi/simple", icon)),
+      `missing Simple Context Menu Icons texture: ${icon}`);
+  }
   for (const icon of ["inventoryPanes/TakeSameTypeOneContainer.png",
     "inventoryPanes/TransferSameTypeOneContainer.png", "inventoryPanes/Tickbox_Cross.png",
-    "Entity/icon_clear_fluids.png",
+    "Entity/icon_clear_fluids.png", "MP/mp_ui_droplist.png",
     "cursor_normal.png"]) {
     assert.ok(fs.existsSync(path.join(gameUi, icon)), `missing vanilla icon: ${icon}`);
   }
@@ -62,12 +86,13 @@ test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit pat
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(modInfo, /^loadModAfter=.*ChilaSeda_AccessibleActions_B42/m);
+  assert.match(modInfo, /^loadModAfter=.*ContextMenuIconsCore/m);
+  assert.match(modInfo, /^loadModAfter=.*SimpleContextMenuIcons/m);
   assert.match(lua, /chilaSedaDeleteSelected/);
   assert.match(lua, /TRACE_LIMIT = 24/);
   assert.match(readme, /^## Version 2\.0\.210 \(local diagnostic build\)$/m);
   assert.match(readme, /Reserves space inside each eligible nearby-container header/);
 });
-
 test("the native footer adds a selected-item delete button and safely routes confirmation", () => {
   const gameJar =
     process.env.PZ_PROJECT_ZOMBOID_JAR ??
@@ -99,6 +124,18 @@ getTexture = function(path) return { path = path } end
 getTextManager = function()
   return { MeasureStringX = function(_, font, label) return #label * 6 end }
 end
+ContextMenuIcons = {
+  preferences = { iconPackName = "simple" },
+  iconPacks = {
+    simple = {
+      settings = { textureFolderName = "simple" },
+      options = { inventory = {
+        ContextMenu_Drop = "Drop.png",
+        ContextMenu_Grab_all = "GrabAll.png",
+      } },
+    },
+  },
+}
 ViewpointInvStyle = {
   panelEdge = "edge",
   muted = "muted",
@@ -175,6 +212,14 @@ ChilaSedaConfirmItemDelete = {
 }
 ` + lua + String.raw`
 local contractStage = "patch-loaded"
+local iconTrace
+for _, message in ipairs(logs) do
+  if message:find("event=action-icons", 1, true) then iconTrace = message end
+end
+assert(iconTrace and iconTrace:find("take=media/ui/cmi/simple/GrabAll.png", 1, true)
+    and iconTrace:find("drop=media/ui/cmi/simple/Drop.png", 1, true)
+    and iconTrace:find("clear=media/ui/inventoryPanes/Tickbox_Cross.png", 1, true),
+  "the bounded icon trace must report selected-pack textures and the vanilla Clear fallback")
 local ok, err = pcall(function()
 local view = { hover = nil }
 local screen = { selected = { [container] = { itemA = true } } }
@@ -189,8 +234,8 @@ local labels = {}
 for _, hit in ipairs(footerLabels) do labels[#labels + 1] = hit.label end
 assert(labels[1] == "Limpiar" and labels[2] == "Eliminar" and labels[3] == "Soltar",
   "Delete must sit between Clear and Drop in the native inventory footer")
-assert(#icons == 3 and icons[1].texture.path == "media/ui/inventoryPanes/TransferSameTypeOneContainer.png"
-    and icons[2].texture.path == "media/ui/trashIcon.png"
+assert(#icons == 3 and icons[1].texture.path == "media/ui/cmi/simple/Drop.png"
+    and icons[2].texture.path == "media/ui/LootableMaps/map_garbage.png"
     and icons[3].texture.path == "media/ui/inventoryPanes/Tickbox_Cross.png",
   "the footer must draw native transfer, delete and clear icons in action order")
 local deleteHit
@@ -262,8 +307,8 @@ end
 assert(deleteAllButton and deleteAllButton.api == "native" and not deleteAllButton.strong
     and not deleteAllButton.off,
   "nearby headers should render the unlabeled delete icon with the regular native Viewpoint button style")
-assert(#icons == 2 and icons[1].texture.path == "media/ui/inventoryPanes/TakeSameTypeOneContainer.png"
-    and icons[2].texture.path == "media/ui/Entity/icon_clear_fluids.png" and icons[1].size > 0 and icons[2].size > 0,
+assert(#icons == 2 and icons[1].texture.path == "media/ui/cmi/simple/GrabAll.png"
+    and icons[2].texture.path == "media/ui/LootableMaps/map_garbage.png" and icons[1].size > 0 and icons[2].size > 0,
   "nearby take-all and delete-all buttons should draw their expected icons count=" .. tostring(#icons)
     .. " first=" .. tostring(icons[1] and icons[1].texture.path)
     .. " second=" .. tostring(icons[2] and icons[2].texture.path))
