@@ -1,4 +1,16 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.210
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.219
+
+## Version 2.0.219
+
+- Plant watering shows a source status row with its container icon, followed by concise quantity choices with water-drop icons.
+
+## Version 2.0.218
+
+- Keeps object-specific context actions before water-fill groups, including when the source is absent from Viewpoint's world-object list.
+
+## Version 2.0.217
+
+- Hides key rings nested in carried bags from the native inventory container selector.
 
 ## Version 2.0.210 (local diagnostic build)
 
