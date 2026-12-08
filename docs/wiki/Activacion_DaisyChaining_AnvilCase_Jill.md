@@ -26,3 +26,10 @@ Para revertir tras cerrar el juego, restaura el backup anterior al primer cambio
 - Se agrego despues de TorontoCase; su mod.info de B42 no declara dependencias ni orden de carga adicional.
 - Alta: 2026-12-08 16:42:45 -06:00. Backup previo: ackups/2026-12-08_16-42-45--0600/Saves/Sandbox/Jill_Valantine_8_12_2026_1PM/mods.txt; SHA-256: $bh. SHA-256 del save resultante: $result.
 - Jill seguia abierto al editar; comprobar carga en la proxima partida. Reversion: retirar solo mod = CampingHikingExpanded, o restaurar el backup si no hubo cambios posteriores.
+## KINETICS - Parkour
+
+- Workshop 3849888641; ID KineticsParkour; la pagina indica version 1.2.19.
+- La pagina indica Build 42, compatible con Viewpoint y vanilla; ZombieBuddy es opcional y agrega animacion/modelos para puertas. No declara un orden de carga obligatorio; se agrego junto a los mods de Viewpoint.
+- Alta: 2026-12-08 16:44:02 -06:00. Backup: ackups/2026-12-08_16-44-02--0600/Saves/Sandbox/Jill_Valantine_8_12_2026_1PM/mods.txt; SHA-256 backup: $bh; SHA-256 resultante: $result.
+- Al editar, Jill seguia abierto. El directorio Workshop 3849888641 aun no estaba descargado localmente; Steam debe completar la descarga antes de que el mod pueda cargarse.
+- Reversion: elimina solo mod = KineticsParkour, o restaura el backup si no hubo cambios posteriores.
