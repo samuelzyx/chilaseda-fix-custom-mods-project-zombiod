@@ -264,7 +264,6 @@ mods
     mod = ChilaSeda_Fix_WayMoreCars_B42,
     mod = ChilaSeda_Fix_Project_Zomboid_MeleeDamage_B42_Vanilla,
     mod = ChilaSeda_Fix_StatsWidgetsSync_B42,
-    mod = ChilaSeda_Fix_BuildingMenu_B42_Vanilla,
     mod = ZeroWeightKeys_B42,
 }
 

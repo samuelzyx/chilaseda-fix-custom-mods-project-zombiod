@@ -1,0 +1,7 @@
+# Retiro del parche de menu Edificio de Jill - 2026-12-08
+
+A solicitud de Chila se retiro el mod local `ChilaSeda_Fix_BuildingMenu_B42_Vanilla` 0.1.1, incluidas la deteccion/refresco de materiales, la validacion previa de construccion y el orden de recetas recientes. La carpeta completa del mod ya no esta en el workspace. El ID tambien se retiro de la plantilla Jill y del save activo `Jill_Valantine_7_12_2026_6PM`; no se cambiaron otros IDs.
+
+Backup de la plantilla: `backups/2026-12-08_11-05-45-0600/kits/Zombicidio_Jill_B42/mods.txt`, SHA-256 original/backup `215A6D4B8D17512EA04882E38CD7655AEC41626010DD4BED432FA74DA8A4DF4E`; resultado `D4ABF37F234158D5CFF9504DA02DB44BD4D1E7E8AAFE2918A6A4426228D6563B`. Backup del save: `backups/2026-12-08_11-05-45-0600/Saves/Sandbox/Jill_Valantine_7_12_2026_6PM/mods.txt`, SHA-256 original/backup `CAD130DD990751C96204A8EABEE33A43B0DCD9297417007C7719DAF5E23C3B06`; resultado `9B133D1FBC2FFB52E4FD3C1168ACFDE786CAF9E74BCC1F836E5A18928F07273B`. Ambas listas conservan `VERSION = 1,` como primeros bytes, UTF-8 sin BOM, el resto de IDs y `ZeroWeightKeys_B42` al final.
+
+Para revertir, recupera la carpeta del parche desde el commit anterior a su retiro y, con Project Zomboid cerrado, restaura cada backup solo si sus destinos no recibieron cambios posteriores. Si hubo cambios posteriores, reinserta unicamente `mod = ChilaSeda_Fix_BuildingMenu_B42_Vanilla,` antes de `ZeroWeightKeys_B42` en ambas listas. Verifica el encabezado, la ausencia de BOM, IDs duplicados y orden.
