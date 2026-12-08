@@ -6,5 +6,8 @@
   "UI_ChilaSeda_ViewpointFix_HaloNotesTitle": "Halo Notes",
   "UI_ChilaSeda_ViewpointFix_HaloXPEnabled": "Mensajes de experiencia",
   "UI_ChilaSeda_ViewpointFix_HaloXPEnabledTooltip": "Muestra u oculta los mensajes de experiencia en Halo Notes.",
-  "UI_ChilaSeda_ViewpointFillAllShort": "Todos (%1)"
+  "UI_ChilaSeda_ViewpointFillAllShort": "Todos (%1)",
+  "UI_ChilaSeda_ViewpointPlantWaterContaminated": "Agua: Contaminada.",
+  "UI_ChilaSeda_ViewpointPlantWaterClean": "Agua: Limpia.",
+  "UI_ChilaSeda_ViewpointPlantWaterUnknown": "Agua disponible."
 }
