@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Zomboid | Info de stream</title>
+<style>
+:root {
+  color-scheme: dark;
+  --verde: #bfff62;
+  --naranja: #ff9e45;
+  --panel: rgba(12, 16, 19, .96);
+  --suave: #c4ccc4;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #f5f7f2; }
+.tarjeta {
+  position: absolute;
+  top: 70px;
+  left: 90px;
+  width: 1450px;
+  min-height: 520px;
+  padding: 48px 58px 38px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 8px;
+  background: linear-gradient(120deg, rgba(18, 18, 20, .82), rgba(18, 18, 20, .68));
+  box-shadow: 0 18px 62px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .11);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(13px) scale(.99);
+  transition: opacity .38s ease, transform .38s ease, visibility .38s;
+}
+.tarjeta.visible { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
+.tarjeta::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 9px; background: rgba(255,255,255,.9); }
+.tarjeta::after {
+  content: ""; position: absolute; top: -116px; right: -100px; width: 290px; height: 290px;
+  border: 1px solid rgba(191, 255, 98, .12); border-radius: 50%;
+  box-shadow: 0 0 0 23px rgba(191, 255, 98, .025), 0 0 0 48px rgba(191, 255, 98, .018);
+  pointer-events: none;
+}
+.encabezado, .juego, .plataforma, .fila-ruleta, .pie { position: relative; z-index: 1; }
+.encabezado { display: flex; align-items: center; justify-content: space-between; gap: 22px; }
+.en-vivo { display: inline-flex; align-items: center; gap: 16px; color: #fff; font-size: 27px; font-weight: 900; letter-spacing: 3px; }
+.punto-vivo { width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: 0 0 18px rgba(255, 255, 255, .82); }
+.etiqueta { padding: 13px 23px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 4px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 23px; font-weight: 900; letter-spacing: 2px; }
+.juego { display: flex; align-items: center; gap: 38px; margin: 38px 0 34px; }
+.insignia { display: flex; flex: 0 0 145px; width: 145px; min-height: 190px; align-items: center; justify-content: center; color: #fff; }
+.insignia svg { width: 112px; height: 168px; fill: #fff; filter: drop-shadow(0 2px 7px rgba(0, 0, 0, .4)); }
+.sobrelinea { margin: 0 0 12px; color: #e4e4e6; font-size: 23px; font-weight: 850; letter-spacing: 3px; }
+h1 { margin: 0; color: #fff; font-family: Georgia, "Times New Roman", serif; font-size: 92px; line-height: .98; font-weight: 950; letter-spacing: -1px; text-shadow: 0 2px 14px rgba(0, 0, 0, .3); }
+.subtitulo { margin: 19px 0 0; color: #f0f0f1; font-size: 40px; letter-spacing: .2px; }
+.separador { height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .04)); }
+.plataforma { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 24px 1px 25px; }
+.plataformas { display: flex; align-items: center; gap: 22px; }
+.pc { display: inline-flex; align-items: center; gap: 17px; min-width: 290px; padding: 20px 28px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 5px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 39px; font-weight: 950; letter-spacing: 2px; }
+.pc-icon { display: grid; width: 49px; height: 40px; place-items: center; border: 2px solid #fff; border-radius: 5px; color: #fff; font-size: 19px; line-height: 1; }
+.steam { display: inline-flex; align-items: center; gap: 17px; min-width: 350px; padding: 18px 24px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 5px; background: rgba(31, 70, 97, .75); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); }
+.steam-icon { display: grid; flex: 0 0 48px; width: 48px; height: 48px; place-items: center; border: 2px solid rgba(255, 255, 255, .92); border-radius: 50%; color: #fff; font-size: 26px; font-weight: 950; }
+.steam-copy { display: flex; flex-direction: column; gap: 1px; }
+.steam-copy small { font-size: 17px; font-weight: 850; letter-spacing: 2px; opacity: .92; }
+.steam-copy strong { font-size: 38px; line-height: 1; font-weight: 950; letter-spacing: 1.4px; }
+.fila-ruleta { display: flex; align-items: center; gap: 22px; margin-top: 23px; padding: 22px 26px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 5px; background: rgba(255, 255, 255, .08); }
+.ruleta-icon { position: relative; display: grid; flex: 0 0 72px; width: 72px; height: 72px; place-items: center; border: 3px solid #fff; border-radius: 50%; background: conic-gradient(from 20deg, rgba(255,255,255,.32) 0 18%, transparent 18% 34%, rgba(255,255,255,.32) 34% 50%, transparent 50% 68%, rgba(255,255,255,.32) 68% 84%, transparent 84%); }
+.ruleta-icon::after { content: ""; width: 15px; height: 15px; border: 2px solid #111; border-radius: 50%; background: #fff; }
+.llamada { display: flex; align-items: baseline; flex-wrap: wrap; gap: 14px; min-width: 0; }
+.llamada-label { flex: 1 0 100%; color: #f0f0f1; font-size: 20px; font-weight: 900; letter-spacing: 3px; }
+.llamada strong { color: #fff; font-size: 49px; font-weight: 950; letter-spacing: 2px; }
+.igual { padding: 0 7px; color: #fff; font-size: 44px; font-weight: 900; }
+.pie { display: flex; align-items: center; justify-content: center; gap: 13px; padding-top: 22px; color: #fff; font-size: 25px; font-weight: 850; letter-spacing: 2px; }
+.corazon { color: #fff; font-size: 32px; }
+@media (max-width: 900px) { .tarjeta { left: 60px; top: 50px; transform-origin: top left; transform: scale(.8); } .tarjeta.visible { transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .tarjeta { transition: opacity .12s ease, visibility .12s; transform: none; } }
+</style>
+</head>
+<body>
+<main class="tarjeta visible" id="tarjeta" aria-label="Informacion del juego y del stream" aria-hidden="false">
+  <header class="encabezado">
+    <span class="en-vivo"><span class="punto-vivo" aria-hidden="true"></span><span id="encabezado">EN DIRECTO</span></span>
+    <span class="etiqueta" id="etiqueta">SUPERVIVENCIA</span>
+  </header>
+  <section class="juego" aria-labelledby="tituloJuego">
+    <div class="insignia" aria-hidden="true"><svg viewBox="0 0 90 130" focusable="false"><circle cx="46" cy="13" r="11"/><path d="M35 28q11-7 22 0l8 25-9 5-3-14 1 27 16 40-9 4-17-31-1 31h-9l-3-43-12 36-9-3 13-45 2-29-9 19-9-4 13-24q4-7 15-9z"/></svg></div>
+    <div>
+      <p class="sobrelinea" id="sobrelinea">JUGANDO AHORA</p>
+      <h1 id="tituloJuego">PROJECT ZOMBOID</h1>
+      <p class="subtitulo" id="subtitulo">Sobrevive. Saquea. Vuelve a intentarlo.</p>
+    </div>
+  </section>
+  <div class="separador" aria-hidden="true"></div>
+  <section class="plataforma" aria-label="Plataforma y tienda">
+    <div class="plataformas">
+      <span class="pc"><span class="pc-icon" aria-hidden="true">PC</span><span id="plataforma">PARA PC</span></span>
+      <span class="steam"><span class="steam-icon" aria-hidden="true">S</span><span class="steam-copy"><small id="tiendaIntro">DESCARGA EN</small><strong id="tienda">STEAM</strong></span></span>
+    </div>
+  </section>
+  <div class="separador" aria-hidden="true"></div>
+  <section class="fila-ruleta" aria-label="Meta de seguimiento">
+    <span class="ruleta-icon" aria-hidden="true"></span>
+    <span class="llamada"><span class="llamada-label" id="metaLabel">META DE LA COMUNIDAD</span><strong id="seguirLabel">SEGUIR</strong><span class="igual" aria-hidden="true">=</span><strong id="seguirValor">RULETA</strong></span>
+  </section>
+  <footer class="pie"><span class="corazon" aria-hidden="true">♥</span><span id="gracias">¡GRACIAS POR APOYAR!</span></footer>
+</main>
+<script>
+(function () {
+  const tarjeta = document.getElementById('tarjeta');
+  const campos = {
+    encabezado: 'EN DIRECTO', etiqueta: 'SUPERVIVENCIA', sobrelinea: 'JUGANDO AHORA',
+    tituloJuego: 'PROJECT ZOMBOID', subtitulo: 'Sobrevive. Saquea. Vuelve a intentarlo.',
+    plataforma: 'PARA PC', tiendaIntro: 'DESCARGA EN', tienda: 'STEAM',
+    metaLabel: 'META DE LA COMUNIDAD', seguirLabel: 'SEGUIR', seguirValor: 'RULETA',
+    gracias: '¡GRACIAS POR APOYAR!'
+  };
+  let ultimaConfig = '';
+  let temporizadorOcultar = 0;
+  let temporizadorConfig = 0;
+  let fuenteVisible = !document.hidden;
+  let fuenteActiva = true;
+  let tarjetaVisible = false;
+
+  function aplicarConfig(config) {
+    if (!config || typeof config !== 'object') return;
+    Object.keys(campos).forEach(function (id) {
+      const elemento = document.getElementById(id);
+      const valor = config[id];
+      elemento.textContent = typeof valor === 'string' ? valor : campos[id];
+    });
+  }
+
+  function leerConfig() {
+    const script = document.createElement('script');
+    const url = new URL('./OverlayProjectZomboidInfo.config.js', document.baseURI);
+    url.searchParams.set('v', String(Date.now()));
+    script.src = url.href;
+    script.onload = function () {
+      const config = window.PZ_OVERLAY_INFO;
+      if (config && typeof config === 'object') {
+        const firma = JSON.stringify(config);
+        if (firma !== ultimaConfig) {
+          ultimaConfig = firma;
+          aplicarConfig(config);
+        }
+      }
+      script.remove();
+    };
+    script.onerror = function () { script.remove(); };
+    document.head.appendChild(script);
+  }
+
+  function ocultarTarjeta() {
+    window.clearTimeout(temporizadorOcultar);
+    window.clearInterval(temporizadorConfig);
+    temporizadorOcultar = 0;
+    temporizadorConfig = 0;
+    tarjeta.classList.remove('visible');
+    tarjeta.setAttribute('aria-hidden', 'true');
+    tarjetaVisible = false;
+  }
+
+  function mostrarTarjeta() {
+    window.clearTimeout(temporizadorOcultar);
+    window.clearInterval(temporizadorConfig);
+    leerConfig();
+    tarjeta.classList.add('visible');
+    tarjeta.setAttribute('aria-hidden', 'false');
+    tarjetaVisible = true;
+    temporizadorConfig = window.setInterval(leerConfig, 2000);
+    temporizadorOcultar = window.setTimeout(ocultarTarjeta, 30000);
+  }
+
+  function sincronizarFuente(reiniciar) {
+    const debeMostrarse = fuenteVisible && fuenteActiva && !document.hidden;
+    if (debeMostrarse && (!tarjetaVisible || reiniciar)) mostrarTarjeta();
+    else if (!debeMostrarse) ocultarTarjeta();
+  }
+
+  window.addEventListener('obsSourceVisibleChanged', function (evento) {
+    if (evento.detail && typeof evento.detail.visible === 'boolean') {
+      fuenteVisible = evento.detail.visible;
+      sincronizarFuente(false);
+    }
+  });
+  window.addEventListener('obsSourceActiveChanged', function (evento) {
+    if (evento.detail && typeof evento.detail.active === 'boolean') {
+      fuenteActiva = evento.detail.active;
+      sincronizarFuente(false);
+    }
+  });
+
+  if (window.obsstudio) {
+    window.obsstudio.onVisibilityChange = function (visible) {
+      fuenteVisible = Boolean(visible);
+      sincronizarFuente(false);
+    };
+    window.obsstudio.onActiveChange = function (active) {
+      fuenteActiva = Boolean(active);
+      sincronizarFuente(false);
+    };
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) fuenteVisible = false;
+    else fuenteVisible = true;
+    sincronizarFuente(false);
+  });
+
+  sincronizarFuente(true);
+})();
+</script>
+</body>
+</html>
