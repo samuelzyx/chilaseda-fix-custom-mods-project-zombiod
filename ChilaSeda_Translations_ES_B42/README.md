@@ -1,4 +1,8 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.18
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.19
+
+## Cambios en 1.5.19 (local; validacion Jill pendiente)
+
+- Cambia `ButcherSmallAnimal` de `Despellejar roedor` a `Despellejar animal pequeno`, para que la accion generica tambien describa correctamente el despellejado de una rana.
 
 ## Cambios en 1.5.18 (local; validacion Jill pendiente)
 

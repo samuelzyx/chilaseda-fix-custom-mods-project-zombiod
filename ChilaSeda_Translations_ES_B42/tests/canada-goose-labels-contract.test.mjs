@@ -16,7 +16,7 @@ test("Canada goose labels use the local Spanish translations instead of RRAR Eng
   const translations = JSON.parse(fs.readFileSync(translationsPath, "utf8"));
   const source = fs.readFileSync(scriptPath, "utf8");
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-  assert.match(modInfo, /^modversion=1\.5\.18$/m);
+  assert.match(modInfo, /^modversion=1\.5\.19$/m);
   assert.match(modInfo, /loadModAfter=.*AnimalRemasterApproved/);
   assert.ok(translations.IGUI_AnimalType_Global_rrar_canadagoose);
   assert.ok(translations.IGUI_AnimalType_rrar_canadagoose_goose);
