@@ -55,6 +55,11 @@
 /Viewpoint/
 /Viewpoint-nightly-0.1.7-rc4/
 /examplemod/
+/DaisyChaining/
+/ProjectViewpointShelves/
+/ProjectViewpointNearVegetation/
+/ViewpointBloodFX/
+/ChilaSeda_ViewpointJava_B42_23/
 
 # Build outputs and editor state
 *.class
