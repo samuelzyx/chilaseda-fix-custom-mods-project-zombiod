@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Locale;
 
 import me.zed_0xff.zombie_buddy.Exposer;
+import se.krka.kahlua.vm.ChunkOrigin;
 import se.krka.kahlua.vm.LuaClosure;
 import se.krka.kahlua.vm.Prototype;
 import zombie.Lua.Event;
@@ -41,8 +42,10 @@ public final class ViewpointTextureFixScanBridge {
     private static boolean isWorkshopScanner(LuaClosure callback) {
         if (callback == null) return false;
         Prototype prototype = callback.prototype;
-        return prototype != null
-                && (isScannerPath(prototype.file) || isScannerPath(prototype.filename));
+        if (prototype == null) return false;
+        ChunkOrigin origin = prototype.origin;
+        return origin != null
+                && (isScannerPath(origin.file()) || isScannerPath(origin.filename()));
     }
 
     private static boolean isScannerPath(String value) {

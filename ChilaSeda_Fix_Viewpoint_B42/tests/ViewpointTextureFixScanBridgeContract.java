@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import se.krka.kahlua.vm.ChunkOrigin;
 import se.krka.kahlua.vm.LuaClosure;
 import se.krka.kahlua.vm.Prototype;
 import zombie.Lua.Event;
@@ -13,8 +14,7 @@ import zombie.Lua.LuaEventManager;
 public final class ViewpointTextureFixScanBridgeContract {
     private static LuaClosure callback(String file, String filename) {
         Prototype prototype = new Prototype();
-        prototype.file = file;
-        prototype.filename = filename;
+        prototype.origin = new ChunkOrigin(file, filename, "TextureFix (Viewpoint)");
         return new LuaClosure(prototype, null);
     }
 
@@ -38,7 +38,7 @@ public final class ViewpointTextureFixScanBridgeContract {
             int removed = ViewpointTextureFixScanBridge.removeWorkshopScannerCallbacks();
             require(removed == 2, "expected both Workshop scanner closures to be removed");
             require(keyPressed.callbacks.size() == 1, "unrelated key callback should remain");
-            require("OtherMod.lua".equals(keyPressed.callbacks.get(0).prototype.filename),
+            require("OtherMod.lua".equals(keyPressed.callbacks.get(0).prototype.origin.filename()),
                     "callback removal must preserve unrelated event listeners");
 
             LuaEventManager.setEvents(new ArrayList<>(), new HashMap<>());
