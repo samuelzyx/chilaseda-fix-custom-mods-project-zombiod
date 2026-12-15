@@ -1,9 +1,62 @@
 require "ISUI/ISWorldObjectContextMenu"
 require "ISUI/ISInventoryPaneContextMenu"
 require "TimedActions/ISCleanBandage"
+require "TimedActions/ISBaseTimedAction"
 require "TimedActions/ISWashClothing"
 require "TimedActions/ISWashYourself"
 require "TimedActions/ISInventoryTransferAction"
+
+local CLEAN_BANDAGE_FALLBACK_TRACE_ENABLED = true
+if not ISCleanBandage and ISBaseTimedAction and type(ISBaseTimedAction.derive) == "function" then
+	-- Build 42.23 no longer defines the legacy class in its Lua files. Keep the
+	-- existing accessible wash actions on the vanilla timed-action foundation.
+	ISCleanBandage = ISBaseTimedAction:derive("ISCleanBandage")
+
+	function ISCleanBandage:isValid()
+		local inventory = self.character and self.character:getInventory()
+		local amount = self.waterObject and self.waterObject:getFluidAmount() or 0
+		return inventory ~= nil and self.item ~= nil
+			and self.item:getContainer() == inventory and amount >= 1
+	end
+
+	function ISCleanBandage:waitToStart()
+		local square = self.waterObject and self.waterObject:getSquare()
+		if not square then return false end
+		self.character:faceLocation(square:getX(), square:getY())
+		return self.character:shouldBeTurning()
+	end
+
+	function ISCleanBandage:update()
+		self.item:setJobDelta(self:getJobDelta())
+		local square = self.waterObject and self.waterObject:getSquare()
+		if square then self.character:faceLocation(square:getX(), square:getY()) end
+		self.character:setMetabolicTarget(Metabolics.HeavyDomestic)
+	end
+
+	function ISCleanBandage:start()
+		self:setActionAnim("ScrubClothWithSoap")
+		self.character:setMetabolicTarget(Metabolics.HeavyDomestic)
+	end
+
+	function ISCleanBandage:stop()
+		if self.item then self.item:setJobDelta(0.0) end
+		ISBaseTimedAction.stop(self)
+	end
+
+	function ISCleanBandage:new(character, item, waterObject, recipe)
+		local o = ISBaseTimedAction.new(self, character)
+		o.item = item
+		o.waterObject = waterObject
+		o.recipe = recipe
+		o.result = recipe:getResult():getType()
+		o.maxTime = character:isTimedActionInstant() and 1 or 50
+		return o
+	end
+
+	if CLEAN_BANDAGE_FALLBACK_TRACE_ENABLED then
+		print("[ChilaSeda_AccessibleActions_B42] wash-base=fallback-ISBaseTimedAction reason=ISCleanBandage-unavailable")
+	end
+end
 
 local function collectItemsFromContainer(container, fullType, limit)
 	local found = container:getAllEvalRecurse(function(item)
