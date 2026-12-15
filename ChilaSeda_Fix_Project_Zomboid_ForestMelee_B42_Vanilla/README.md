@@ -23,3 +23,7 @@ Repackages the existing five compiled classes with standard forward-slash Java p
 ## 1.0.2 - Fix inlined advice access
 
 Makes `MeleeTargetContext` and the members used by the inlined `CombatManager` advice public. ZombieBuddy applies the advice inside `zombie.CombatManager`; package-private helper access caused a fatal `IllegalAccessError` during target validation. The source is included under `Source/`. The existing targeting logic and the other patch classes are unchanged. In-game validation is pending.
+
+## 1.0.3 - Keep the selected melee zombie hittable during temporary states
+
+`CombatManager.calcValidTarget` rejects a candidate when `isShootable()` is false, including melee attacks. The local advice now overrides that result only for the living `IsoZombie` currently selected by the local player's melee calculation. The normal distance and line-of-sight checks still run, so walls and fences remain blockers. Bounded runtime marker: `[ChilaSeda_ForestMelee] result=melee-target-allowed`. Version 1.0.3 uses `ChilaSedaForestMeleeFix_1_0_3.jar`; fully restart Project Zomboid to load it. Jill validation is pending.

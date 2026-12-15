@@ -1086,3 +1086,7 @@ The game now suppresses an unmodified key binding whenever its base key is press
 ## 2.0.170 - Focus diagnostics on Mirage world appearance
 
 The shared diagnostic focus flag silences the old inventory-preview trace, Viewpoint carry-weight diagnostics, and unrelated Audit Suite diagnostic output/scans. The temporary Mirage wardrobe trace from 2.0.169 was removed in 2.0.172 after it caused repeated read errors and severe lag. Error Magnifier remains enabled. Set `ChilaSedaDiagnosticTraceFocusMode = false` in `media/lua/shared/ChilaSeda_DiagnosticTraceFocus_B42.lua` and restart Project Zomboid to restore the silenced diagnostics.
+
+## Forage pickup prompt performance
+
+Version 2.0.220 refreshes the projected native forage pickup prompt every 100 ms instead of every 16 ms, avoiding a full scan and camera projection of forage icons at render rate. Pressing the pickup key still calculates the aimed pin immediately, so only the visual prompt can lag during camera movement by up to 100 ms.

@@ -6,6 +6,7 @@ import java.util.Deque;
 import zombie.characters.IsoLivingCharacter;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
+import zombie.iso.IsoMovingObject;
 import zombie.inventory.types.HandWeapon;
 import zombie.iso.IsoCell;
 
@@ -41,6 +42,12 @@ public final class MeleeTargetContext {
     public static Target current() {
         Deque<Target> stack = STACK.get();
         return stack.isEmpty() ? null : stack.peek();
+    }
+
+    /** True only while calcValidTarget is evaluating this local player's living melee target. */
+    public static boolean isActiveMeleeTarget(IsoMovingObject candidate) {
+        Target target = current();
+        return target != null && target.active && target.zombie == candidate;
     }
 
     public static void pop() {

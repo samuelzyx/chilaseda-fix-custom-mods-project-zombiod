@@ -337,3 +337,11 @@ assert(#logs <= 230, "input, attempt, world-pin and lifecycle diagnostics must s
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test("forage prompt scanning is throttled while pickup input stays immediate", () => {
+  assert.match(pickup, /local PROMPT_REFRESH_MS = 100/);
+  assert.match(pickup, /self\.nextTargetUpdate = now \+ PROMPT_REFRESH_MS/);
+  assert.match(pickup, /self\.target = pickupKeyName\(\) and aimedFindForPickup\(\) or nil/);
+  assert.match(pickup, /local function pickupAimedFind\(\)[\s\S]*?local selected, diagnostic = aimedFindForPickup\(\)/);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
+});

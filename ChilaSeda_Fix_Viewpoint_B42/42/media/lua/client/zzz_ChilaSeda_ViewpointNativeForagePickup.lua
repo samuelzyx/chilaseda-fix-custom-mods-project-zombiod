@@ -7,7 +7,9 @@ local MAX_REACH = 12
 local PIN_LIFT = 0.35
 local CLOSE_PIN_PROXIMITY_REACH = 1.5
 local PICKUP_PROMPT_GAP = 8
-local PROMPT_REFRESH_MS = 16
+-- Prompt placement is visual only; pickup input recalculates the aim immediately.
+-- Avoid projecting every nearby forage icon at the full render rate.
+local PROMPT_REFRESH_MS = 100
 local MAX_PICKUP_TRACE_LINES = 128
 local MAX_PICKUP_INPUT_TRACE_LINES = 64
 local MAX_PICKUP_LIFECYCLE_TRACE_LINES = 16
@@ -610,8 +612,8 @@ function PickupPrompt:prerender()
     local now = type(getTimestampMs) == "function"
         and getTimestampMs() or math.floor(os.clock() * 1000)
     if now < self.nextTargetUpdate then return end
-    -- Viewpoint moves the projected pin with each camera frame; refresh at roughly
-    -- render rate instead of letting a throttled sample lag behind the camera.
+    -- The prompt may lag behind camera movement by up to 100 ms. Actual pickup
+    -- selection is recalculated immediately by pickupAimedFind() on key input.
     self.nextTargetUpdate = now + PROMPT_REFRESH_MS
     self.target = pickupKeyName() and aimedFindForPickup() or nil
 end

@@ -1,11 +1,11 @@
 name=ChilaSeda Fix - Project Zomboid Forest Melee (B42, Vanilla)
 id=ChilaSeda_Fix_Project_Zomboid_ForestMelee_B42_Vanilla
 authors=ChilaSeda
-description=Allows local melee attacks against zombies through forest trees and foliage only when vegetation blocks line of sight and no hard obstacle occupies the attack path.
+description=Allows the local melee target through vegetation-only line-of-sight blocks and keeps the selected living zombie target hittable during temporary unshootable states; walls and fences remain blocking.
 require=ZombieBuddy
 loadModAfter=ZombieBuddy
 versionMin=42.20.2
-modversion=1.0.2
-javaJarFile=media/java/client/ChilaSedaForestMeleeFix.jar
+modversion=1.0.3
+javaJarFile=media/java/client/ChilaSedaForestMeleeFix_1_0_3.jar
 javaPkgName=chilaseda.viewpointfixes
 ZBVersionMin=2.3.2
