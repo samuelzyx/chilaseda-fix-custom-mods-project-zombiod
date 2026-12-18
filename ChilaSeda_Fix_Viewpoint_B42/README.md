@@ -1,4 +1,9 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.259
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.260
+
+## Version 2.0.260
+
+- Adds the vanilla car-battery-charger actions to Viewpoint's interaction menu when Viewpoint cannot gather them from its world-context pass. It invokes the installed vanilla handler and captures its options, submenus, power availability, battery choices, and callbacks so connect, remove, activate/deactivate, and take keep their normal timed actions.
+- Emits bounded `[ChilaSeda_ViewpointBatteryCharger] event=menu-vanilla` results for empty/connected charger menus and a specific fallback reason if the vanilla handler or Viewpoint collector is unavailable.
 
 ## Version 2.0.259
 

@@ -34,6 +34,21 @@ const viewpointJar =
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const vanillaContextMenuPath = path.join(
+  path.dirname(gameJar),
+  "media/lua/client/ISUI/ISWorldObjectContextMenu.lua",
+);
+const vanillaContextMenu = fs.readFileSync(vanillaContextMenuPath, "utf8");
+const vanillaChargerHandlerStart = vanillaContextMenu.indexOf(
+  "local function onCarBatteryCharger_Activate",
+);
+const vanillaChargerHandlerEnd = vanillaContextMenu.indexOf(
+  "ISWorldObjectContextMenu.onGetCompost =",
+  vanillaChargerHandlerStart,
+);
+assert.ok(vanillaChargerHandlerStart >= 0 && vanillaChargerHandlerEnd > vanillaChargerHandlerStart,
+  "could not locate the installed vanilla charger menu callbacks");
+const vanillaChargerMenu = vanillaContextMenu.slice(vanillaChargerHandlerStart, vanillaChargerHandlerEnd);
 
 function compileAndRunKahlua() {
   assert.ok(fs.existsSync(gameJar), `Project Zomboid archive not found: ${gameJar}`);
@@ -48,17 +63,23 @@ Events = {
 
 local charger, square, cell
 local function javaList(values)
-    return {
-        size = function() return #values end,
-        get = function(_, index) return values[index + 1] end,
-    }
+    local list = { values = values }
+    function list:size() return #self.values end
+    function list:get(index) return self.values[index + 1] end
+    return list
 end
 
 charger = { kind = "IsoCarBatteryCharger" }
 function charger:getSquare() return square end
+function charger:getTexture() return nil end
+function charger:getBattery() return self.battery end
+function charger:isActivated() return self.activated == true end
 square = {
     kind = "IsoGridSquare", getX = function() return 10 end, getY = function() return 10 end,
     getZ = function() return 0 end, getCell = function() return cell end,
+    haveElectricity = function() return charger.hasElectricity == true end,
+    hasGridPower = function() return charger.hasGridPower == true end,
+    getRoom = function() return charger.hasRoom == true end,
     getObjects = function() return javaList({ charger }) end,
 }
 local emptySquare = { getObjects = function() return javaList({}) end }
@@ -77,19 +98,91 @@ end
 local other = { kind = "IsoObject" }
 function other:getSquare() return { getObjects = function() return javaList({ other }) end } end
 
+local batteryItems, queuedActions = {}, {}
+local function makeList(values)
+    local list = javaList(values)
+    function list:isEmpty() return #values == 0 end
+    return list
+end
+local inventory = {}
+function inventory:getAllTypeEvalRecurse(fullType, predicate, existing)
+    local list = existing or makeList({})
+    for _, battery in ipairs(batteryItems) do
+        if battery.fullType == fullType and predicate(battery) then table.insert(list.values, battery) end
+    end
+    return list
+end
+function inventory:getAllTagEvalRecurse() end
+local player = { getPlayerNum = function() return 0 end, getInventory = function() return inventory end }
+local function actionClass(name)
+    return { new = function(_, ...) return { name = name, args = { ... } } end }
+end
+ISActivateCarBatteryChargerAction = actionClass("activate")
+ISConnectCarBatteryToChargerAction = actionClass("connect")
+ISRemoveCarBatteryFromChargerAction = actionClass("remove")
+ISTakeCarBatteryChargerAction = actionClass("take")
+ISTimedActionQueue = { add = function(action) table.insert(queuedActions, action) end }
+ISWorldObjectContextMenu = {
+    fetchVars = {},
+    transferIfNeeded = function(_, item) ISWorldObjectContextMenu.transferred = item end,
+    addToolTip = function() return { setVisible = function() end } end,
+}
+ItemTag = { CAR_BATTERY = "CAR_BATTERY" }
+ISContextMenu = {
+    onGetUpAndThen = function(_, callback, ...)
+        return callback(...)
+    end,
+}
+luautils = { walkAdj = function() return true end }
+getText = function(key) return key end
+local function predicateNotFull(item) return item:getCurrentUsesFloat() < 1 end
+local function predicateNotFullModItem(item) return item:getCurrentUsesFloat() < 1 end
+
+${vanillaChargerMenu}
+
 instanceof = function(object, className)
     return object ~= nil and object.kind == className
 end
 
 ViewpointInteract = { actions = {} }
 ViewpointInteract.state = function(object)
-    return { object = object, everything = false }
+    return { object = object, everything = false, skip = {}, first = {}, rank = {}, own = {} }
 end
 ViewpointInteract.harvest = function(player, object)
     ViewpointInteract.lastObject = object
-    ViewpointInteract.lastState = ViewpointInteract.state(object, {}, player)
-    ViewpointInteract.actions = { { name = "Recoger cargador" } }
-    return { labels = { "Recoger cargador" } }
+    ViewpointInteract.lastState = ViewpointInteract.state(object, { object }, player)
+    if object.kind == "IsoCarBatteryCharger" then return { labels = {} } end
+    ViewpointInteract.actions = { { name = "Recoger objeto" } }
+    return { labels = { "Recoger objeto" } }
+end
+ViewpointInteract.collect = function(menu, depth, prefix, out, state)
+    for index = 1, menu.numOptions - 1 do
+        local option = menu.options[index]
+        if option.subOption then
+            local submenu = menu:getSubMenu(option.subOption)
+            if submenu then ViewpointInteract.collect(submenu, depth + 1, prefix, out, state) end
+        elseif option.onSelect then
+            local args = { option.target, option.param1, option.param2, option.param3, option.param4,
+                option.param5, option.param6, option.param7, option.param8, option.param9, option.param10,
+                n = 11 }
+            if not state.skip[option.onSelect] then
+                table.insert(out, { name = option.name, fn = option.onSelect, args = args,
+                    n = args.n, enabled = not option.notAvailable and not option.isDisabled, menu = true })
+            end
+        end
+    end
+end
+ViewpointInteract.label = function(action) return action.name end
+ViewpointInteract.finish = function(actions, title, seen)
+    ViewpointInteract.actions = actions
+    local labels = {}
+    for index, action in ipairs(actions) do labels[index] = action.name end
+    return { labels = labels, title = title, seen = seen }
+end
+ViewpointInteractIcons = { thing = function() return nil end }
+ViewpointInteract.run = function(playerObj, index)
+    local action = ViewpointInteract.actions[index]
+    if action then return action.fn(unpack(action.args, 1, action.n)) end
 end
 `;
   const suffix = String.raw`
@@ -102,23 +195,78 @@ assert(chargerState.everything == true)
 local otherState = ViewpointInteract.state(other, {}, {})
 assert(otherState.everything == false)
 
-local fallbackResult = ViewpointInteract.harvest({}, floor)
+local battery = {
+    fullType = "Base.CarBattery1", uses = 0.45,
+    getCurrentUsesFloat = function(self) return self.uses end,
+    getName = function() return "Test Battery" end,
+    getIcon = function() return { splitIcon = function() return "battery-icon" end } end,
+}
+batteryItems[1] = battery
+
+local fallbackResult = ViewpointInteract.harvest(player, floor)
 assert(ViewpointInteract.lastObject == charger)
 assert(ViewpointInteract.lastState.everything == true)
-assert(fallbackResult.labels[1] == "Recoger cargador")
+local function actionNamed(fragment)
+    for index, action in ipairs(ViewpointInteract.actions) do
+        if string.find(action.name, fragment, 1, true) then return action, index end
+    end
+end
+assert(actionNamed("Test Battery"), "empty charger must expose vanilla battery-connect choice")
+local takeAction = actionNamed("ContextMenu_CarBatteryCharger_Take")
+assert(takeAction, "empty charger must expose vanilla take action")
+local _, connectIndex = actionNamed("Test Battery")
+ViewpointInteract.run(player, connectIndex)
+assert(ISWorldObjectContextMenu.transferred == battery)
+assert(queuedActions[#queuedActions].name == "connect")
+assert(queuedActions[#queuedActions].args[2] == charger)
+assert(queuedActions[#queuedActions].args[3] == battery)
 
-local directResult = ViewpointInteract.harvest({}, charger)
+charger.battery, charger.activated = battery, true
+local directResult = ViewpointInteract.harvest(player, charger)
 assert(ViewpointInteract.lastObject == charger)
-assert(directResult.labels[1] == "Recoger cargador")
-local footprintResult = ViewpointInteract.harvest({}, adjacentFloor)
+assert(actionNamed("ContextMenu_Turn_Off"), "connected and active charger must expose vanilla turn-off")
+assert(actionNamed("ContextMenu_CarBatteryCharger_RemoveBattery"),
+    "connected charger must expose vanilla remove-battery action")
+assert(not actionNamed("ContextMenu_CarBatteryCharger_Take"),
+    "connected charger must not expose the empty-charger take action")
+local _, turnOffIndex = actionNamed("ContextMenu_Turn_Off")
+ViewpointInteract.run(player, turnOffIndex)
+assert(queuedActions[#queuedActions].name == "activate")
+assert(queuedActions[#queuedActions].args[3] == false)
+local _, removeIndex = actionNamed("ContextMenu_CarBatteryCharger_RemoveBattery")
+ViewpointInteract.run(player, removeIndex)
+assert(queuedActions[#queuedActions].name == "remove")
+
+charger.activated, charger.hasElectricity, charger.hasGridPower = false, false, false
+local connectedResult = ViewpointInteract.harvest(player, charger)
+local turnOnAction = actionNamed("ContextMenu_Turn_On")
+assert(turnOnAction and turnOnAction.enabled == false,
+    "vanilla turn-on action must stay disabled without grid power")
+assert(actionNamed("ContextMenu_CarBatteryCharger_RemoveBattery"))
+
+charger.battery = nil
+batteryItems = {}
+local noBatteryResult = ViewpointInteract.harvest(player, charger)
+assert(not actionNamed("Test Battery"), "empty charger must not offer batteries absent from inventory")
+local _, takeIndex = actionNamed("ContextMenu_CarBatteryCharger_Take")
+assert(takeIndex)
+ViewpointInteract.run(player, takeIndex)
+assert(queuedActions[#queuedActions].name == "take")
+
+local footprintResult = ViewpointInteract.harvest(player, adjacentFloor)
 assert(ViewpointInteract.lastObject == charger,
     "a charger covered from an adjacent reticle tile must replace the unrelated selected object")
 assert(ViewpointInteract.lastState.everything == true)
-assert(footprintResult.labels[1] == "Recoger cargador")
+assert(actionNamed("ContextMenu_CarBatteryCharger_Take"))
 local trace = table.concat(traceOutput, "\n")
-assert(string.find(trace, "event=menu route=same-square target=charger result=actions actionCount=1", 1, true))
-assert(string.find(trace, "event=menu route=direct target=charger result=actions actionCount=1", 1, true))
-assert(string.find(trace, "event=menu route=model-footprint target=charger result=actions actionCount=1", 1, true))
+assert(string.find(trace, "event=menu-vanilla state=empty result=actions", 1, true))
+assert(string.find(trace, "event=menu-vanilla state=connected result=actions", 1, true))
+assert(string.find(trace, "event=menu route=same-square target=charger result=actions", 1, true))
+assert(string.find(trace, "event=menu route=direct target=charger result=actions", 1, true))
+assert(string.find(trace, "event=menu route=model-footprint target=charger result=actions", 1, true))
+assert(#fallbackResult.labels > 0 and #directResult.labels > 0
+    and #connectedResult.labels > 0 and #noBatteryResult.labels > 0
+    and #footprintResult.labels > 0)
 `;
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-battery-charger-"));
   try {
@@ -210,7 +358,10 @@ test("Viewpoint keeps native charger actions and can recover a same-square charg
   assert.match(lua, /chargerOnSquare\(square\)/);
   assert.match(lua, /chargerInVisibleFootprint\(square\)/);
   assert.match(lua, /"model-footprint"/);
-  assert.match(lua, /originalHarvest\(player, target, \.\.\.\)/);
+  assert.match(lua, /buildVanillaChargerMenu/);
+  assert.match(vanillaChargerMenu, /ISConnectCarBatteryToChargerAction:new/);
+  assert.match(vanillaChargerMenu, /ISTakeCarBatteryChargerAction:new/);
+  assert.match(lua, /pcall\(originalHarvest, player, target, \.\.\.\)/);
   assert.match(lua, /MAX_TRACE_LINES = 24/);
   const output = compileAndRunKahlua();
   assert.match(output, /Kahlua contract passed/);

@@ -74,6 +74,80 @@ local function findCharger(object)
     return nil, "unchanged"
 end
 
+local function newCapturedContext(playerNum, root)
+    root = root or { submenus = {}, nextSubMenu = 0 }
+    local context = { options = {}, numOptions = 1, player = playerNum, root = root }
+
+    function context:addOption(name, target, onSelect, ...)
+        local option = { name = name, target = target, onSelect = onSelect }
+        local params = { ... }
+        for index = 1, 10 do option["param" .. index] = params[index] end
+        table.insert(self.options, option)
+        self.numOptions = #self.options + 1
+        return option
+    end
+
+    function context:addGetUpOption(name, target, onSelect, ...)
+        return self:addOption(name, self, ISContextMenu.onGetUpAndThen, onSelect, target, ...)
+    end
+
+    function context:getNew()
+        return newCapturedContext(playerNum, root)
+    end
+
+    function context:addSubMenu(option, submenu)
+        root.nextSubMenu = root.nextSubMenu + 1
+        submenu.subOptionNums = root.nextSubMenu
+        root.submenus[root.nextSubMenu] = submenu
+        option.subOption = root.nextSubMenu
+    end
+
+    function context:getSubMenu(id)
+        return root.submenus[id]
+    end
+
+    function context:removeLastOption()
+        if #self.options > 0 then
+            table.remove(self.options)
+            self.numOptions = #self.options + 1
+        end
+    end
+
+    return context
+end
+
+local function buildVanillaChargerMenu(view, charger, player)
+    local worldMenu = ISWorldObjectContextMenu
+    if type(worldMenu) ~= "table" or type(worldMenu.handleCarBatteryCharger) ~= "function"
+            or type(view.collect) ~= "function" or type(view.finish) ~= "function" then
+        return nil, "vanilla-handler-unavailable"
+    end
+
+    local playerNum = player:getPlayerNum()
+    local context = newCapturedContext(playerNum)
+    local fetch = worldMenu.fetchVars
+    if type(fetch) ~= "table" then return nil, "vanilla-fetch-unavailable" end
+    local previousCharger = fetch.carBatteryCharger
+    fetch.carBatteryCharger = charger
+    local ok, err = pcall(worldMenu.handleCarBatteryCharger, false, context, { charger }, player,
+        player:getInventory())
+    fetch.carBatteryCharger = previousCharger
+    if not ok then return nil, "vanilla-handler-error:" .. tostring(err) end
+
+    local state = view.state(charger, { charger }, player)
+    if type(state) ~= "table" then return nil, "viewpoint-state-unavailable" end
+    state.everything = true
+    local actions = {}
+    view.collect(context, 0, nil, actions, state)
+    for _, action in ipairs(actions) do action.name = view.label(action, state.title) end
+    local result = view.finish(actions, state.title, state.seen or #actions,
+        ViewpointInteractIcons.thing(charger))
+    trace("menu-vanilla", "state=" .. (charger:getBattery() and "connected" or "empty")
+        .. " result=" .. (#actions > 0 and "actions" or "empty")
+        .. " actionCount=" .. tostring(#actions))
+    return result
+end
+
 local function install()
     local view = ViewpointInteract
     if type(view) ~= "table" or type(view.state) ~= "function" or type(view.harvest) ~= "function" then
@@ -99,9 +173,21 @@ local function install()
         view.harvest = function(player, object, ...)
             local charger, route = findCharger(object)
             local target = charger or object
-            local result = originalHarvest(player, target, ...)
-            local labels = type(result) == "table" and result.labels or nil
+            local ok, result = pcall(originalHarvest, player, target, ...)
+            local labels = ok and type(result) == "table" and result.labels or nil
             local actionCount = type(labels) == "table" and #labels or 0
+            if charger and actionCount == 0 then
+                local nativeResult, reason = buildVanillaChargerMenu(view, charger, player)
+                if nativeResult then
+                    result = nativeResult
+                    labels = result.labels
+                    actionCount = type(labels) == "table" and #labels or 0
+                else
+                    trace("menu-vanilla", "result=fallback reason=" .. tostring(reason))
+                end
+            elseif not ok then
+                error(result)
+            end
             trace("menu", "route=" .. route .. " target=" .. (charger and "charger" or "other")
                 .. " result=" .. (actionCount > 0 and "actions" or "empty")
                 .. " actionCount=" .. tostring(actionCount))
