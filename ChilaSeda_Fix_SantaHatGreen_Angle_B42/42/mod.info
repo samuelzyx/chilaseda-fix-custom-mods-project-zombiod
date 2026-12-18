@@ -1,0 +1,11 @@
+name=ChilaSeda Fix - Santa Hat Green Angle (B42)
+id=ChilaSeda_Fix_SantaHatGreen_Angle_B42
+authors=ChilaSeda
+description=Applies a 28-degree Santa hat render adjustment only to players wearing the RE3 Jill skin.
+versionMin=42.22
+versionMax=42.23
+modversion=1.2.0
+require=ZombieBuddy
+loadModAfter=ZombieBuddy
+javaJarFile=media/java/client/ChilaSedaSantaHatJill-1.2.0.jar
+javaPkgName=chilaseda.santahat

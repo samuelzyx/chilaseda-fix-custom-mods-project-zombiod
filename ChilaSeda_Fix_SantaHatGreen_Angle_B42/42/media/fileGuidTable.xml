@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fileGuidTable>
+	<files>
+		<path>media/clothing/clothingItems/Hat_SantaHAtGreen.xml</path>
+		<guid>bf681ec8-a092-4aa0-8f52-10665a25f1c3</guid>
+	</files>
+	<files>
+		<path>media/clothing/clothingItems/Hat_SantaHAt.xml</path>
+		<guid>498c460c-cef2-4e76-a784-6252bd218e02</guid>
+	</files>
+</fileGuidTable>
