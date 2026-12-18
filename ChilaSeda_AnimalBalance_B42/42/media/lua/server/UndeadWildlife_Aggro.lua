@@ -274,7 +274,15 @@ local function clearNativeHitBehavior(animal)
     animal:clearVariable("bMoving")
 end
 
+local isVehicleProtectedOccupant
+local vehicleAttackTrace
+
 local function beginCommittedAttack(animal, player, now)
+    local protected, protectionReason = isVehicleProtectedOccupant(player)
+    if protected then
+        vehicleAttackTrace(animal, protectionReason, "start")
+        return false
+    end
     local animalType = animal:getAnimalType()
     local windup, recovery, reach = getAttackTiming(animalType)
     local dx = player:getX() - animal:getX()
@@ -308,12 +316,18 @@ local function beginCommittedAttack(animal, player, now)
         forwardY = forwardY,
     }
     broadcastAttack("AnimalAttackStart", animal, windup + recovery, visualForwardX, visualForwardY, player, windup, committedReach)
+    return true
 end
 
 if ChilaSedaAnimalBalanceFenceAttackTraceEnabled == nil then
     ChilaSedaAnimalBalanceFenceAttackTraceEnabled = true
 end
 local fenceAttackTraceCount = 0
+
+if ChilaSedaAnimalBalanceAttackProtectionTraceEnabled == nil then
+    ChilaSedaAnimalBalanceAttackProtectionTraceEnabled = ChilaSedaAnimalBalanceFenceAttackTraceEnabled ~= false
+end
+local attackProtectionTraceCount = 0
 
 local function fenceAttackTrace(animal, reason, branch)
     if ChilaSedaAnimalBalanceFenceAttackTraceEnabled ~= true or fenceAttackTraceCount >= 12 then
@@ -322,6 +336,28 @@ local function fenceAttackTrace(animal, reason, branch)
     fenceAttackTraceCount = fenceAttackTraceCount + 1
     print("[ChilaSeda_AnimalBalance][FenceAttack] result=blocked branch=" .. tostring(branch)
         .. " type=" .. tostring(animal and animal:getAnimalType()) .. " reason=" .. tostring(reason))
+end
+
+vehicleAttackTrace = function(animal, reason, branch)
+    if ChilaSedaAnimalBalanceAttackProtectionTraceEnabled ~= true or attackProtectionTraceCount >= 12 then
+        return
+    end
+    attackProtectionTraceCount = attackProtectionTraceCount + 1
+    print("[ChilaSeda_AnimalBalance][AttackProtection] result=blocked branch=" .. tostring(branch)
+        .. " type=" .. tostring(animal and animal:getAnimalType()) .. " reason=" .. tostring(reason))
+end
+
+isVehicleProtectedOccupant = function(player)
+    local ok, vehicle = pcall(function()
+        return player:getVehicle()
+    end)
+    if not ok then
+        return true, "vehicle-check-error"
+    end
+    if vehicle ~= nil then
+        return true, "inside-vehicle"
+    end
+    return false, "on-foot"
 end
 
 local function hasClearAnimalAttackPath(animal, player)
@@ -379,7 +415,12 @@ end
 
 local function processCommittedAttack(animal, state, now, knockdownChance)
     local target = state.target
-    if not target or target:isDead() or target:getZ() ~= animal:getZ() then
+    if not target or target:isDead() then
+        cancelCommittedAttack(animal)
+        return
+    end
+    if target:getZ() ~= animal:getZ() then
+        vehicleAttackTrace(animal, "different-floor", "impact")
         cancelCommittedAttack(animal)
         return
     end
@@ -389,6 +430,12 @@ local function processCommittedAttack(animal, state, now, knockdownChance)
     animal:getBehavior():setBlockMovement(true)
     if isServer() and not state.impacted and now >= state.impactAt + 300 then
         state.impacted = true
+        local protected, protectionReason = isVehicleProtectedOccupant(target)
+        if protected then
+            vehicleAttackTrace(animal, protectionReason, "impact")
+            cancelCommittedAttack(animal)
+            return
+        end
         local pathClear, pathReason = hasClearAnimalAttackPath(animal, target)
         if not state.evaded and pathClear then
             local animalType = animal:getAnimalType()

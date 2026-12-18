@@ -4,6 +4,12 @@ The local Undead Wildlife pursuit override discards invalid non-table state befo
 reading its animal target. With `PredationDebug` enabled, it emits up to eight
 `state-invalid` markers per Lua load.
 
+The attack override rejects hits when line of sight is blocked, when player and
+animal are on different floors, or when the player is inside a vehicle at the
+start or impact of an attack. The server rechecks vehicle occupancy at impact so
+a delayed client interruption cannot allow damage. The bounded diagnostic can
+be toggled with `ChilaSedaAnimalBalanceAttackProtectionTraceEnabled`.
+
 <div align="center">
 
 [🏠 Repo](../README.md) · [🤝 Contribuir](../CONTRIBUTING.md) · [🚀 Releases](../docs/releases/README.md)
@@ -13,7 +19,7 @@ reading its animal target. With `PredationDebug` enabled, it emits up to eight
 ---
 
 
-Permite a zombis cazar lobos adultos de Companion Dogs incluso cuando el jugador esta cerca, conserva el ataque de represalia y no los convierte en una especie infectada inexistente. Los ataques especiales de Undead Wildlife comprueban la linea de vision en ambos sentidos y no hacen dano a traves de vallas que bloquean la vista. Version 2.3.16.
+Permite a zombis cazar lobos adultos de Companion Dogs incluso cuando el jugador esta cerca, conserva el ataque de represalia y no los convierte en una especie infectada inexistente. Los ataques especiales de Undead Wildlife comprueban la linea de vision en ambos sentidos y no hacen dano a traves de vallas que bloquean la vista. El servidor cancela el impacto si Jill esta dentro de un vehiculo, incluso si la interrupcion del cliente llega tarde; tambien cancela ataques entre niveles. Version 2.3.17.
 
 Paquete local para rendimiento, productos y manipulacion de animales. ID:
 `ChilaSeda_AnimalBalance_B42`. Reune Animal Yield, Heavy Animal Pickup y las reparaciones
