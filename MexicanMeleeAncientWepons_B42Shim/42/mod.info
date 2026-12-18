@@ -5,5 +5,5 @@ description=Local B42 metadata shim for the subscribed Workshop content; does no
 require=ZombieBuddy,Viewpoint
 loadModAfter=ZombieBuddy,Viewpoint
 versionMin=42.22
-versionMax=42.22.2
-modversion=0.1.0
+versionMax=42.23
+modversion=0.1.3
