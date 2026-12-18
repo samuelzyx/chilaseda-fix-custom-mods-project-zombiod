@@ -17,6 +17,23 @@ local DRINK_TRACE_ENABLED = false
 local DRINK_TRACE_MAX = 48
 local drinkTraceLines = 0
 local activeDrinkRadialContext = nil
+local QUEUE_GUARD_TRACE_ENABLED = true
+local QUEUE_GUARD_TRACE_MAX = 16
+local queueGuardTraceLines = 0
+
+local function rejectInvalidTimedAction(action, reason)
+    if QUEUE_GUARD_TRACE_ENABLED and queueGuardTraceLines < QUEUE_GUARD_TRACE_MAX then
+        queueGuardTraceLines = queueGuardTraceLines + 1
+        local actionType = "nil"
+        if action ~= nil then
+            local typeOk, value = pcall(function() return action.Type end)
+            if typeOk and value ~= nil then actionType = tostring(value) else actionType = "unknown" end
+        end
+        print("[" .. MOD_ID .. "] event=queue-action-rejected reason=" .. tostring(reason)
+            .. " action=" .. actionType .. " fallback=skip")
+    end
+    return nil
+end
 
 local function drinkItemType(item)
     if not item then return "nil" end
@@ -103,6 +120,14 @@ local function installDrinkActionDiagnostics()
         if type(originalAdd) == "function" then
             queue.add = function(action, ...)
                 local actualAction = action == queue and select(1, ...) or action
+                if actualAction == nil then
+                    return rejectInvalidTimedAction(nil, "action-null")
+                end
+                local characterOk, character = pcall(function() return actualAction.character end)
+                if not characterOk or character == nil then
+                    return rejectInvalidTimedAction(actualAction,
+                        characterOk and "character-null" or "character-unavailable")
+                end
                 local result = originalAdd(action, ...)
                 if activeDrinkRadialContext and isDrinkSequenceAction(actualAction) then
                     actualAction.ChilaSedaSmartRadialDrinkTrace = true

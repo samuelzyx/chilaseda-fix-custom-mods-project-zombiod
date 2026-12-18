@@ -3,6 +3,10 @@
 Parche local para Smart Radial Menu. Conserva las opciones nativas de inventario y
 los iconos de Drink Smart.
 
+## Version 1.1.17
+
+- Rejects timed actions whose `character` is null before they enter the native queue. Valid actions keep the original queue path. The bounded marker `[ChilaSeda_SmartRadialNativeOptions_B42] event=queue-action-rejected` records the reason and `fallback=skip`; disable `QUEUE_GUARD_TRACE_ENABLED` after Jill confirms the result.
+
 ## Version 1.1.16
 
 - Preflights vanilla `ISDrinkFluidAction:isValidStart()` before calling the original drink callback. If drinking cannot begin, the callback does not remove the mask or queue transfers. The guard is installed from the mod lifecycle and retains vanilla callback arguments.
