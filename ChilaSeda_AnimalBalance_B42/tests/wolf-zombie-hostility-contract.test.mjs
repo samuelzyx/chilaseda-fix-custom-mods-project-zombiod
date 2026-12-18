@@ -38,7 +38,7 @@ test("adult Companion Dogs wolves become Undead Wildlife prey and retaliate with
   assert.match(lua, /wolf\.fleeZombies = false[\s\S]*?wolf\.attackIfStressed = true/);
   assert.match(lua, /WOLF_TYPES = \{ "wolfmale", "wolffemale" \}/);
   assert.match(lua, /noReanimationTypes|NO_WOLF_REANIMATION/);
-  assert.match(modInfo, /^modversion=2\.3.16$/m);
+  assert.match(modInfo, /^modversion=2\.3\.17$/m);
   assert.match(modInfo, /^loadModAfter=.*UndeadWildlife.*CompanionDogs/m);
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
 
