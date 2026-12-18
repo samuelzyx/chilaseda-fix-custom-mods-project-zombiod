@@ -5,7 +5,9 @@ local OPTION_ID = "searchFogStrength"
 local ENABLE_OPTION_ID = "searchFogEnabled"
 local STYLE_OPTION_ID = "searchFogStyle"
 local FEATHER_OPTION_ID = "searchFogFeather"
-local PACK_LAYER_OPTION_ID = "searchFogDepthLayer"
+-- A new option ID intentionally ignores the old default-on preference, which
+-- enabled a full-screen depth reconstruction on every search-fog frame.
+local PACK_LAYER_OPTION_ID = "searchFogDepthLayerV2"
 local PICKUP_KEY_OPTION_ID = "nativeForagePickupKey"
 local ACTION_MODIFIER_OPTION_ID = "nativeActionModifier"
 local CALIBRATION_KEY_OPTION_ID = "nativeForageCalibrationKey"
@@ -42,7 +44,7 @@ ChilaSedaViewpointNativeFogStrength = DEFAULT_STRENGTH
 ChilaSedaViewpointNativeFogEnabled = true
 ChilaSedaViewpointNativeFogStyle = 0
 ChilaSedaViewpointNativeFogFeather = DEFAULT_FEATHER
-ChilaSedaViewpointShaderPackFogEnabled = true
+ChilaSedaViewpointShaderPackFogEnabled = false
 ChilaSedaViewpointNativeForagePickupKey = Keyboard and Keyboard.KEY_G or 34
 ChilaSedaViewpointNativeActionModifier = "ALT"
 ChilaSedaViewpointNativeForageCalibrationKey = Keyboard and Keyboard.KEY_F6 or 64
@@ -167,7 +169,7 @@ local function applyOptions()
     if type(feather) == "number" then
         ChilaSedaViewpointNativeFogFeather = math.max(0.5, math.min(10, feather))
     end
-    local packLayer = optionValue(packLayerOption, ChilaSedaViewpointShaderPackFogEnabled)
+    local packLayer = optionValue(packLayerOption, false)
     if type(packLayer) == "boolean" then ChilaSedaViewpointShaderPackFogEnabled = packLayer end
     local bridge = ChilaSedaViewpointFogJ
     if bridge and type(bridge.setShaderPackFogEnabled) == "function" then
@@ -290,9 +292,9 @@ local function installOptions()
     end
     if type(page.addTickBox) == "function" then
         local added, option = pcall(page.addTickBox, page, PACK_LAYER_OPTION_ID,
-            translated("UI_ChilaSeda_ViewpointFix_FogDepthLayer", "Capa circular de profundidad de la neblina"), true,
+            translated("UI_ChilaSeda_ViewpointFix_FogDepthLayer", "Capa circular de profundidad de la neblina (mas costosa)"), false,
             translated("UI_ChilaSeda_ViewpointFix_FogDepthLayerTooltip",
-                "Dibuja una capa circular de neblina con el buffer de profundidad de Viewpoint. Funciona con Iris y los paquetes de shaders; desactivalo para usar solo la neblina integrada de Viewpoint."))
+                "Activa una capa circular por pixel que reconstruye distancia con el buffer de profundidad. Puede bajar los FPS; apagada usa la neblina integrada y ligera de Viewpoint."))
         if added then packLayerOption = option end
     end
     if type(page.addSeparator) == "function" then pcall(page.addSeparator, page) end

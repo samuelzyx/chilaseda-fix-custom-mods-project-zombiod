@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.260
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.261
+
+## Version 2.0.261
+
+- Makes the lightweight Viewpoint-native search fog the default. The full-screen depth reconstruction layer is now opt-in under a new option ID, so the previous saved default-on choice no longer causes the FPS-heavy pass to run automatically.
 
 ## Version 2.0.260
 
