@@ -5,4 +5,4 @@ description=Corrige la lectura de suciedad y sangre de Hunter Expansion, traduce
 require=HunterExpansion
 loadModAfter=HunterExpansion
 versionMin=42.20
-modversion=1.1.1
+modversion=1.1.3

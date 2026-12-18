@@ -1,4 +1,4 @@
-ChilaSeda - Hunter Expansion Filth Fix y traducción ES (B42), versión 1.1.2
+ChilaSeda - Hunter Expansion Filth Fix y traducción ES (B42), versión 1.1.3
 
 <div align="center">
 
@@ -8,6 +8,12 @@ ChilaSeda - Hunter Expansion Filth Fix y traducción ES (B42), versión 1.1.2
 
 ---
 
+
+CAMBIOS DE LA VERSION 1.1.3
+Traduce las cuatro pestanas de informacion del mod (Como cazar, Comederos,
+Fauna y Diario del cazador) y mantiene espacios explicitos alrededor de sus
+fragmentos de texto enriquecido. La traduccion se instala despues de cargar la
+ventana original y conserva las imagenes y datos de cada pagina.
 
 CAMBIOS DE LA VERSION 1.1.2
 Elimina una sustitucion redundante del texto n / n del tooltip. En Build 42.22,
@@ -53,8 +59,10 @@ las prendas y lo limita a 100. Las distancias y demás ajustes siguen en manos
 de Hunter Expansion. Se ejecuta como Lua compartido.
 
 COMPROBACIÓN EN JUEGO
-Busca [ChilaSeda Hunter Filth Fix] Loaded v1.0.0 y [ChilaSeda Hunter Spanish UI]
-Loaded v1.1.0 en console.txt al cargar.
+Busca [ChilaSeda Hunter Filth Fix] Loaded v1.0.0 y en console.txt los marcadores
+[ChilaSeda Hunter Spanish UI] loaded v1.1.3 y mod info pages translated v1.1.3.
+La traza tiene un maximo de cuatro lineas por carga; despues de validar, apagala
+con ChilaSedaHunterSpanishUITraceEnabled = false en el Lua del parche.
 Conserva el equipo con el que aparecían los errores y acércate a animales.
 Comprueba que no aumenten las excepciones de HE_Detect.lua:105.
 Las entradas antiguas de Errors.txt no desaparecen por instalar el parche.

@@ -1,8 +1,17 @@
 -- Presentation-only Spanish layer for Hunter Expansion's feeder and journal.
 -- The Workshop files contain hard-coded English strings, so this file adapts
 -- only their visible UI after the original mod has loaded.
-local VERSION = "1.1.2"
+local VERSION = "1.1.3"
 local PREFIX = "IGUI_HE_ES_"
+ChilaSedaHunterSpanishUITraceEnabled = true
+local traceCount = 0
+local traceLimit = 4
+
+local function trace(message)
+    if not ChilaSedaHunterSpanishUITraceEnabled or traceCount >= traceLimit then return end
+    traceCount = traceCount + 1
+    print("[ChilaSeda Hunter Spanish UI] " .. tostring(message))
+end
 
 local EXACT = {
     ["Feeding zone information"] = "FeederInfo",
@@ -203,6 +212,85 @@ local function localizeOption(option)
     end
 end
 
+local function infoSection(title, body)
+    return table.concat({
+        INK, "<SPACE><H1> ", title, " <LINE>",
+        DIM, "<SPACE>", body, " <LINE> <LINE>",
+    })
+end
+
+local function infoPage(title, sections)
+    local lines = { TITLE, "<SPACE><H1> ", title, " <LINE> <LINE>" }
+    for _, section in ipairs(sections) do
+        if section.image then
+            lines[#lines + 1] = "<IMAGECENTRE:media/ui/HE/ModInfo/"
+                .. section.image .. "> <LINE> <LINE>"
+        else
+            lines[#lines + 1] = infoSection(section.title, section.body)
+        end
+    end
+    return table.concat(lines)
+end
+
+local SPANISH_INFO_PAGES = {
+    {
+        name = "COMO CAZAR",
+        build = function()
+            return infoPage("COMO CAZAR", {
+                { title = "SAL AL AMANECER O AL ATARDECER", body = "Los animales comen de 04:00 a 08:00 y de 18:00 a 22:00. Fuera de esas horas hay menos actividad." },
+                { title = "TE VEN A 14 BALDOSAS", body = "De pie y con ropa limpia, un venado o un jabali te detecta a 14 baldosas. Agacharte reduce esa distancia: 15% con Sigilo 0 y hasta 50% con Sigilo 10." },
+                { title = "MANTENTE LIMPIO", body = "Cuando la prenda mas sucia supera 50%, te detectan a 19 baldosas en vez de 14. La sangre tambien cuenta; lavate antes de salir." },
+                { title = "TOMA EN CUENTA EL VIENTO", body = "El viento se nombra por la direccion desde la que sopla. Tu olor viaja en sentido contrario; un viento del oeste lleva tu olor hacia el este." },
+                { title = "SUBE Y ESPERA", body = "Lleva el tripode plegable como una bolsa, colocalo donde el viento te favorezca y sube. Sentarte te separa del suelo y de la linea de vision del jabali." },
+                { title = "AL CAER LA PRESA", body = "El jabali se destaza como un cerdo de granja, pero tiene mas hueso y menos carne. Cuelgalo de un gancho de carnicero. No hay objeto de cabeza para el jabali." },
+            })
+        end,
+    },
+    {
+        name = "COMEDEROS",
+        build = function()
+            return infoPage("COMEDEROS", {
+                { title = "TRES TIPOS", body = "La pila de pan se echa a perder en un dia. El comedero de madera guarda tres veces mas y dura cuatro dias. El comedero metalico tiene seis veces la capacidad y conserva el alimento diez dias." },
+                { title = "DONDE SE CONSIGUEN", body = "Los tres se fabrican en la categoria Exteriores. La pila de pan requiere un saco y alimento. El comedero de madera requiere 8 tablas, 12 clavos, martillo y sierra, con Carpinteria 3. El metalico requiere 6 laminas, 4 barras, varillas y soplete, con Soldadura 3; tambien puede encontrarse." },
+                { title = "QUE PONER", body = "Puedes usar pan duro. La mezcla de granos se desbloquea con Trampeo 3 y vale cerca de la mitad mas. Bellotas y frutos del bosque se desbloquean con Trampeo 6 y casi duplican el valor." },
+                { title = "LLENAR Y LEER", body = "Haz clic derecho en el comedero y elige Informacion de la zona de alimento. El menu ofrece solo los alimentos que llevas. El panel muestra eficacia, cantidad restante, caducidad y si una piara estuvo alli durante las ultimas 24 horas." },
+                { title = "PROBABILIDAD Y HABILIDADES", body = "Hay un intento al amanecer y otro al atardecer. El cebo minimo da 25% de probabilidad; un comedero bien abastecido llega al maximo de 60%. Cuidado de animales mejora su eficacia al llenarlo; Trampeo desbloquea mejores alimentos. Rastreo no afecta al comedero." },
+                { title = "CUANDO LLEGA LA PIARA", body = "Aparece a unas 70 baldosas, se acerca, hoza durante dos a cuatro horas y luego se va por donde vino. Si te ve, se retira; las paredes la ocultan, una ventana permite observarla y asomarte no. Un disparo dispersa a toda la piara. Las cercas la detienen: deja el comedero fuera de la huerta cercada. El suelo removido dura tres dias." },
+            })
+        end,
+    },
+    {
+        name = "FAUNA",
+        build = function()
+            return infoPage("FAUNA", {
+                { title = "JABALI SILVESTRE", body = "Tiene cruz alta, grupa inclinada, crin erizada, hocico largo y un colmillo curvo a cada lado. Usa el esqueleto del cerdo vanilla y conserva su conjunto de animaciones; el cerdo de granja no cambia." },
+                { image = "HE_Info_Boar.png,468,270" },
+                { image = "HE_Info_Piglet.png,306,198" },
+                { title = "COMPOSICION DE LA PIARA", body = "La probabilidad de encontrar jabatos es 60%, frente al 20% de cervatillos en una manada de venados. El jabali conserva la embestida y las laceraciones del cerdo de granja; acorralarlo es parte de la caceria." },
+                { title = "POR QUE EL BOSQUE PARECIA VACIO", body = "El mod explica dos reglas del juego base que hacian dificil entender la caceria: como se generan las huellas y como se detectan los animales." },
+                { image = "HE_Info_Tracks.png,468,234" },
+                { image = "HE_Info_Sound.png,468,225" },
+                { title = "RUTAS DE MIGRACION", body = "La tabla base solo asigna rutas migratorias a conejos y venados. Muldraugh tiene siete rutas dibujadas a mano para animales grandes en mas de 3.500 sectores de bosque. El jabali ya esta incluido en esa tabla." },
+            })
+        end,
+    },
+    {
+        name = "DIARIO",
+        build = function()
+            return infoPage("DIARIO DEL CAZADOR", {
+                { title = "SE RETIRO EL YAKPHONE", body = "El telefono inteligente no encajaba con el ambiente de 1993, asi que se retiro tras los comentarios de los jugadores." },
+                { title = "QUE LO REEMPLAZARA", body = "El plan es un diario de papel que puedas encontrar o fabricar. Registrara las huellas descubiertas, las trampas colocadas, el clima, los horarios de alimentacion y un mapa dibujado a mano. El diario aun no forma parte de esta version y no tiene fecha de salida." },
+                { title = "TUS DATOS SIGUEN GUARDANDOSE", body = "El juego continua registrando las huellas que encuentras y las trampas que colocas, aunque por ahora no se muestran. Cuando llegue el diario, conservara esa temporada de caza." },
+                { title = "ABRIR ESTA INFORMACION", body = "Este panel es independiente del telefono. Se abre con la tecla H de manera predeterminada y puedes cambiarla en las opciones." },
+                { title = "MULTIJUGADOR", body = "Las reglas importantes se ejecutan en el servidor. El cliente solicita una accion y el servidor decide." },
+                { title = "YAK OUTDOORS", body = "Hay cinco cintas VHS que ensenan Cuidado de animales, Trampeo, Rastreo y Carniceria. En el juego base, de 352 cintas y discos solo hay dos de Cuidado de animales, uno de Trampeo y ninguno de Rastreo o Carniceria. Las cintas se traslapan a proposito para que encontrar otra siga siendo util. Lema: Yak Outdoors, porque al bosque no le importa cuanto pagaste." },
+                { title = "EN DESARROLLO", body = "El diario de papel; el efecto del olor y el viento sobre la distancia de deteccion; huellas que permitan leer donde hozo una piara; agua en el mapa del diario." },
+                { title = "NO ESTA PLANEADO", body = "Una habilidad nueva. El juego ya tiene Rastreo, Trampeo, Cuidado de animales y Carniceria; otra habilidad dividiria el mismo progreso." },
+            })
+        end,
+    },
+}
+
 local function install()
     if HEJournalUI and not HEJournalUI._ChilaSedaSpanishUI then
         local original = HEJournalUI.drawText
@@ -215,6 +303,11 @@ local function install()
             if tab.title then tab.title = localize(tab.title) end
         end
         HEJournalUI._ChilaSedaSpanishUI = VERSION
+    end
+    if HEModInfo and not HEModInfo._ChilaSedaSpanishUI then
+        HEModInfo.PAGES = SPANISH_INFO_PAGES
+        HEModInfo._ChilaSedaSpanishUI = VERSION
+        trace("mod info pages translated v" .. VERSION)
     end
     if HEFeederUI and not HEFeederUI._ChilaSedaSpanishUI then
         local originalRichText = HEFeederUI.getRichText
@@ -262,4 +355,4 @@ Events.OnFillWorldObjectContextMenu.Add(function(_, context)
     end
 end)
 
-print("[ChilaSeda Hunter Spanish UI] Loaded v" .. VERSION)
+trace("loaded v" .. VERSION)
