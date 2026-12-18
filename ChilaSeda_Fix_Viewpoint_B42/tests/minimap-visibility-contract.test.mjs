@@ -15,7 +15,7 @@ test("startup restores an existing detached minimap and respects user preference
   assert.match(lua, /MiniMap\.StartVisible/);
   assert.match(lua, /user-preference-hidden/);
   assert.match(lua, /MAX_TRACE_LINES = 8/);
-  assert.match(modInfo, /^modversion=2\.0\.258$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*MinimapStyleOptions/m);
 
   const fixturePath = path.join(os.tmpdir(), `viewpoint-minimap-${process.pid}.lua`);

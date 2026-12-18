@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.258
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.259
+
+## Version 2.0.259
+
+- Fixes both placed battery-charger models failing to render: Viewpoint registers this resource pack under `chilaseda-battery-charger`, so the empty and connected model lookup now uses that exact ID. The fallback remains bounded and reports the requested pack/model if lookup fails.
 
 ## Version 2.0.258
 

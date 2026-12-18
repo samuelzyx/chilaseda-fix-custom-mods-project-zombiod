@@ -12,7 +12,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Supplies authored third-person models for empty and connected battery chargers. */
 @Patch(className = "viewpoint.packs.ModelPacks", methodName = "bind", warmUp = true, strictMatch = false)
 public final class BatteryCharger3DModel {
-    private static final String MOD_ID = "ChilaSeda_Fix_Viewpoint_B42";
+    // Viewpoint indexes this resource pack under pack.properties' id, not the owning PZ mod ID.
+    private static final String PACK_ID = "chilaseda-battery-charger";
     private static final boolean TRACE_BIND_SUCCESS = true;
     private static final AtomicBoolean WARNED = new AtomicBoolean();
     private static final AtomicBoolean EMPTY_BIND_REPORTED = new AtomicBoolean();
@@ -42,10 +43,10 @@ public final class BatteryCharger3DModel {
         if (cached != null) return cached;
 
         String modelId = connected ? "charger_connected" : "charger_empty";
-        PackModel model = ModelPacks.model(MOD_ID, modelId);
+        PackModel model = ModelPacks.model(PACK_ID, modelId);
         if (model == null) {
             warnOnce("event=bind result=fallback reason=resource-pack-missing-or-inactive pack="
-                    + MOD_ID + " model=" + modelId);
+                    + PACK_ID + " model=" + modelId);
             return null;
         }
 

@@ -139,7 +139,7 @@ assert(string.find(trace, "event=menu route=model-footprint target=charger resul
   }
 }
 
-test("charger models use a modern Viewpoint resource pack and the owning mod id", () => {
+test("charger models resolve through the registered Viewpoint resource pack id", () => {
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(javaJarRelativePath, /^media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar$/);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
@@ -149,7 +149,9 @@ test("charger models use a modern Viewpoint resource pack and the owning mod id"
   assert.match(manifest, /^format=2$/m);
   assert.match(manifest, /^model\.charger_empty=/m);
   assert.match(manifest, /^model\.charger_connected=/m);
-  assert.match(javaSource, /ModelPacks\.model\(MOD_ID, modelId\)/);
+  assert.match(javaSource, /PACK_ID = "chilaseda-battery-charger"/);
+  assert.match(javaSource, /ModelPacks\.model\(PACK_ID, modelId\)/);
+  assert.match(javaSource, /event=bind result=fallback reason=resource-pack-missing-or-inactive pack=/);
   assert.match(javaSource, /TRACE_BIND_SUCCESS = true/);
   assert.match(javaSource, /event=bind state=/);
   assert.doesNotMatch(javaSource, /ModelPacks\.register\(/);
