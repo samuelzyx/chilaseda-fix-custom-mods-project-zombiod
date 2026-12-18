@@ -729,6 +729,15 @@ if Events and Events.LevelPerk then Events.LevelPerk.Add(onSkillLevelUp) end
 -- Rune Exp owns the actual XP-drop callback (including fractional gains).
 -- Route those same gains into the fixed Halo overlay without altering its bar.
 local runeExpHookInstalled = false
+local runeExpRouteTraceCount = 0
+local MAX_RUNE_EXP_ROUTE_TRACE_LINES = 12
+local function traceRuneExpRoute(message)
+	if runeExpRouteTraceCount >= MAX_RUNE_EXP_ROUTE_TRACE_LINES then return end
+	if ChilaSedaViewpointRuneExpTraceEnabled == false then return end
+	runeExpRouteTraceCount = runeExpRouteTraceCount + 1
+	print(TAG .. "Rune Exp route " .. message)
+end
+
 local function installRuneExpHaloHook()
 	local expBar = ISExpBar
 	if runeExpHookInstalled or not expBar or type(expBar.expDrop) ~= "function" then return false end
@@ -748,8 +757,13 @@ local function installRuneExpHaloHook()
 					local okSuppress, suppress = pcall(routing.shouldSuppressOriginalDrop,
 						shown == true, ChilaSedaViewpointHaloXPEnabled ~= false)
 					if okSuppress and suppress then
-						print(TAG .. "Rune Exp duplicate floating XP suppressed after fixed Halo notice")
-						return
+						local okSync, synced = pcall(routing.syncProgressBar, self, perk)
+						if okSync and synced then
+							local okType, skillType = pcall(perk.getType, perk)
+							traceRuneExpRoute("result=progress-synced skill=" .. tostring(okType and skillType or "unknown"))
+							return
+						end
+						traceRuneExpRoute("result=original-fallback reason=progress-sync-failed")
 					end
 				end
 			end

@@ -1,6 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.256
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.257
 
-## Version 2.0.256
+## Version 2.0.257
+
+- Keeps Rune Exp's skill progress bar synchronized with each XP gain while Halo Notes replaces the duplicate floating XP number. If synchronization fails or Halo notes are disabled, Rune Exp keeps its original behavior. Route diagnostics are capped at 12 lines and can be silenced with `ChilaSedaViewpointRuneExpTraceEnabled = false`.
 
 - Fixes the battery-charger context-menu `IllegalAccessError`: the callback copied into `ISWorldObjectContextMenuLogic.fetch` now delegates to a public bridge, which owns the helper's private state and logging. The focused contract inspects packaged callback bytecode and compiles an external-package caller against the bridge.
 - Enables two one-shot bind-success markers for the empty and connected charger models. `[ChilaSeda_ViewpointBatteryCharger3D] event=bind state=... result=bound` confirms Viewpoint selected the resource-pack model; a fallback marker still reports a missing model.

@@ -21,12 +21,15 @@ const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
-test("Rune Exp floating XP is suppressed only when its fixed Halo replacement succeeds", () => {
-  assert.match(modInfo, /^modversion=2\.0\.252$/m);
+test("Rune Exp Halo routing preserves its tracked skill progress bar", () => {
+  assert.match(modInfo, /^modversion=2\.0\.257$/m);
+  assert.match(modInfo, /^loadModAfter=.*RUNE-EXP/m);
   assert.match(haloLua, /require "ChilaSeda_ViewpointRuneExpRouting"/);
   assert.match(haloLua, /showFixed\([\s\S]*?"RuneExp"\)/);
   assert.match(haloLua, /routing\.shouldSuppressOriginalDrop/);
-  assert.match(haloLua, /if okSuppress and suppress then[\s\S]*?return[\s\S]*?end/);
+  assert.match(haloLua, /routing\.syncProgressBar, self, perk/);
+  assert.match(haloLua, /result=progress-synced/);
+  assert.match(haloLua, /result=original-fallback reason=progress-sync-failed/);
   assert.match(haloLua, /return original\(self, perk, amount, \.\.\.\)/);
 
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
@@ -43,11 +46,30 @@ test("Rune Exp floating XP is suppressed only when its fixed Halo replacement su
     }
     const fixturePath = path.join(tempDir, "RuneExpDuplicateSuppression.lua");
     fs.writeFileSync(fixturePath, `${routingLua}\n${String.raw`
-local route = ChilaSedaViewpointRuneExpRouting.shouldSuppressOriginalDrop
-assert(route(true, true) == true, "successful custom notice replaces Rune Exp floating XP")
+local routing = ChilaSedaViewpointRuneExpRouting
+local route = routing.shouldSuppressOriginalDrop
+assert(route(true, true) == true, "successful custom notice replaces duplicate XP drop")
 assert(route(false, true) == false, "failed custom notice preserves Rune Exp fallback")
 assert(route(true, false) == false, "disabled custom notices preserve Rune Exp fallback")
 assert(route(false, false) == false, "disabled and failed routes preserve fallback")
+
+local selectedSkill = "Woodwork"
+local bar = {
+    button_mode = false,
+    getTrackSkill = function(self, skill) return skill == "Axe" end,
+    setSkill = function(self, skill) selectedSkill = skill end,
+}
+local perk = { getType = function() return "Axe" end }
+assert(routing.syncProgressBar(bar, perk) == true, "tracked skill is selected on the progress bar")
+assert(selectedSkill == "Axe", "progress bar follows the skill that gained XP")
+bar.getTrackSkill = function() return false end
+assert(routing.syncProgressBar(bar, perk) == false, "untracked skill does not replace the current bar")
+bar.getTrackSkill = function() return true end
+bar.button_mode = true
+assert(routing.syncProgressBar(bar, perk) == false, "hidden bar mode is left unchanged")
+bar.button_mode = false
+bar.setSkill = nil
+assert(routing.syncProgressBar(bar, perk) == false, "missing API enables the original Rune Exp fallback")
 print("Rune Exp duplicate suppression fixture passed")
 `}`, "utf8");
     const result = execFileSync(
