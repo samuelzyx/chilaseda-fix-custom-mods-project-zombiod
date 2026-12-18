@@ -1,3 +1,10 @@
+local WOLF_TYPES = { "wolfmale", "wolffemale" }
+local NO_WOLF_REANIMATION = {}
+
+if ChilaSedaAnimalBalanceWolfCombatTraceEnabled == nil then
+    ChilaSedaAnimalBalanceWolfCombatTraceEnabled = true
+end
+
 local function applyDefensiveWildlife()
     local definitions = AnimalDefinitions and AnimalDefinitions.animals
     if not definitions then
@@ -32,6 +39,16 @@ local function applyDefensiveWildlife()
         enabled = enabled + 1
     end
 
+    for _, animalType in ipairs(WOLF_TYPES) do
+        local wolf = definitions[animalType]
+        if wolf then
+            -- Companion Dogs wolves are territorial and do not flee zombies; preserve their
+            -- native trigger to initiate attacks when threatened.
+            wolf.fleeZombies = false
+            wolf.attackIfStressed = true
+        end
+    end
+
     local undeadLoaded = pcall(require, "UndeadWildlife_Core")
     local registered = 0
     if undeadLoaded and type(UndeadWildlife) == "table"
@@ -44,6 +61,42 @@ local function applyDefensiveWildlife()
                 UndeadWildlife.LivingToUndead[animalType] = animalType
                 registered = registered + 1
             end
+        end
+
+        local originalPickUndeadType = UndeadWildlife.pickUndeadType
+        local supportedWolves = 0
+        if type(originalPickUndeadType) == "function" then
+            for _, animalType in ipairs(WOLF_TYPES) do
+                local definition = definitions[animalType]
+                if definition then
+                    -- Undead Wildlife uses this lookup as its living-prey allowlist.
+                    -- A truthy sentinel enables wolf targeting, while the wrapped picker
+                    -- below prevents inventing an undead species that has no model/assets.
+                    UndeadWildlife.LivingToUndead[animalType] = "ChilaSeda_NoUndeadWolf"
+                    NO_WOLF_REANIMATION[animalType] = true
+                    supportedWolves = supportedWolves + 1
+                end
+            end
+
+            if supportedWolves > 0 and not UndeadWildlife.chilaSedaWolfReanimationWrapped then
+                UndeadWildlife.pickUndeadType = function(animalType)
+                    if NO_WOLF_REANIMATION[animalType] then return nil end
+                    return originalPickUndeadType(animalType)
+                end
+                UndeadWildlife.chilaSedaWolfReanimationWrapped = true
+            end
+        end
+
+        if supportedWolves > 0 and ChilaSedaAnimalBalanceWolfCombatTraceEnabled == true then
+            print("[ChilaSeda_AnimalBalance][WolfCombat] prey-enabled=" .. tostring(supportedWolves)
+                .. " types=wolfmale,wolffemale reanimation=disabled attackBack="
+                .. tostring(definitions.wolfmale and definitions.wolfmale.attackBack == true)
+                .. "," .. tostring(definitions.wolffemale and definitions.wolffemale.attackBack == true)
+                .. " attackIfStressed="
+                .. tostring(definitions.wolfmale and definitions.wolfmale.attackIfStressed == true)
+                .. "," .. tostring(definitions.wolffemale and definitions.wolffemale.attackIfStressed == true))
+        elseif type(originalPickUndeadType) ~= "function" then
+            print("[ChilaSeda_AnimalBalance][WolfCombat] result=skipped reason=UndeadWildlife-picker-missing")
         end
     end
 

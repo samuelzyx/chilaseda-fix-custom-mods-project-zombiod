@@ -1,5 +1,20 @@
 if not UndeadWildlife then pcall(require, "UndeadWildlife_Core") end
 if type(UndeadWildlife) ~= "table" then return end
+pcall(require, "ChilaSeda_AnimalBalance_WolfPriority")
+local WolfPriority = ChilaSedaAnimalBalanceWolfPriority
+if type(WolfPriority) ~= "table"
+    or type(WolfPriority.isWolfType) ~= "function"
+    or type(WolfPriority.shouldYieldToPlayer) ~= "function"
+    or type(WolfPriority.shouldAcquireWolfNearPlayer) ~= "function" then
+    WolfPriority = {
+        isWolfType = function() return false end,
+        shouldYieldToPlayer = function(playerDistance, priorityRange)
+            return playerDistance <= priorityRange
+        end,
+        shouldAcquireWolfNearPlayer = function() return false end,
+    }
+    print("[ChilaSeda_AnimalBalance][WolfCombatTrace] helper-unavailable; fallback=normal-player-priority")
+end
 
 local SCAN_INTERVAL = 30
 local SPOT_INTERVAL_MS = 500
@@ -21,6 +36,7 @@ local activeSettings = {
 }
 local scanTicks = 0
 local scanReports = 0
+local wolfTraceLines = 0
 local settingsTraceLines = 0
 local invalidStateTraceLines = 0
 local settingsLoaded = false
@@ -35,6 +51,12 @@ local function debugLog(message)
     if UndeadWildlife.getOption("PredationDebug", false) then
         print("[UndeadWildlife Predation Client] " .. message)
     end
+end
+
+local function wolfTrace(message)
+    if ChilaSedaAnimalBalanceWolfCombatTraceEnabled ~= true or wolfTraceLines >= 24 then return end
+    wolfTraceLines = wolfTraceLines + 1
+    print("[ChilaSeda_AnimalBalance][WolfCombatTrace] " .. tostring(message))
 end
 
 local function debugSettings(message)
@@ -272,13 +294,15 @@ local function release(zombie, reason, cooldown)
     end
 end
 
-local function findNearest(zombie, animals, range, targetCounts)
+local function findNearest(zombie, animals, range, targetCounts, wolvesOnly)
     local nearest
     local nearestDistance = range
     local capacityBlocked = 0
     for i = 0, animals:size() - 1 do
         local animal = animals:get(i)
-        if eligible(animal) and animal:getZ() == zombie:getZ() then
+        local animalType = animal and animal:getAnimalType()
+        if eligible(animal) and (not wolvesOnly or WolfPriority.isWolfType(animalType))
+            and animal:getZ() == zombie:getZ() then
             local distance = zombie:DistTo(animal)
             if distance <= range then
                 if (targetCounts[animal] or 0) < activeSettings.maxHuntersPerAnimal then
@@ -352,9 +376,13 @@ local function updateZombie(zombie, state, now, range)
         release(zombie, "invalid-or-distant")
         return
     end
-    if nearestPlayerDistance(zombie) <= PLAYER_PRIORITY_RANGE then
+    local playerDistance = nearestPlayerDistance(zombie)
+    if WolfPriority.shouldYieldToPlayer(playerDistance, PLAYER_PRIORITY_RANGE, animal:getAnimalType()) then
         release(zombie, "player-priority")
         return
+    elseif playerDistance <= PLAYER_PRIORITY_RANGE then
+        wolfTrace("continue-target playerDistance=" .. string.format("%.2f", playerDistance)
+            .. " prey=" .. tostring(animal:getAnimalType()))
     end
     local distance = zombie:DistTo(animal)
     if distance <= (state.bestDistance or distance) - DISTANCE_PROGRESS_MIN then
@@ -474,14 +502,29 @@ local function scan()
         if blockedUntil[zombie] and getTimestampMs() >= blockedUntil[zombie] then
             blockedUntil[zombie] = nil
         end
-        if alive(zombie) and owned(zombie) and not states[zombie] and not blockedUntil[zombie] and not feasting(zombie) and nearestPlayerDistance(zombie) > PLAYER_PRIORITY_RANGE then
+        if alive(zombie) and owned(zombie) and not states[zombie] and not blockedUntil[zombie] and not feasting(zombie) then
             local target = zombie:getTarget()
-            if not target or instanceof(target, "IsoAnimal") then
-                local animal, capacityBlocked = findNearest(zombie, animals, range, targetCounts)
+            local targetIsAnimal = target and instanceof(target, "IsoAnimal")
+            local currentAnimalType = targetIsAnimal and target:getAnimalType() or nil
+            local targetIsNonAnimal = target ~= nil and not targetIsAnimal
+            local playerDistance = nearestPlayerDistance(zombie)
+            local playerNear = playerDistance <= PLAYER_PRIORITY_RANGE
+            local mayAcquire = not playerNear or WolfPriority.shouldAcquireWolfNearPlayer(
+                playerDistance, PLAYER_PRIORITY_RANGE, targetIsNonAnimal, currentAnimalType)
+            if mayAcquire and (not target or targetIsAnimal) then
+                local animal, capacityBlocked = findNearest(zombie, animals, range, targetCounts, playerNear)
                 if animal then
                     engage(zombie, animal)
                     targetCounts[animal] = (targetCounts[animal] or 0) + 1
+                    if playerNear then
+                        wolfTrace("acquire-near-player prey=" .. tostring(animal:getAnimalType())
+                            .. " distance=" .. string.format("%.2f", zombie:DistTo(animal))
+                            .. " playerDistance=" .. string.format("%.2f", playerDistance))
+                    end
                 else
+                    if playerNear then
+                        wolfTrace("no-wolf-prey-near-player playerDistance=" .. string.format("%.2f", playerDistance))
+                    end
                     if capacityBlocked > 0 then
                         capacityRejectedZombies = capacityRejectedZombies + 1
                     end

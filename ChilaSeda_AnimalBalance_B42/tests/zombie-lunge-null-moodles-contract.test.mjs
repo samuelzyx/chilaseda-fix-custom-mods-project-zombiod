@@ -20,7 +20,7 @@ test('skip only the unsafe lunge callback and package public ZombieBuddy helpers
   assert.match(source, /@Patch\.This IsoGameCharacter character/);
   assert.match(source, /character\.getMoodles\(\) != null/);
   assert.match(source, /return true;/);
-  assert.match(modInfo, /^modversion=2\.3\.12$/m);
+  assert.match(modInfo, /^modversion=2\.3\.15$/m);
   assert.match(modInfo, /^require=.*ZombieBuddy$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,/m);
 
