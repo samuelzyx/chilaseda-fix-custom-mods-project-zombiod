@@ -37,6 +37,7 @@ local vanillaTargets = {
     AmmoStrap_Shells = 0.40,
     Clipboard = 0.25,
     Newspaper_Recent = 0.13,
+    HandAxe = 0.75, HandAxeForged = 0.75, HandAxe_Old = 0.75,
     Magazine_Rich = 0.10,
     MagnifyingGlass = 0.15,
     TissueBox = 0.15,
@@ -80,7 +81,7 @@ local vanillaTargets = {
     ["22Bullets"] = 0.0035,
     AnimalBone = 0.175, LargeAnimalBone = 0.70, SmallAnimalBone = 0.10,
     SharpBoneFragment = 0.01, Bowl = 0.50, FishingRod = 1.00, RubberHose = 0.30,
-    PetrolCan = 1.60, AlcoholWipes = 0.06, BlackSage = 0.05, CrushedPepper = 0.05,
+    PetrolCan = 0.80, AlcoholWipes = 0.06, BlackSage = 0.05, CrushedPepper = 0.05,
     Watermelon = 3.00, HotWaterBottle = 0.40,
 
     Pillow_Crafted = 0.60, Pillow_Happyface = 0.60, Pillow_Heart = 0.60,
@@ -233,6 +234,7 @@ local vanillaTargets = {
 }
 
 local fullTypeTargets = {
+    ["Base.Tallow"] = 0.20,
     -- Authentic Z upgrade duffels documented at 1.00 kg each.
     ["AuthenticZClothing.Bag_DuffelBag_Festive_Tier_1"] = 1.00,
     ["AuthenticZClothing.Bag_DuffelBag_Festive_Tier_2"] = 1.00,
@@ -903,6 +905,13 @@ local reviewedBaseWeights = {
 
 local function targetFor(fullType)
     if type(fullType) ~= "string" then return nil end
+    if fullType == "Base.Vest_DefaultTEXTURE" or fullType == "Base.Vest_DefaultTEXTURE_TINT" then return 0.15 end
+    if string.match(fullType, "^Base%.Tshirt_") then
+        if string.match(fullType, "LongSleeve") then return 0.20 end
+        if fullType == "Base.Tshirt_Tuxedo" then return 0.25 end
+        if string.match(fullType, "Polo") then return 0.20 end
+        return 0.15
+    end
 
     if string.match(fullType, "^Base%.AMR_Hide_Rabbit_") and string.match(fullType, "Juvenile") then
         if string.match(fullType, "_Full$") or string.match(fullType, "_Fur$") then return 0.30 end
@@ -1169,6 +1178,12 @@ local function animalTypeForItem(item, fullType)
 end
 
 local function targetForItem(item, fullType, animalType)
+    if fullType == "Base.Tallow" and item then
+        local modData = safeCall(item, "getModData")
+        local dynamicWeight = modData and modData.ChilaSedaDynamicFatWeight == true
+                and tonumber(safeCall(item, "getActualWeight"))
+        if dynamicWeight then return dynamicWeight end
+    end
     if fullType == "Base.Acorn" and item then
         local currentHunger = tonumber(safeCall(item, "getHungerChange"))
         local baseHunger = tonumber(safeCall(item, "getBaseHunger"))
@@ -1187,9 +1202,9 @@ local function targetForItem(item, fullType, animalType)
         return 0.80 + math.max(0, math.min(amount, 15.0))
     end
     if fullType == "Base.PetrolCan" and item then
-        local fluid = safeCall(item, "getFluidContainer")
-        local amount = tonumber(safeCall(fluid, "getAmount")) or 0
-        return 1.60 + 0.75 * math.max(0, math.min(amount, 10.0))
+        -- The game adds FluidContainer liters in getContentsWeight; audit only
+        -- the can's own actualWeight here so fuel is not included twice.
+        return 0.80
     end
     if fullType == "Base.AlcoholWipes" and item then
         local usedDelta = tonumber(safeCall(item, "getUsedDelta")) or 1
