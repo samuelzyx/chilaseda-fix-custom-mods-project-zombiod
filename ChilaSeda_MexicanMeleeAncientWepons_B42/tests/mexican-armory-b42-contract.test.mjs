@@ -52,11 +52,11 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(modInfo, /^loadModBefore=MexicanMeleeAncientWepons$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(modInfo, /^versionMax=42\.23$/m);
-  assert.match(modInfo, /^modversion=0\.1\.10$/m);
+  assert.match(modInfo, /^modversion=0\.1\.11$/m);
   assert.match(shimInfo, /^id=MexicanMeleeAncientWepons$/m);
   assert.match(shimInfo, /^versionMin=42.22$/m);
   assert.match(shimInfo, /^versionMax=42\.23$/m);
-  assert.match(shimInfo, /^modversion=0\.1\.3$/m);
+  assert.match(shimInfo, /^modversion=0\.1\.4$/m);
   assert.match(shimInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(lua, /ChilaSedaMexicanArmoryB42TraceEnabled = true/);
   assert.match(lua, /weapon audit result=ready itemType=base:weapon/);
@@ -64,6 +64,8 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(lua, /weapon model fallback=missing-model-script item=/);
   assert.match(lua, /weapon model fallback=incomplete-model-script item=/);
   assert.match(lua, /weapon model audit result=ready count=/);
+  assert.match(lua, /weapon sharpen audit result=ready eligible=11 blunt=5 tag=base:sharpenable/);
+  assert.match(lua, /weapon sharpen audit fallback=ItemTag\.SHARPENABLE-unavailable/);
   assert.match(lua, /ScriptManager and ScriptManager\.instance/);
   assert.match(lua, /FindItem\("MexicanMeleeAncientWepons\." \.\. id\)/);
   assert.match(lua, /item:isItemType\(ItemType\.WEAPON\)/);
@@ -165,6 +167,50 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     bateconsilex: 1.40,
     armamaya: 1.20,
   };
+  const sharpenableWeaponIds = [
+    "macuahitultdemano",
+    "hachadesilex",
+    "hachadecobre",
+    "hachaobsidiana",
+    "espadamacuahuitl",
+    "cuchillotecpal",
+    "lanzateputzopilli",
+    "espadaezilacatzin",
+    "lanzadenamor",
+    "espadaderosita",
+    "armamaya",
+  ];
+  const bluntWeaponIds = [
+    "masodeplebeyo",
+    "garrotedeguerrero",
+    "cuauhololli",
+    "bateconobsidiana",
+    "bateconsilex",
+  ];
+  const vanillaFixingRecipes = fs.readFileSync(
+    path.join(gameRoot, "media/scripts/generated/recipes/recipes_fixing.txt"),
+    "utf8",
+  );
+  for (const recipeId of [
+    "SharpenBlade",
+    "SharpenBladePoorlyWithFile",
+    "SharpenBladeWithGrindstone",
+  ]) {
+    const recipe = scriptBlock(vanillaFixingRecipes, "craftRecipe", recipeId);
+    assert.ok(recipe, `vanilla sharpening recipe exists: ${recipeId}`);
+    assert.match(recipe, /tags\[base:sharpenable\]/i, `${recipeId} requires the B42 sharpenable tag`);
+  }
+  for (const id of sharpenableWeaponIds) {
+    const block = weaponOverride.match(new RegExp(`item\\s+${id}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`))?.[1];
+    assert.ok(block, `sharpenable weapon exists: ${id}`);
+    assert.match(block, /Tags\s*=\s*[^,]*base:sharpenable/i, `${id} uses B42's sharpenable tag`);
+    assert.match(block, /Sharpness\s*=\s*1\.0\b/i, `${id} has vanilla-equivalent starting sharpness`);
+  }
+  for (const id of bluntWeaponIds) {
+    const block = weaponOverride.match(new RegExp(`item\\s+${id}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`))?.[1];
+    assert.ok(block, `blunt weapon exists: ${id}`);
+    assert.doesNotMatch(block, /Tags\s*=\s*[^,]*base:sharpenable/i, `${id} is not made sharpenable`);
+  }
   const vanillaBackBlock = vanillaHotbarAttach.match(/local Back = \{([\s\S]*?)\n\}/)?.[1];
   const vanillaBackAttachments = vanillaBackBlock?.match(/attachments\s*=\s*\{([\s\S]*?)\n\s*\},/)?.[1];
   assert.ok(vanillaBackAttachments, "B42 vanilla Back hotbar attachment map exists");

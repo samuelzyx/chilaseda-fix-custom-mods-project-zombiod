@@ -3,6 +3,7 @@ import java.nio.file.Path;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Field;
 import java.util.stream.Stream;
 import java.util.ArrayList;
 import java.util.regex.Matcher;
@@ -13,6 +14,7 @@ import zombie.ZomboidFileSystem.PZModFolder;
 import zombie.scripting.ScriptParser;
 import zombie.scripting.ScriptParser.Block;
 import zombie.scripting.objects.Fixing;
+import zombie.scripting.objects.ItemTag;
 import se.krka.kahlua.j2se.J2SEPlatform;
 import se.krka.kahlua.luaj.compiler.LuaCompiler;
 import se.krka.kahlua.vm.KahluaTable;
@@ -108,6 +110,14 @@ public final class MexicanArmoryB42KahluaContract {
     }
 
     private static void verifyB42PublicApi() throws Exception {
+        Field sharpenableTag = ItemTag.class.getField("SHARPENABLE");
+        if (!Modifier.isPublic(sharpenableTag.getModifiers())
+                || !Modifier.isStatic(sharpenableTag.getModifiers())
+                || sharpenableTag.getType() != ItemTag.class) {
+            throw new AssertionError("B42 ItemTag.SHARPENABLE is unavailable or has an unexpected type");
+        }
+        assertPublicMethod("zombie.scripting.objects.Item", "hasTag", ItemTag.class);
+        assertPublicMethod("zombie.inventory.InventoryItem", "isSharpenable");
         assertPublicMethod("zombie.scripting.objects.Item", "getWorldStaticModel");
         assertPublicMethod("zombie.scripting.objects.Item", "getWeaponSprite");
         assertPublicMethod("zombie.scripting.ScriptManager", "getModelScript", String.class);

@@ -1,6 +1,10 @@
 # Mexican Ancient Armory - B42 and Viewpoint compatibility
 
-This local addon supports Build 42.22 through 42.23 and bridges the B41-only Workshop mod `MexicanMeleeAncientWepons` to the B42 foraging API. It contains one tracked model correction for the Teputzopilli; all other Workshop source, textures, meshes, and assets remain in the subscribed mod.
+## Version 0.1.11
+
+- Adds Build 42's native sharpening tag and vanilla starting sharpness to the 11 edged weapons, axes, and spears that have a cutting edge. They can use the normal whetstone, file, and grindstone recipes and weapon-sharpen keybind. Blunt clubs and bats remain ineligible.
+
+This local addon supports Build 42.22 through 42.23 and bridges the B41-only Workshop mod `MexicanMeleeAncientWepons` to B42's foraging, weapon, and melee systems. It contains a tracked Teputzopilli model correction and B42 weapon-script compatibility changes; all other Workshop source, textures, meshes, and assets remain in the subscribed mod.
 
 ## What it changes
 

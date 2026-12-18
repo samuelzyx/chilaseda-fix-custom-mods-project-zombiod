@@ -46,9 +46,10 @@ module MexicanMeleeAncientWepons
                 BaseSpeed = 1,
                 WeaponLength = 0.3,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
                 DamageMakeHole = TRUE,
                 AttachmentType = BigBlade,
-                Tags = CutPlant;SharpKnife,
+                Tags = CutPlant;SharpKnife;base:sharpenable,
                 DoorHitSound = MacheteHit,
                 HitSound = MacheteHit,
                 HitFloorSound = MacheteHit,
@@ -97,9 +98,10 @@ module MexicanMeleeAncientWepons
                 BaseSpeed = 1,
                 WeaponLength = 0.35,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
                 DamageMakeHole = TRUE,
                 AttachmentType = BigWeapon,
-                Tags = ChopTree;CutPlant,
+                Tags = ChopTree;CutPlant;base:sharpenable,
              }
 
 	item hachadecobre
@@ -143,9 +145,10 @@ module MexicanMeleeAncientWepons
                 BaseSpeed = 1,
                 WeaponLength = 0.35,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
                 DamageMakeHole = TRUE,
                 AttachmentType = Hammer,
-                Tags = ChopTree;CutPlant,
+                Tags = ChopTree;CutPlant;base:sharpenable,
              }
 
 	item hachaobsidiana
@@ -189,9 +192,10 @@ module MexicanMeleeAncientWepons
                 BaseSpeed = 1,
                 WeaponLength = 0.35,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
                 DamageMakeHole = TRUE,
                 AttachmentType = Hammer,
-                Tags = ChopTree;CutPlant,
+                Tags = ChopTree;CutPlant;base:sharpenable,
              }
 
             item espadamacuahuitl
@@ -237,6 +241,8 @@ module MexicanMeleeAncientWepons
                 BaseSpeed = 1,
                 WeaponLength = 0.3,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
+                Tags = base:sharpenable,
                 DamageMakeHole = TRUE,
                 TwoHandWeapon = TRUE,
                 WeaponLength = 0.4,
@@ -284,6 +290,7 @@ module MexicanMeleeAncientWepons
                 MaxDamage	=	1.4,
                 WeaponLength = 0.25,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
                 DamageMakeHole = TRUE,
                 HitFloorSound	=	StoneKnifeHit,
                 ImpactSound	=	StoneKnifeHit,
@@ -291,7 +298,7 @@ module MexicanMeleeAncientWepons
                 HitSound	=	StoneKnifeHit,
                 SwingSound = StoneKnifeSwing,
                 AttachmentType = Knife,
-                Tags = CutPlant;SharpKnife,
+                Tags = CutPlant;SharpKnife;base:sharpenable,
             }
 
              item lanzateputzopilli
@@ -330,6 +337,7 @@ module MexicanMeleeAncientWepons
                 MinDamage	=	1.0,
                 MaxDamage	=	2.2,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
                 DamageMakeHole = TRUE,
                 BreakSound  =   SpearHuntingKnifeBreak,
                 HitFloorSound	=	SpearHuntingKnifeHit,
@@ -339,7 +347,7 @@ module MexicanMeleeAncientWepons
                 SwingSound	=	SpearHuntingKnifeSwing,
                 SoundMap = SpearStab SpearHuntingKnifeStab,
                 AttachmentType = Shovel,
-                Tags = FishingSpear,
+                Tags = FishingSpear;base:sharpenable,
             }
 
             item espadaezilacatzin
@@ -385,6 +393,8 @@ module MexicanMeleeAncientWepons
                 BaseSpeed = 1,
                 WeaponLength = 0.3,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
+                Tags = base:sharpenable,
                 DamageMakeHole = TRUE,
                 TwoHandWeapon = TRUE,
                 WeaponLength = 0.4,
@@ -427,6 +437,7 @@ module MexicanMeleeAncientWepons
                 MinDamage	=	8,
                 MaxDamage	=	8,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
                 DamageMakeHole = TRUE,
                 BreakSound  =   SpearHuntingKnifeBreak,
                 HitFloorSound	=	SpearHuntingKnifeHit,
@@ -436,7 +447,7 @@ module MexicanMeleeAncientWepons
                 SwingSound	=	SpearHuntingKnifeSwing,
                 SoundMap = SpearStab SpearHuntingKnifeStab,
                 AttachmentType = Shovel,
-                Tags = FishingSpear,
+                Tags = FishingSpear;base:sharpenable,
             }
 
             item espadaderosita
@@ -482,6 +493,8 @@ module MexicanMeleeAncientWepons
                 BaseSpeed = 1,
                 WeaponLength = 0.3,
                 DamageCategory = Slash,
+                Sharpness = 1.0,
+                Tags = base:sharpenable,
                 DamageMakeHole = TRUE,
                 TwoHandWeapon = TRUE,
                 WeaponLength = 0.4,
@@ -752,6 +765,8 @@ module MexicanMeleeAncientWepons
         BaseSpeed = 1.2,
       	WeaponLength = 0.2,
       	DamageCategory = Slash,
+        Sharpness = 1.0,
+        Tags = base:sharpenable,
         DamageMakeHole = TRUE,
         AttachmentType = MeatCleaver,
   	}

@@ -22,6 +22,20 @@ local weaponItemIds = {
 	"cuauhololli", "bateconobsidiana", "bateconsilex", "armamaya",
 }
 
+local sharpenableWeaponIds = {
+	macuahitultdemano = true,
+	hachadesilex = true,
+	hachadecobre = true,
+	hachaobsidiana = true,
+	espadamacuahuitl = true,
+	cuchillotecpal = true,
+	lanzateputzopilli = true,
+	espadaezilacatzin = true,
+	lanzadenamor = true,
+	espadaderosita = true,
+	armamaya = true,
+}
+
 local function auditWeaponItemTypes()
 	local manager = ScriptManager and ScriptManager.instance
 	if not manager or not ItemType or not ItemType.WEAPON then
@@ -32,10 +46,30 @@ local function auditWeaponItemTypes()
 	local valid = 0
 	local invalid = {}
 	local invalidModels = {}
+	local sharpenableTag
+	local sharpenableTagReady = false
+	if luajava and type(luajava.bindClass) == "function" then
+		local ok, itemTagClass = pcall(luajava.bindClass, "zombie.scripting.objects.ItemTag")
+		if ok and itemTagClass then
+			sharpenableTag = itemTagClass.SHARPENABLE
+			sharpenableTagReady = sharpenableTag ~= nil
+		end
+	end
+	local sharpenableFound = 0
+	local sharpenableMismatches = {}
 	for _, id in ipairs(weaponItemIds) do
 		local item = manager:FindItem("MexicanMeleeAncientWepons." .. id)
 		if item and item:isItemType(ItemType.WEAPON) then
 			valid = valid + 1
+			if sharpenableTagReady then
+				local ok, sharpenable = pcall(function() return item:hasTag(sharpenableTag) end)
+				local expected = sharpenableWeaponIds[id] == true
+				if ok and sharpenable == expected then
+					if sharpenable then sharpenableFound = sharpenableFound + 1 end
+				else
+					sharpenableMismatches[#sharpenableMismatches + 1] = id
+				end
+			end
 			local worldModel = item:getWorldStaticModel()
 			local weaponSprite = item:getWeaponSprite()
 			local worldScript = worldModel and manager:getModelScript(worldModel)
@@ -84,6 +118,14 @@ local function auditWeaponItemTypes()
 			.. " items=" .. table.concat(invalidModels, ","))
 	else
 		trace("weapon model audit result=ready count=" .. tostring(valid))
+	end
+	if sharpenableTagReady and #sharpenableMismatches == 0 and sharpenableFound == 11 and valid == #weaponItemIds then
+		trace("weapon sharpen audit result=ready eligible=11 blunt=5 tag=base:sharpenable")
+	elseif not sharpenableTagReady then
+		trace("weapon sharpen audit fallback=ItemTag.SHARPENABLE-unavailable")
+	else
+		trace("weapon sharpen audit fallback=tag-mismatch eligible=" .. tostring(sharpenableFound)
+			.. " mismatched=" .. table.concat(sharpenableMismatches, ","))
 	end
 end
 
