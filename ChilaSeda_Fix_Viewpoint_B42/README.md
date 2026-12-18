@@ -1,4 +1,119 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.219
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.256
+
+## Version 2.0.256
+
+- Fixes the battery-charger context-menu `IllegalAccessError`: the callback copied into `ISWorldObjectContextMenuLogic.fetch` now delegates to a public bridge, which owns the helper's private state and logging. The focused contract inspects packaged callback bytecode and compiles an external-package caller against the bridge.
+- Enables two one-shot bind-success markers for the empty and connected charger models. `[ChilaSeda_ViewpointBatteryCharger3D] event=bind state=... result=bound` confirms Viewpoint selected the resource-pack model; a fallback marker still reports a missing model.
+- Locally replaces the Viewpoint Living Props 1.0.3 door-curtain tick callback only after scripts load, matching its workshop file origin and retaining the patched local callback. The copied object lists and nil guards prevent a changing square object list from producing `ArrayList.get` bounds errors or `getProperties` calls on nil. The Workshop original remains untouched. Review `[ChilaSeda_ViewpointLivingPropsDoorCurtains] event=install` for `result=replaced` or `result=original-not-found` (the latter can mean the engine loaded the local script as the winning override); disable the bounded trace by setting `TRACE_INSTALL = false` after confirmation.
+
+## Version 2.0.252
+
+- Fixes the repeated vehicle-entry `IllegalAccessError`: the 2.0.250 math helper was public, but the injected callback still read private trace state directly. `CarController.updateControls` now calls one public bridge; the helper owns its private state. The shared contract inspects packaged bytecode with `javap` to ensure the injected callback only delegates.
+
+## Version 2.0.251
+
+- Replaces a null `Fixing.getRequiredItem()` result with an empty list, so one malformed repair definition no longer aborts every vanilla repair lookup. Valid repair requirements are returned unchanged; `[ChilaSeda_FixingRequiredItemGuard]` traces the bounded fallback.
+- Native forage pickup skips an `ISForageAction` when its icon has no character, rather than sending it into the timed-action queue; the bounded pickup trace records `reason=character-null` and `fallback=queue-guard`.
+
+## Version 2.0.250
+
+## Version 2.0.250
+
+- Fixes the keyboard steering hook's `IllegalAccessError`: the injected call from `CarController` now reaches a public method across Java packages. The contract invokes it from an external package and checks the packaged JAR API with `javap`.
+
+## Version 2.0.248
+
+- Halves keyboard vehicle steering input after B42 reads the left/right bindings, smoothing A/D turns in Viewpoint's first-person vehicle view. The change applies only to keyboard-driven vehicles; joypad input is unchanged. Bounded diagnostics use `[ChilaSeda_ViewpointVehicleSteering]`.
+
+## Version 2.0.243
+
+- Recovers the square minimap once at game startup only when sandbox `AllowMiniMap` and saved `MiniMap.StartVisible` both allow it. If the player minimap was not initialized or registered, the local Viewpoint patch creates or re-adds it, clamps its screen position, and emits bounded `[ChilaSeda_ViewpointMinimapVisibility]` diagnostics. The native minimap toggle remains in control after startup.
+
+## Version 2.0.241
+
+- Refreshes `ISBuildingObject:isValid(square)` before Viewpoint handles non-render construction input so a stale green `canBeBuild` value cannot authorize a build attempt. Validation fails closed on a missing square or Lua error. The bounded diagnostic can be disabled with `TRACE_CONSTRUCTION_VALIDITY = false`.
+
+## Version 2.0.240
+
+- Keeps the vanilla furniture orientation ring and arrow visible during Viewpoint placement and builds a multi-tile sprite-grid ghost when Viewpoint's captured ghost list is empty. Adds an on-screen placement hint with the configured Rotate Building key and its Shift reverse direction. Runtime behavior still needs confirmation in Jill.
+
+## Version 2.0.236
+
+- Skips the vanilla `ISPlace3DItemCursor:isValid` call after a placement action has emptied its item list. The preview remains invalid when no item is available, and a bounded `[ViewpointBuildB42.23] validation=skipped reason=placement-item-missing` trace identifies that fallback.
+
+## Version 2.0.235
+
+- Lets a freshly placed `IsoCarBatteryCharger` pass Viewpoint's null-sprite context-fetch guard. The existing texture guard still avoids the vanilla null-sprite dereference, while the native charger options can be built. The focused contract covers sprite-less chargers, ordinary objects, and null input; `[ChilaSeda Viewpoint] Allowed sprite-less IsoCarBatteryCharger through context fetch` confirms the runtime route once per process.
+
+## Version 2.0.234
+
+- Recovers RetroDashboard on the local driver's first ticks when the vanilla vehicle-entry event leaves the dashboard unbound or hidden; waits while the global UI is hidden and reports a bounded result trace.
+
+## Version 2.0.233
+
+- Retries the B42.23 placement surface guard after the vanilla cursor class loads, then removes its temporary tick callback; it still skips unsafe surface-list length checks until a Lua table is ready.
+
+## Version 2.0.232
+
+- Restores Viewpoint's Build 42.23 placement callback through `OnDoTileBuilding2` while keeping the vanilla keyboard and joypad building events intact. The placement tile now reads `ISPlace3DItemCursor:isValid` instead of the unrelated `canBeBuild` field, and bounded startup/callback/preview traces identify the selected tile and validity result.
+- Keeps Viewpoint vehicle radial actions available when the installed `BaseVehicle` has no `getBestSeat` method; the fallback skips the incompatible Workshop `seatAt` call and preserves the remaining vehicle actions.
+
+## Version 2.0.231
+
+- Removes only the Workshop TextureFix F10 scanner callback using Build 42.23 `ChunkOrigin.file()` and `ChunkOrigin.filename()`; avoids the removed `Prototype.file` field. The local Ctrl+Alt+F10 scanner stays active and plain F10 remains available for screenshots.
+
+## Version 2.0.230
+
+- Skips the placement surface key handler for a frame if vanilla has not initialized `surfacesPossible`; the bounded `[ChilaSeda_ViewpointPlaceSurfaceGuard]` trace can be disabled by setting `TRACE_ENABLED = false` after confirmation.
+- Reads the Canada goose preview model name through its model script getter and never indexes the Java `Model` object as a Lua table.
+
+## Version 2.0.229
+
+- Keeps the transfer queued by `ISPlace3DItemCursor` in the player's root inventory before `ISDropWorldItemAction` runs. The selected-backpack pickup route no longer moves a placement item into a nested bag, which vanilla's drop action cannot validate with its direct root-container `contains`/`containsID` check.
+- Adds a bounded `[ChilaSeda_ViewpointSelectedContainer] placement` trace for route selection and placement validation/result. It is enabled for Jill diagnosis and can be disabled by setting `placementTraceEnabled = false` in `ChilaSeda_ViewpointSelectedContainer.lua` after confirmation.
+
+## Version 2.0.228
+
+- Uses a per-window trailer pose and camera for the RRAR Canada goose Animal Info portrait; adds bounded avatar and corpse model-selection traces.
+
+## Version 2.0.227
+
+- Fixes the RRAR Canada goose Animal Info portrait by using its trailer preview pose and camera on that UI instance only; the animal's world model and shared avatar definitions are not changed.
+- Adds bounded traces for the Canada goose portrait mode and for selected avatar/corpse model state. Review `[ChilaSeda_GooseAvatarPreview]` (12-line cap) and `[ChilaSeda_ViewpointGooseModel]` (16-line cap); disable each file's `TRACE_ENABLED` after Jill confirms the portrait.
+
+## Version 2.0.226
+
+- Changes Mirage's physical clothing classifier to correct the vanilla `isEquippedClothing` return value on method exit when the temporary ID bridge says the physical item is worn. The contract verifies the bridge lookup is reused by the final return correction.
+
+## Version 2.0.225
+
+- Reuses the single ID set for equipped items; the reference-identity fallback set is allocated only if a worn item has no assigned ID.
+
+## Version 2.0.224
+
+- Recognizes Mirage's temporarily hidden physical clothing by stable item ID in the Java `isEquippedClothing` bridge, with object-identity fallback for items that do not yet have an ID. This lets Project Zomboid keep equipped weight classification while Mirage renders detached clothing, including filled bags, without changing item weights or allowing negative normalization values.
+- Keeps the four-message deduplicated normalization fallback diagnostic from 2.0.223 for unexpected bridge failures.
+
+## Version 2.0.223
+
+## Version 2.0.223
+
+- Adds a deduplicated, four-line Mirage weight-normalization diagnostic that identifies whether the Java identity bridge or the physical-weight fallback failed. It only logs on failure while `ChilaSedaViewpointMirageTraceEnabled` is enabled; it does not scan clothing or add per-frame work.
+
+## Version 2.0.222
+
+- Keeps Mirage's bounded render-bridge observation active after a successful snapshot capture so the clothing-change trace can confirm whether the replacement appearance reached the world render bridge. Reserves 16 of the 48 trace lines for clothing, capture and bridge events and deduplicates repeated routine messages, so startup texture retries cannot consume the full budget. This only changes diagnostic state; it adds no per-frame work and does not yet establish the visual-flicker cause.
+
+## Version 2.0.221
+
+- Keeps Mirage snapshot continuity event-driven and temporarily wraps `beginAppearanceRenderBridge` only after a clothing refresh or queued initial capture. The wrapper restores Mirage's original function after a successful bridge or four calls; the contract checks that ordinary render ticks keep the original function installed.
+
+## Version 2.0.220
+
+- Routes the vanilla `Tooltip_CantEatMore` message from a rejected local eating action into Halo Notes while preserving the action's vanilla result. The food trace stays bounded and can be disabled with `ChilaSedaViewpointFoodFullHaloTrace = false`.
+- Recognizes Build 42's single-sprite Blue Tent (`camping_04_32`) in Viewpoint's interaction builder so its vanilla rest, sleep and dismantle actions remain available; the tent trace stays bounded and can be disabled with `TENT_TRACE_ENABLED = false`.
+- Labels callback-free fire item rows `Tomar: <item>`, sorts wood fuels before other fuels, and orders each group by actual weight descending. Equal weights preserve their original order.
+- Replaces Viewpoint's stale English `Equip` fallback with `Equipar`; the bounded diagnostic can be enabled with `ChilaSedaViewpointInventoryLabelTrace = true`.
 
 ## Version 2.0.219
 
@@ -36,7 +151,7 @@
 
 ## Version 2.0.210 (local diagnostic build)
 
-- Temporarily enables up to 48 Mirage snapshot, capture and render-bridge trace lines to diagnose the remaining visual skin flicker during clothing changes. Disable the trace after reviewing one Jill clothing change.
+- Added up to 48 Mirage snapshot, capture and render-bridge trace lines to diagnose the visual skin flicker during clothing changes. After Jill confirmed the fix, the runtime switch is off by default; set `ChilaSedaViewpointMirageTraceEnabled = true` in `ChilaSeda_DiagnosticTraceFocus_B42.lua` to reactivate it.
 
 ## Version 2.0.209
 
@@ -116,7 +231,7 @@
 
 ## Version 2.0.193 (local; Jill validation pending)
 
-- Shortens the native Viewpoint campfire, fireplace and BBQ action groups so flattened rows read `Añadir: item` or `Encender: item`, while retaining vanilla item icons and action callbacks. Bounded `[ChilaSeda_ViewpointCampfireMenus]` traces report formatted-row counts or the fallback reason; disable `TRACE_ENABLED` after Jill confirms the menu.
+- Shortens the native Viewpoint campfire, fireplace and BBQ action groups so flattened rows read `AÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±adir: item` or `Encender: item`, while retaining vanilla item icons and action callbacks. Bounded `[ChilaSeda_ViewpointCampfireMenus]` traces report formatted-row counts or the fallback reason; disable `TRACE_ENABLED` after Jill confirms the menu.
 
 ## Version 2.0.192 (local; Jill validation pending)
 
@@ -389,7 +504,7 @@
 
 ## Version 2.0.122
 
-- Shows `Necesitas dormir menos` or `Necesitas dormir más` according to the resulting Insomne/Dormilón change in Spanish and English. Sleep trait arrows consistently point up in green for beneficial changes and down in red for harmful changes; bounded DebugLog traces report the input direction, resulting sleep need, effect, color and translation source.
+- Shows `Necesitas dormir menos` or `Necesitas dormir mÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡s` according to the resulting Insomne/DormilÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n change in Spanish and English. Sleep trait arrows consistently point up in green for beneficial changes and down in red for harmful changes; bounded DebugLog traces report the input direction, resulting sleep need, effect, color and translation source.
 
 - Scales the floating corpse loot panel's rows, icons and text, and includes the scaled rows in the panel's content height so growing loot panels do not clip items. Bounded DebugLog entries record the selected scale and the font, row and tile dimensions before and after scaling.
 - Adds separate animal corpse shortcut modifier and wear indicator selectors. The corpse panel can show its existing colored wear bar or a frame in the same wear color. Renames the native forage settings section to `Hallazgos con pin de rebusqueda`.
@@ -649,7 +764,7 @@
 - Offers the alternate destination menu for mixed Viewpoint loot batches whenever any item exceeds the selected container's capacity, while retaining items that already fit there.
 
 
-> **Resumen:** paquete local de compatibilidad para Viewpoint y sus integraciones. Cada ajuste comprueba si existe la API correspondiente; las funciones que dependen de una API aún no publicada permanecen inactivas.
+> **Resumen:** paquete local de compatibilidad para Viewpoint y sus integraciones. Cada ajuste comprueba si existe la API correspondiente; las funciones que dependen de una API aÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºn no publicada permanecen inactivas.
 
 ## Version 2.0.49
 
@@ -671,19 +786,19 @@
 
 - Dibuja todos los Halo Notes del parche detras de ventanas, inventarios y tooltips, con texto compacto del mismo tamano que la etiqueta de la barra de progreso.
 
-## 🧭 En esta página
+## ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â°ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­ En esta pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡gina
 
 - [Cambios recientes](#version-2065)
 - [Barra de progreso](#barra-de-progreso-2036)
-- [Rebúsqueda, pines y neblina](#neblina-del-radio-de-rebúsqueda-integrada)
-- [Protección del menú del mundo](#objetos-sin-nombre-de-sprite-en-el-menú-del-mundo)
+- [RebÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºsqueda, pines y neblina](#neblina-del-radio-de-rebÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºsqueda-integrada)
+- [ProtecciÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n del menÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âº del mundo](#objetos-sin-nombre-de-sprite-en-el-menÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âº-del-mundo)
 - [Funciones del paquete](#halo-de-subida-de-habilidad-y-colores-de-rasgos)
 - [Historial de versiones](#cambios-de-202025)
 
 
-## Equipar desde cadáver
+## Equipar desde cadÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ver
 
-- Mantiene las armas tomadas de cadáveres en el inventario principal durante la transferencia para que `ISEquipWeaponAction:isValid()` las encuentre antes de equiparlas; no las desvía a la mochila seleccionada.
+- Mantiene las armas tomadas de cadÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡veres en el inventario principal durante la transferencia para que `ISEquipWeaponAction:isValid()` las encuentre antes de equiparlas; no las desvÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­a a la mochila seleccionada.
 
 ## Version 2.0.42
 
@@ -694,13 +809,13 @@
 - La barra naranja lee la cola temporizada vanilla de B42, se coloca al 57% de la altura de pantalla y no consulta el estado de Viewpoint ni depende de ViewpointUI. Chila confirmo que queda alineada con la barra vanilla y que esta ultima se oculta.
 - Cada tipo de accion visto en la cola deja una linea `[ACTIVATION]` en `DebugLog.txt`, una sola vez por sesion. La linea incluye clase, modo, si quedo cubierta por la barra custom, etiqueta usada, si la etiqueta es especifica y los flags vanilla originales; sirve para encontrar clases nuevas y completar sus textos.
 
-## Versión 2.0.36
+## VersiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n 2.0.36
 
 ## Barra de progreso 2.0.36
 
 - Elimina la dependencia de `Controller` y `Executor` de ViewpointUI para la barra de progreso.
 - No consulta `Viewpoint.Loot.viewOn()` ni necesita que ViewpointUI este activo. Lee `ISTimedActionQueue` y dibuja el overlay local sin depender del estado de Workshop.
-- Sigue las acciones temporizadas mediante `ISTimedActionQueue`, toma la etiqueta de sus metadatos o tipo y usa `OnPostUIDraw` si UIManager omite el render de la barra naranja. Solo oculta la barra vanilla después de dibujar la personalizada. Incluye la rebúsqueda porque vanilla desactiva su barra para `ISForageAction`.
+- Sigue las acciones temporizadas mediante `ISTimedActionQueue`, toma la etiqueta de sus metadatos o tipo y usa `OnPostUIDraw` si UIManager omite el render de la barra naranja. Solo oculta la barra vanilla despuÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©s de dibujar la personalizada. Incluye la rebÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºsqueda porque vanilla desactiva su barra para `ISForageAction`.
 - La barra local no modifica archivos de Workshop. Las demas compatibilidades opcionales siguen disponibles cuando sus respectivos mods estan activos.
 
 ## Barra de progreso
@@ -709,7 +824,7 @@
   element. Version 2.0.33 changed only Java visibility; the overlay renderer
   still returned early because `self.visible` remained false.
 
-## Recolección de cristales sin Isometric No More
+## RecolecciÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n de cristales sin Isometric No More
 
 - Keeps the Viewpoint broken-glass action labeled `Juntar cristales rotos` and
   prioritizes the functional pickup action, removing duplicate pickup entries.
@@ -720,7 +835,7 @@
 - Accessible Actions already handles recipe completion and queued thread batches;
   Animal Balance already routes animal products to the selected container or floor.
 
-## Neblina del radio de rebúsqueda integrada
+## Neblina del radio de rebÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºsqueda integrada
 
 - Ports the Workshop search fog behavior into this patch's Java bridge. When Viewpoint's
   integrated `ViewpointForage.found` API and search mode are active, it narrows the frame's
@@ -746,7 +861,7 @@
   `ViewpointForaging/VPF_Core`, nor does it change vanilla collection behavior when the key is not
   pressed. Runtime confirmation in Jill is pending.
 
-## Calibración de la rebúsqueda integrada
+## CalibraciÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n de la rebÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºsqueda integrada
 
 - The calibration panel opens with a configurable key in `Options > Mods > ChilaSeda Viewpoint Fix`
   (F6 by default); `Ctrl+Shift+Delete` remains available as a shortcut.
@@ -773,7 +888,8 @@
 
 ## Zoom global para pines
 
-- Guardar aqui aplica el zoom elegido de pin, circulo e icono a todas las anclas guardadas. La altura manual se conserva por ubicacion.
+- Guardar aplica el zoom elegido de pin, circulo e icono a todas las anclas guardadas. La altura manual del pin se conserva por ubicacion.
+- La altura de la flecha del piso es un unico valor global compartido por todas las zonas. El formato v4 guarda ese valor en la linea `global`; las configuraciones anteriores migran la altura de flecha del ancla guardada mas recientemente.
 
 ## Flechas de rebusqueda 3D de Viewpoint
 
@@ -786,7 +902,7 @@
   untouched. This gate is independent of the separate Viewpoint Foraging addon ID.
 - Requires Viewpoint and ZombieBuddy 2.3.4. Runtime confirmation in Jill is pending.
 
-## Objetos sin nombre de sprite en el menú del mundo
+## Objetos sin nombre de sprite en el menÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âº del mundo
 
 - Guards the vanilla `ISWorldObjectContextMenuLogic.fetch` call used while Viewpoint builds its
   interaction and loot menus. If the current `IsoObject` is null or has no sprite name, the patch
@@ -858,13 +974,13 @@
 
 ## Cambios de 2.0.16
 
-- Traduce la etiqueta explícita de progreso `Remove Broken Glass` que usa el
-  menú de Viewpoint UI, además del nombre de la acción vanilla.
+- Traduce la etiqueta explÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­cita de progreso `Remove Broken Glass` que usa el
+  menÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âº de Viewpoint UI, ademÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡s del nombre de la acciÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³n vanilla.
 
 ## Cambios de 2.0.15
 
 - Traduce la etiqueta de progreso de Viewpoint para apagar una fogata como
-  "Apagando fogata,â€" whether the label comes from the action type or its text.
+  "Apagando fogata,ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬" whether the label comes from the action type or its text.
 
 ## Cambios de 2.0.14
 
@@ -966,7 +1082,7 @@ API skips only its related fix.
 ## Cambios de 2.0.9
 
 - Translates the vanilla `ISRemoveBrokenGlass` progress label and recipe labels
-  for `MakeSalad` / `MakeFruitSalad`; composite "complete recipeâ€" labels resolve
+  for `MakeSalad` / `MakeFruitSalad`; composite "complete recipeÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬" labels resolve
   their recipe name too.
 
 `Viewpoint`, `ViewpointForaging`, `ViewpointUI`, and NeatUI integrations are
@@ -1016,12 +1132,12 @@ Workshop files are unchanged. The unified local mod ID is
 
 ---
 
-### 🔗 Otros enlaces de interés
+### ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â°ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Otros enlaces de interÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©s
 
 - [Viewpoint UI Workshop Fixes](Documentacion/ViewpointUI_0.5.0_README.md)
-- [🏠 Inicio del repositorio](../README.md)
-- [🤝 Cómo contribuir](../CONTRIBUTING.md)
-- [🚀 Releases de mods](../docs/releases/README.md)
+- [ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â°ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚ÂÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â  Inicio del repositorio](../README.md)
+- [ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â°ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¤ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â CÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³mo contribuir](../CONTRIBUTING.md)
+- [ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â°ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ Releases de mods](../docs/releases/README.md)
 
 
 ## 2.0.52 - Fishing cursor retention
@@ -1087,6 +1203,40 @@ The game now suppresses an unmodified key binding whenever its base key is press
 
 The shared diagnostic focus flag silences the old inventory-preview trace, Viewpoint carry-weight diagnostics, and unrelated Audit Suite diagnostic output/scans. The temporary Mirage wardrobe trace from 2.0.169 was removed in 2.0.172 after it caused repeated read errors and severe lag. Error Magnifier remains enabled. Set `ChilaSedaDiagnosticTraceFocusMode = false` in `media/lua/shared/ChilaSeda_DiagnosticTraceFocus_B42.lua` and restart Project Zomboid to restore the silenced diagnostics.
 
+## Build 42.23 Viewpoint building events
+
+The local override for Viewpoint_Build.lua uses OnDoTileBuilding_Keyboard and OnDoTileBuilding_Joypad when the removed OnDoTileBuilding2 event is absent. It retains the old event path for earlier builds. Runtime marker: [ViewpointBuildB42.23] event-route=split keyboard=true joypad=true. Disable TRACE_BUILD_EVENT after Chila confirms the build cursor works.
+
+## Viewpoint target model footprints
+
+Version 2.0.239 extends Viewpoint's world-object pick across the model bounds and every tile in a sprite grid, measuring model footprint on the horizontal X/Y plane and retaining Viewpoint's selected object whenever its footprint already covers the reticle. Short miss caches avoid repeating the 11-by-11 scan every frame, and cached targets are rechecked against the current reticle point. Animal corpse targeting also uses animal size and loaded model bounds for both the body picker and the screen-space butchering prompt. The battery charger menu checks the tile under the reticle and its immediate footprint neighbors; tent menu construction keeps the complete sprite-grid group. Bounded runtime markers are `[ChilaSeda_ViewpointModelFootprint]`, `[ChilaSeda_ViewpointAnimalBodyFootprint]`, and `[ChilaSeda_ViewpointBatteryCharger]`.
+
+## Vehicle fuel menu guard
+
+Version 2.0.242 hides the vehicle siphon option when the tank is empty and rechecks fuel immediately before the timed action is queued. If the fuel amount API is unavailable, vanilla behavior is preserved and a bounded fallback trace is recorded. Marker: [ChilaSeda_ViewpointVehicleFuel].
+
+## Moveable placement preview
+
+Version 2.0.242 restores the orientation ring and arrow during Viewpoint placement and creates the sprite-grid ghost if the native preview is empty. The prompt uses the configured Rotate Building key and Shift plus that key for the reverse turn. Validate the bag ghost, arrow direction and both turns together in Jill.
+
+
+## Halo Notes for Callouts and climb refusals
+
+Version 2.0.242 routes the local shout key, radial shout emote and D-pad shout Callout text into Halo Notes. Kinetics Parkour's overweight climb refusal is translated to clear Spanish before it is queued. Blocked-eating and level-4 fullness notices remain routed through the same overlay. Runtime markers: [ChilaSeda_ViewpointHaloNotifications] and [ChilaSeda_ViewpointFoodFullHalo].
+
 ## Forage pickup prompt performance
 
-Version 2.0.220 refreshes the projected native forage pickup prompt every 100 ms instead of every 16 ms, avoiding a full scan and camera projection of forage icons at render rate. Pressing the pickup key still calculates the aimed pin immediately, so only the visual prompt can lag during camera movement by up to 100 ms.
+Version 2.0.245 refreshes the projected native forage pickup prompt every 100 ms instead of every 16 ms, avoiding a full scan and camera projection of forage icons at render rate. Pressing the pickup key still calculates the aimed pin immediately, so only the visual prompt can lag during camera movement by up to 100 ms.
+
+## Square minimap after live sandbox changes
+
+Version 2.0.244 keeps a bounded OnTick check until AllowMiniMap is enabled and the saved MiniMap.StartVisible preference requests the square minimap. It initializes the missing player UI once and leaves an existing hidden minimap alone. Marker: [ChilaSeda_ViewpointMinimapVisibility].
+
+## 2.0.247 - Separate fridge and freezer power
+
+On appliances with both `fridge` and `freezer` containers, the context menu exposes independent plug/unplug actions. Their power states are saved in the appliance ModData and transmitted with `transmitModData`; other appliances retain the vanilla action. The Java diagnostic logs each compartment power state once, bounded to 24 unique states. Marker: `[ChilaSeda_ViewpointFridgePower]`.
+
+
+## Square minimap after live sandbox changes
+
+Version 2.0.244 keeps a bounded OnTick check until AllowMiniMap is enabled and the saved MiniMap.StartVisible preference requests the square minimap. It initializes the missing player UI once and leaves an existing hidden minimap alone. Marker: [ChilaSeda_ViewpointMinimapVisibility].

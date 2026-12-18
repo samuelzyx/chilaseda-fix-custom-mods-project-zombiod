@@ -10,10 +10,13 @@ import zombie.inventory.InventoryItem;
 public final class MiragePhysicalWornEquippedPatch {
     private MiragePhysicalWornEquippedPatch() { }
 
-    @Patch.OnEnter(skipOn = true)
-    public static boolean countPhysicalClothingDuringMirageRender(
+    @Patch.OnExit
+    public static void preservePhysicalClothingClassification(
             @Patch.This IsoGameCharacter character,
-            @Patch.Argument(0) InventoryItem item) {
-        return MiragePhysicalWornWeightBridge.contains(character, item);
+            @Patch.Argument(0) InventoryItem item,
+            @Patch.Return(readOnly = false) boolean originalResult) {
+        if (!originalResult && MiragePhysicalWornWeightBridge.contains(character, item)) {
+            originalResult = true;
+        }
     }
 }

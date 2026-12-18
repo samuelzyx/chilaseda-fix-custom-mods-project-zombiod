@@ -24,8 +24,21 @@ local EDGE_GAP = 0.05
 
 local point = nil
 local driving = false
+local activeCursor = nil
+local activeTargetZ = 0
+local fallbackGhostTraceCount = 0
+local FALLBACK_GHOST_TRACE_LIMIT = 4
 local shown = {}
 local wrapped = {}
+local TRACE_BUILD_EVENT = true
+local buildTraceCount = 0
+local buildTraceLimit = 16
+local lastBuildTrace = nil
+local missingPlacementItemTraceCount = 0
+local missingPlacementItemTraceLimit = 4
+local constructionValidityTraceCount = 0
+local constructionValidityTraceLimit = 8
+local TRACE_CONSTRUCTION_VALIDITY = true
 
 
 local ghosts, items = {}, {}
@@ -72,6 +85,8 @@ end
 
 function ViewpointBuild.place(cursor, x, y, z, px, py)
     driving = true
+    activeCursor = cursor
+    activeTargetZ = z
     ghosts, items = {}, {}
     point = point or {}
     point.x, point.y = px, py
@@ -86,15 +101,125 @@ function ViewpointBuild.place(cursor, x, y, z, px, py)
 end
 
 
+function ViewpointBuild.refreshConstructionValidity(cursor, square)
+    if not cursor or type(cursor.isValid) ~= "function" or type(cursor.haveMaterial) ~= "function" then
+        return nil
+    end
+    local previous = cursor.canBeBuild == true
+    local targetSquare = square or cursor.square
+    local ok, valid = false, false
+    if targetSquare then
+        ok, valid = pcall(cursor.isValid, cursor, targetSquare, cursor.north)
+    end
+    cursor.canBeBuild = ok and valid == true
+    if TRACE_CONSTRUCTION_VALIDITY and previous and not cursor.canBeBuild
+            and constructionValidityTraceCount < constructionValidityTraceLimit then
+        constructionValidityTraceCount = constructionValidityTraceCount + 1
+        local reason = not targetSquare and "missing-square" or not ok and "isValid-error" or "isValid-false"
+        print("[ViewpointBuildB42.23] construction-validity previous=true current=false reason=" .. reason)
+    end
+    return cursor.canBeBuild
+end
+
+
+
+
+local function addMoveableGhostFallback(cursor)
+    if #ghosts > 0 or not cursor or cursor.Type ~= "ISMoveableCursor"
+            or not ISMoveableCursor or ISMoveableCursor.mode[cursor.player or 0] ~= "place" then
+        return false
+    end
+    local props = cursor.currentMoveProps
+    local sprite = (props and props.sprite) or cursor.objectSprite
+    if not sprite then return false end
+
+    local color = cursor.colorMod or (ISMoveableSpriteProps and ISMoveableSpriteProps.invalidColor)
+        or { r = 1, g = 0, b = 0 }
+    local yOffset = cursor.yOffset or 0
+    local okScale, tileScale = pcall(function() return Core.getTileScale() end)
+    if not okScale or type(tileScale) ~= "number" then tileScale = 1 end
+    local offsetY = yOffset * tileScale
+
+    local grid
+    local okGrid, gridResult = pcall(function() return sprite:getSpriteGrid() end)
+    if okGrid then grid = gridResult end
+    local width, height = 1, 1
+    local originX, originY = shown.x, shown.y
+    if grid then
+        local source = cursor.origMoveProps and cursor.origMoveProps.sprite or sprite
+        local sourceGrid = grid
+        if source and source ~= sprite then
+            local okSourceGrid, result = pcall(function() return source:getSpriteGrid() end)
+            if okSourceGrid and result then sourceGrid = result end
+        end
+        local okX, gridX = pcall(function() return sourceGrid:getSpriteGridPosX(source) end)
+        local okY, gridY = pcall(function() return sourceGrid:getSpriteGridPosY(source) end)
+        local okWidth, gridWidth = pcall(function() return grid:getWidth() end)
+        local okHeight, gridHeight = pcall(function() return grid:getHeight() end)
+        if okX and type(gridX) == "number" then originX = originX - gridX end
+        if okY and type(gridY) == "number" then originY = originY - gridY end
+        if okWidth and type(gridWidth) == "number" and gridWidth > 0 then width = gridWidth end
+        if okHeight and type(gridHeight) == "number" and gridHeight > 0 then height = gridHeight end
+    end
+
+    local added = 0
+    for x = 0, width - 1 do
+        for y = 0, height - 1 do
+            local part = sprite
+            if grid then
+                local okPart, gridPart = pcall(function() return grid:getSprite(x, y) end)
+                part = okPart and gridPart or nil
+            end
+            if part then
+                ghosts[#ghosts + 1] = { part, originX + x, originY + y, activeTargetZ,
+                    0, offsetY, color.r or 1, color.g or 0, color.b or 0, 0.8 }
+                added = added + 1
+            end
+        end
+    end
+    if added > 0 and fallbackGhostTraceCount < FALLBACK_GHOST_TRACE_LIMIT then
+        fallbackGhostTraceCount = fallbackGhostTraceCount + 1
+        print("[ViewpointBuildB42.23] fallback=moveable-sprite-ghost tiles=" .. tostring(added)
+            .. " sprite=" .. tostring(sprite:getName()))
+    end
+    return added > 0
+end
+
 
 
 function ViewpointBuild.done(cursor)
+    addMoveableGhostFallback(cursor)
     driving, point = false, nil
+    activeCursor = nil
     local sq = cursor.square
     if sq then shown.x, shown.y = sq:getX(), sq:getY() end
-    shown.valid = cursor.canBeBuild == true
+    local valid = cursor.canBeBuild
+    if cursor.Type == "ISPlace3DItemCursor" then
+        valid = false
+        if sq and type(cursor.isValid) == "function" then
+            local item = type(cursor.items) == "table" and cursor.items[1] or nil
+            if item ~= nil then
+                local ok, result = pcall(cursor.isValid, cursor, sq)
+                valid = ok and result == true
+            elseif TRACE_BUILD_EVENT and missingPlacementItemTraceCount < missingPlacementItemTraceLimit then
+                missingPlacementItemTraceCount = missingPlacementItemTraceCount + 1
+                print("[ViewpointBuildB42.23] validation=skipped reason=placement-item-missing")
+            end
+        end
+    end
+    shown.valid = valid == true
     shown.edge = standsOn(cursor)
     shown.ghosts, shown.items = ghosts, items
+    if TRACE_BUILD_EVENT and buildTraceCount < buildTraceLimit then
+        local state = tostring(cursor.Type) .. " square=" .. tostring(shown.x) .. "," .. tostring(shown.y)
+            .. " valid=" .. tostring(shown.valid) .. " ghosts=" .. tostring(#ghosts)
+            .. " items=" .. tostring(#items)
+        if state ~= lastBuildTrace then
+            lastBuildTrace = state
+            buildTraceCount = buildTraceCount + 1
+            print("[ViewpointBuildB42.23] preview " .. state)
+        end
+    end
     return shown
 end
 
@@ -102,6 +227,7 @@ end
 
 function ViewpointBuild.none(cursor)
     driving, point = false, nil
+    activeCursor = nil
     cursor.canBeBuild = false
     cursor.build = false
 end
@@ -158,6 +284,13 @@ local function wrap(name, make)
     local w = make(f)
     wrapped[name] = w
     _G[name] = w
+end
+
+
+local function moveablePlacementIndicatorActive()
+    local cursor = activeCursor
+    return driving and cursor ~= nil and cursor.Type == "ISMoveableCursor"
+        and ISMoveableCursor and ISMoveableCursor.mode[cursor.player or 0] == "place"
 end
 
 
@@ -222,12 +355,20 @@ end
 local function driveOnly(cursor, isRender, x, y, z, square)
     if viewOn() and not driving then return end
     if getCell():getDrag(cursor.player or 0) ~= cursor then return end
+    if TRACE_BUILD_EVENT and buildTraceCount < buildTraceLimit then
+        buildTraceCount = buildTraceCount + 1
+        print("[ViewpointBuildB42.23] callback cursor=" .. tostring(cursor.Type)
+            .. " target=" .. tostring(x) .. "," .. tostring(y) .. "," .. tostring(z)
+            .. " render=" .. tostring(isRender))
+    end
+    if not isRender then ViewpointBuild.refreshConstructionValidity(cursor, square) end
     DoTileBuilding(cursor, isRender, x, y, z, square)
 end
 
 local function driveOnlyJoypad(cursor, isRender, x, y, z)
     if viewOn() and not driving then return end
     if getCell():getDrag(cursor.player or 0) ~= cursor then return end
+    if not isRender then ViewpointBuild.refreshConstructionValidity(cursor, cursor.square) end
     DoTileBuildingJoyPad(cursor, isRender, x, y, z)
 end
 
@@ -239,12 +380,15 @@ local function bindBuildEvent(event, original, replacement)
     return true
 end
 
-local TRACE_BUILD_EVENT = true
-
 local function start()
     local held = holdGhosts()
     for _, name in ipairs(QUIET) do
-        wrap(name, function(f) return function(...) if viewOn() then return end return f(...) end end)
+        wrap(name, function(f)
+            return function(...)
+                if viewOn() and not moveablePlacementIndicatorActive() then return end
+                return f(...)
+            end
+        end)
     end
     wrap("Render3DItem", itemPreview)
     infoWindowAside()
@@ -254,14 +398,38 @@ local function start()
     wrap("screenToIsoX", function(f) return function(...) if point then return point.x end return f(...) end end)
     wrap("screenToIsoY", function(f) return function(...) if point then return point.y end return f(...) end end)
     local legacyEvent = Events.OnDoTileBuilding2
+    local legacyCreated = false
+    if not legacyEvent and LuaEventManager and type(LuaEventManager.AddEvent) == "function" then
+        local ok, result = pcall(LuaEventManager.AddEvent, "OnDoTileBuilding2")
+        if ok then
+            legacyEvent = Events.OnDoTileBuilding2 or result
+            legacyCreated = legacyEvent ~= nil
+        else
+            print("[ViewpointBuildB42.23] legacy-event-create failed=" .. tostring(result))
+        end
+    end
     if legacyEvent then
-        bindBuildEvent(legacyEvent, DoTileBuilding, driveOnly)
-        if TRACE_BUILD_EVENT then print("[ViewpointBuildB42.23] event-route=legacy") end
+        local splitEvents = Events.OnDoTileBuilding_Keyboard ~= nil or Events.OnDoTileBuilding_Joypad ~= nil
+        if splitEvents then
+            legacyEvent.Remove(DoTileBuilding)
+            legacyEvent.Remove(driveOnly)
+            legacyEvent.Add(driveOnly)
+            if TRACE_BUILD_EVENT then
+                print("[ViewpointBuildB42.23] event-route=legacy-bridge created=" .. tostring(legacyCreated)
+                    .. " split-handlers=preserved")
+            end
+        else
+            bindBuildEvent(legacyEvent, DoTileBuilding, driveOnly)
+            if TRACE_BUILD_EVENT then
+                print("[ViewpointBuildB42.23] event-route=legacy created=" .. tostring(legacyCreated))
+            end
+        end
     else
-        local keyboardReady = bindBuildEvent(Events.OnDoTileBuilding_Keyboard, DoTileBuilding, driveOnly)
-        local joypadReady = bindBuildEvent(Events.OnDoTileBuilding_Joypad, DoTileBuildingJoyPad, driveOnlyJoypad)
+        local keyboardReady = Events.OnDoTileBuilding_Keyboard ~= nil
+        local joypadReady = Events.OnDoTileBuilding_Joypad ~= nil
         if TRACE_BUILD_EVENT then
-            print("[ViewpointBuildB42.23] event-route=split keyboard=" .. tostring(keyboardReady) .. " joypad=" .. tostring(joypadReady))
+            print("[ViewpointBuildB42.23] event-route=unavailable legacy=false keyboard="
+                .. tostring(keyboardReady) .. " joypad=" .. tostring(joypadReady))
         end
     end
     print("[Viewpoint] building in the view: the game's cursors driven by the crosshair"

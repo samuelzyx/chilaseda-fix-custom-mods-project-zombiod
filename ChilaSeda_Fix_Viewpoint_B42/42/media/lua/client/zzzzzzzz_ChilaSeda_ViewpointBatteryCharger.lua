@@ -38,10 +38,39 @@ local function chargerOnSquare(square)
     return nil
 end
 
+local function chargerInVisibleFootprint(square)
+    if square == nil then return nil end
+    local okCell, cell = pcall(function() return square:getCell() end)
+    if not okCell or not cell then return nil end
+    local okX, originX = pcall(function() return square:getX() end)
+    local okY, originY = pcall(function() return square:getY() end)
+    local okZ, z = pcall(function() return square:getZ() end)
+    if not okX or not okY or not okZ then return nil end
+    local best, bestDistance
+    -- Viewpoint's reticle can land on a neighboring floor tile covered by a
+    -- tall object model even when the charger itself occupies one grid square.
+    for dx = -1, 1 do
+        for dy = -1, 1 do
+            local candidateSquare = cell:getGridSquare(originX + dx, originY + dy, z)
+            local candidate = chargerOnSquare(candidateSquare)
+            if candidate then
+                local distance = dx * dx + dy * dy
+                if not bestDistance or distance < bestDistance then
+                    best, bestDistance = candidate, distance
+                end
+            end
+        end
+    end
+    return best
+end
+
 local function findCharger(object)
     if isCharger(object) then return object, "direct" end
-    local charger = chargerOnSquare(objectSquare(object))
+    local square = objectSquare(object)
+    local charger = chargerOnSquare(square)
     if charger then return charger, "same-square" end
+    charger = chargerInVisibleFootprint(square)
+    if charger then return charger, "model-footprint" end
     return nil, "unchanged"
 end
 

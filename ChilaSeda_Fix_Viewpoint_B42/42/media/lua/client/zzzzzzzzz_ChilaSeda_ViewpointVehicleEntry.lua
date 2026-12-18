@@ -139,12 +139,88 @@ local function syncResult(result, actions, previousActions, previousResult)
     end
 end
 
+local function radialEntries(player, vehicle)
+    local list = {}
+    local standIn = {
+        addSlice = function(_, text, texture, fn, ...)
+            list[#list + 1] = {
+                name = text,
+                fn = fn,
+                args = { ... },
+                n = select("#", ...),
+                enabled = fn ~= nil,
+                icon = texture,
+            }
+        end,
+        isEmpty = function() return true end,
+        isReallyVisible = function() return #list > 0 end,
+    }
+    setmetatable(standIn, { __index = function() return function() end end })
+
+    local radialOf = getPlayerRadialMenu
+    local vehiclePick = ISVehicleMenu.getVehicleToInteractWith
+    getPlayerRadialMenu = function() return standIn end
+    ISVehicleMenu.getVehicleToInteractWith = function() return vehicle end
+    local ok, err = pcall(ISVehicleMenu.showRadialMenuOutside, player)
+    getPlayerRadialMenu = radialOf
+    ISVehicleMenu.getVehicleToInteractWith = vehiclePick
+    if not ok then
+        trace("event=radial-fallback result=error detail=" .. tostring(err))
+        return {}
+    end
+    return list
+end
+
+local function finishVehicleMenu(list, vehicle)
+    local ordered = ViewpointInteractOrder.sort(list)
+    ViewpointInteract.actions = ordered
+    local labels, enabled, deliberate, tips, icons = {}, {}, {}, {}, {}
+    for i, action in ipairs(ordered) do
+        labels[i] = action.name
+        enabled[i] = action.enabled
+        deliberate[i] = action.deliberate == true
+        tips[i] = nil
+        icons[i] = ViewpointInteractIcons.of(action, vehicle)
+    end
+    return {
+        title = ISVehicleMenu.getVehicleDisplayName(vehicle),
+        labels = labels,
+        enabled = enabled,
+        deliberate = deliberate,
+        tips = tips,
+        icons = icons,
+        seen = #list,
+    }
+end
+
+local function radialOnlyHarvest(player, vehicle)
+    local actions = {}
+    local rank = ViewpointInteractOrder.vehicleRanks()
+    for _, action in ipairs(radialEntries(player, vehicle)) do
+        action.first = false
+        action.rank = action.fn and rank[action.fn]
+        if action.fn ~= ISVehicleMenu.onShowSeatUI then
+            actions[#actions + 1] = action
+        end
+    end
+    ViewpointInteract.target = nil
+    return finishVehicleMenu(actions, vehicle)
+end
+
 local function install()
     if hooked or not (ViewpointInteract and ViewpointInteract.harvestVehicle
             and ViewpointInteractOrder and ISVehicleMenu) then return false end
     local original = ViewpointInteract.harvestVehicle
     ViewpointInteract.harvestVehicle = function(player, vehicle, ...)
-        local result = original(player, vehicle, ...)
+        local usableOk, usablePart = call(vehicle, "getUseablePart", player)
+        local bestSeatAvailable = vehicle and type(vehicle.getBestSeat) == "function"
+        local result
+        if usableOk and usablePart == nil and not bestSeatAvailable then
+            trace("event=harvest fallback=radial-only reason=missing-getBestSeat")
+            result = radialOnlyHarvest(player, vehicle)
+        else
+            result = original(player, vehicle, ...)
+        end
         local actions = ViewpointInteract.actions
         if type(actions) ~= "table" then return result end
         local previousActions = {}

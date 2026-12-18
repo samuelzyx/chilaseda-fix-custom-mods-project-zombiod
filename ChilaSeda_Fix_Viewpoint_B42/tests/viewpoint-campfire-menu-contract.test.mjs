@@ -22,6 +22,7 @@ const campingSource = fs.readFileSync(
   path.join(gameRoot, "media/lua/shared/Camping/ISCampingMenu.lua"),
   "utf8",
 );
+const moveableSource = fs.readFileSync(path.join(gameRoot, "media/scripts/generated/items/moveable.txt"), "utf8");
 const bbqSource = fs.readFileSync(path.join(gameRoot, "media/lua/client/ISUI/ISBBQMenu.lua"), "utf8");
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
@@ -47,9 +48,17 @@ test("Viewpoint routes campfire, fireplace and BBQ menus through native fire bui
   assert.match(lua, /MAX_TRACE_LINES = 32/);
   assert.match(lua, /menu-order result=updated/);
   assert.match(lua, /optionNameForItem\(option\)/);
+  assert.ok(lua.includes("WOOD_FUEL_TYPES"));
+  assert.ok(lua.includes("Base.Splinters"));
+  assert.ok(lua.includes("Base.Twigs"));
+  assert.ok(lua.includes('local prefix = "Tomar"'));
+  assert.ok(lua.includes('return prefix .. ": " .. tostring(name)'));
+  assert.ok(moveableSource.includes("item TentBlue"));
+  assert.ok(moveableSource.includes("WorldObjectSprite = camping_04_32"));
   assert.match(lua, /option\.name ~= shortName then option\.name = shortName/);
   assert.match(lua, /local isFuelRoot = string\.find\(group, "combustible"/);
-  assert.match(lua, /table\.sort\(entries, function\(a, b\) return a\.weight > b\.weight end\)/);
+  assert.ok(lua.includes("if a.wood ~= b.wood then return a.wood"));
+  assert.ok(lua.includes("if a.weight ~= b.weight then return a.weight > b.weight"));
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-campfire-menu-"));
@@ -103,8 +112,8 @@ function unsupportedFire:getSquare() return unsupportedSquare end
 function unsupportedFire:getTileName() return "Unsupported fire" end
 function unsupportedFire:isFireInteractionObject() return true end
 function unsupportedFire:getFuelAmount() error("fuel getter unavailable") end
-local submenu, bbqSubmenu = { numOptions = 7, options = {}, submenus = {} }, { numOptions = 2, options = {}, submenus = {} }
-local fuelSubmenu = { numOptions = 3, options = {} }
+local submenu, bbqSubmenu = { numOptions = 8, options = {}, submenus = {} }, { numOptions = 2, options = {}, submenus = {} }
+local fuelSubmenu = { numOptions = 6, options = {} }
 local bbqFuelSubmenu = { numOptions = 2, options = {} }
 local lightingSubmenu = { numOptions = 2, options = {} }
 function submenu:getSubMenu(index) return self.submenus[index] end
@@ -113,12 +122,34 @@ local fireCallbacks = {}
 local lightItem = { name = "Papel" }
 function lightItem:getName() return self.name end
 local lightOption = { itemForTexture = lightItem }
-local heavyFuel = { name = "Tronco", weight = 6 }
+local heavyFuel = { name = "Tronco", weight = 6, type = "Log" }
 function heavyFuel:getName() return self.name end
 function heavyFuel:getActualWeight() return self.weight end
-local lightFuel = { name = "Rama", weight = 2 }
+function heavyFuel:getFullType() return "Base." .. self.type end
+function heavyFuel:getType() return self.type end
+local lightFuel = { name = "Rama", weight = 2, type = "TreeBranch" }
 function lightFuel:getName() return self.name end
 function lightFuel:getActualWeight() return self.weight end
+function lightFuel:getFullType() return "Base." .. self.type end
+function lightFuel:getType() return self.type end
+local splintersFuel = { name = "Astillas de madera", weight = 1.5, type = "Splinters" }
+function splintersFuel:getName() return self.name end
+function splintersFuel:getActualWeight() return self.weight end
+function splintersFuel:getFullType() return "Base." .. self.type end
+function splintersFuel:getType() return self.type end
+local twigsFuel = { name = "Ramitas", weight = 0.25, type = "Twigs" }
+function twigsFuel:getName() return self.name end
+function twigsFuel:getActualWeight() return self.weight end
+function twigsFuel:getFullType() return "Base." .. self.type end
+function twigsFuel:getType() return self.type end
+local heavyPaperFuel = { name = "Papel", weight = 10, type = "Paper" }
+function heavyPaperFuel:getName() return self.name end
+function heavyPaperFuel:getActualWeight() return self.weight end
+function heavyPaperFuel:getFullType() return "Base." .. self.type end
+function heavyPaperFuel:getType() return self.type end
+local takeableItem = { name = "Agua contaminada (Olla)" }
+function takeableItem:getName() return self.name end
+local takeableOption = { name = "Agua contaminada (Olla)", itemForTexture = takeableItem }
 local function newMenu()
     local menu = { numOptions = 1, options = {}, submenus = {} }
     function menu:getSubMenu(index) return self.submenus[index] end
@@ -153,6 +184,10 @@ local function addVanillaOptions(playerNum, context, objects, test)
     submenu.submenus[1] = fuelSubmenu
     fuelSubmenu.options[1] = { name = "Rama", itemForTexture = lightFuel, onSelect = ISCampingMenu.onAddFuel }
     fuelSubmenu.options[2] = { name = "Tronco", itemForTexture = heavyFuel, onSelect = ISCampingMenu.onAddFuel }
+    fuelSubmenu.options[3] = { name = "Astillas de madera", itemForTexture = splintersFuel, onSelect = ISCampingMenu.onAddFuel }
+    fuelSubmenu.options[4] = { name = "Ramitas", itemForTexture = twigsFuel, onSelect = ISCampingMenu.onAddFuel }
+    fuelSubmenu.options[5] = { name = "Papel", itemForTexture = heavyPaperFuel, onSelect = ISCampingMenu.onAddFuel }
+    submenu.options[7] = takeableOption
     lightingSubmenu.options[1] = { name = "Encender fuego: Papel + Cerillas", itemForTexture = lightItem,
         onSelect = ISCampingMenu.onLightFromKindle }
     return true
@@ -161,8 +196,12 @@ ISCampingMenu = {
     onDisplayInfo = function() end,
     onPutOutCampfire = function() end,
     onRemoveCampfire = function() end,
+    onLightFromPetrol = function() end,
+    onLightFromLiterature = function() end,
     onLightFromKindle = function() end,
     onAddFuel = function() end,
+    onAddMultipleFuel = function() end,
+    onAddAllFuel = function() end,
     timeString = function(minutes) return tostring(minutes) .. " min" end,
     doCampingMenu = addVanillaOptions,
 }
@@ -186,7 +225,10 @@ CCampfireSystem = { instance = { getLuaObjectOnSquare = function(self, value)
     if value == square then return campfire end
     return nil
 end } }
-getText = function(key, value) return "ES:" .. key .. (value and (" " .. tostring(value)) or "") end
+getText = function(key, value)
+    if key == "IGUI_invpage_Loot_all" then return "Tomar todo" end
+    return "ES:" .. key .. (value and (" " .. tostring(value)) or "")
+end
 ISToolTip = {}
 function ISToolTip:new()
     local tip = {}
@@ -228,13 +270,17 @@ assert(submenu.options[5].name == "Encender" and lightingSubmenu.options[1].name
     "lighting labels should split the short verb group from the item represented by its icon")
 assert(submenu.options[5].name .. ": " .. lightingSubmenu.options[1].name == "Encender: Papel",
     "the flattened Viewpoint lighting action should use the concise fire-action format")
-assert(fuelSubmenu.options[1].itemForTexture == heavyFuel and fuelSubmenu.options[2].itemForTexture == lightFuel,
-    "fuel choices must be sorted by descending actual weight")
+assert(fuelSubmenu.options[1].itemForTexture == heavyFuel and fuelSubmenu.options[2].itemForTexture == lightFuel
+    and fuelSubmenu.options[3].itemForTexture == splintersFuel and fuelSubmenu.options[4].itemForTexture == twigsFuel
+    and fuelSubmenu.options[5].itemForTexture == heavyPaperFuel,
+    "wood fuels must lead by descending weight, then non-wood fuels by descending weight")
 assert(submenu.options[6].name == "AÃ±adir", "the fuel group should contribute only a short verb to Viewpoint")
 assert(submenu.options[6].name .. ": " .. fuelSubmenu.options[1].name == "AÃ±adir: Tronco",
     "the submenu label composition should be tested from the short group and item")
 assert(fuelSubmenu.options[1].name == "Tronco" and fuelSubmenu.options[2].name == "Rama",
     "fuel actions should contribute only the material name; Viewpoint supplies the verb")
+assert(takeableOption.name == "Tomar: Agua contaminada (Olla)",
+    "item-only rows in the fire context menu must be labeled as take actions: " .. tostring(takeableOption.name))
 
 ViewpointInteract.build(0, { fireObject }, square)
 assert(campfireCalls == 1, "an existing native fire submenu must not be duplicated")

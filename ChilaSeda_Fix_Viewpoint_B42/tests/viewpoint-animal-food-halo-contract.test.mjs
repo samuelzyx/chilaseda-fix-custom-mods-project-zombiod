@@ -63,6 +63,7 @@ end
 getSpecificPlayer = function(playerNum) if playerNum == 0 then return localPlayer end end
 getText = function(key)
   if key == "Moodles_FoodEaten_lvl4" then return "Lleno a reventar" end
+  if key == "Tooltip_CantEatMore" then return "Estas demasiado lleno para comer." end
   return key
 end
 TestNotices = {}
@@ -76,6 +77,12 @@ ISPickupAnimal = {
   complete = function(self)
     self.vanillaCalls = (self.vanillaCalls or 0) + 1
     return self.result, "vanilla-tail"
+  end,
+}
+ISEatFoodAction = {
+  isValidStart = function(self)
+    self.vanillaCalls = (self.vanillaCalls or 0) + 1
+    return self.character:getMoodles():getMoodleLevel(MoodleType.FOOD_EATEN) < 3
   end,
 }
 `;
@@ -142,6 +149,24 @@ function remoteFood:getMoodles()
 end
 updatePlayer(remoteFood)
 assert(#TestNotices == 3, "non-local moodle transitions must be ignored")
+local eatAction = { character = localPlayer }
+localPlayer.foodLevel = 2
+assert(ISEatFoodAction.isValidStart(eatAction) == true, "valid eating must preserve vanilla's start result")
+assert(#TestNotices == 3, "an allowed eating action must not create a fullness notice")
+localPlayer.foodLevel = 3
+assert(ISEatFoodAction.isValidStart(eatAction) == false, "blocked eating must preserve vanilla's rejection")
+assert(#TestNotices == 4 and TestNotices[4].text == "Estas demasiado lleno para comer.",
+  "a rejected local eating action must be routed to Halo Notes with the vanilla tooltip text")
+assert(TestNotices[4].source == "Nutrition.CannotEatMore", "blocked eating note must identify its trigger")
+ISEatFoodAction.isValidStart(eatAction)
+assert(#TestNotices == 4, "revalidating the same blocked timed action must not duplicate the note")
+localPlayer.foodLevel = 4
+local secondBlockedAction = { character = localPlayer }
+ISEatFoodAction.isValidStart(secondBlockedAction)
+assert(#TestNotices == 5, "a distinct blocked eating attempt may show its own note")
+local remoteEatAction = { character = remoteFood }
+assert(ISEatFoodAction.isValidStart(remoteEatAction) == false, "remote full characters stay blocked by vanilla")
+assert(#TestNotices == 5, "remote blocked eating must not create a local note")
 assert(table.concat(TestLog, "\n"):find("event=pickup result=shown source=ISPickupAnimal.complete", 1, true), "trace must confirm successful pickup")
 assert(table.concat(TestLog, "\n"):find("event=fullness result=shown level=4", 1, true), "trace must confirm level 4 transition")
 

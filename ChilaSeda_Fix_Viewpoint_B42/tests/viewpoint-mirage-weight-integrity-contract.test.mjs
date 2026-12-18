@@ -23,6 +23,10 @@ test("Mirage render bridge preserves physical weight without mutating clothing",
   assert.match(lua, /player\.isEquippedClothing/);
   assert.match(lua, /activeIdentityBridges/);
   assert.match(lua, /core\.endAppearanceRenderBridges = function/);
+  assert.match(lua, /weightDiagnosticLines >= 4/);
+  assert.match(lua, /event=normalization result=fallback identity=/);
+  assert.match(lua, /identity-equipped-probe-rejected/);
+  assert.match(lua, /weight-adjustment-rejected/);
   assert.doesNotMatch(lua, /wardrobeTrace|traceWardrobe|ChilaSeda_MirageWardrobeTrace/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
@@ -41,16 +45,23 @@ test("Mirage render bridge preserves physical weight without mutating clothing",
     { encoding: "utf8" },
   );
   assert.match(characterApis, /public boolean isEquippedClothing\(zombie\.inventory\.InventoryItem\);/);
+  assert.match(inventoryApis, /public int getID\(\);/);
   const bridgeSource = fs.readFileSync(
     path.join(modRoot, "Source/chilaseda/viewpointhalo/MiragePhysicalWornWeightBridge.java"),
     "utf8",
   );
   assert.match(bridgeSource, /IdentityHashMap/);
+  assert.match(bridgeSource, /TEMPORARY_PHYSICAL_WORN_IDS/);
+  assert.match(bridgeSource, /TEMPORARY_UNASSIGNED_PHYSICAL_WORN/);
+  assert.match(bridgeSource, /item\.getID\(\)/);
   const patchSource = fs.readFileSync(
     path.join(modRoot, "Source/chilaseda/viewpointhalo/MiragePhysicalWornEquippedPatch.java"),
     "utf8",
   );
   assert.match(patchSource, /methodName = "isEquippedClothing", warmUp = true/);
+  assert.match(patchSource, /@Patch\.OnExit/);
+  assert.match(patchSource, /@Patch\.Return\(readOnly = false\) boolean originalResult/);
+  assert.match(patchSource, /if \(!originalResult && MiragePhysicalWornWeightBridge\.contains\(character, item\)\)/);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-mirage-weight-integrity-"));
   try {
     const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");
@@ -82,7 +93,7 @@ test("Mirage render bridge preserves physical weight without mutating clothing",
       ["-classpath", tempDir, "-p", "-c", "chilaseda.viewpointhalo.MiragePhysicalWornEquippedPatch"],
       { encoding: "utf8" },
     );
-    assert.match(patchBytecode, /countPhysicalClothingDuringMirageRender/);
+    assert.match(patchBytecode, /preservePhysicalClothingClassification/);
     assert.match(patchBytecode, /MiragePhysicalWornWeightBridge\.contains/);
 
     const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
@@ -113,9 +124,13 @@ local function makeWorn(items)
     function worn:getItemByIndex(index) return self.items[index + 1].item end
     return worn
 end
+local weightTraceLogs = {}
+print = function(message) table.insert(weightTraceLogs, tostring(message)) end
+ChilaSedaViewpointMirageTraceEnabled = true
 require = function() return true end
 local physical = { actual = 7, contents = 0 }
 local hookAvailable = true
+function physical:getID() return 17 end
 function physical:getActualWeight() return self.actual end
 function physical:getEquippedWeight() return (self.actual + self.contents) * 0.1 end
 function physical:getContentsWeight() return self.contents end
@@ -129,7 +144,8 @@ local wornReads = 0
 function player:getWornItems() wornReads = wornReads + 1; return self.worn end
 function player:isEquippedClothing(item)
     local registered = ChilaSedaViewpointMiragePhysicalWornJ.active[self]
-    if hookAvailable and registered and registered[item] then return true end
+    local proxyItem = { getID = function() return item:getID() end }
+    if hookAvailable and registered and registered[proxyItem:getID()] then return true end
     for _, record in ipairs(self.worn.items) do if record.item == item then return true end end
     return false
 end
@@ -147,11 +163,15 @@ end
 function ChilaSedaViewpointMiragePhysicalWornJ.add(currentPlayer, item)
     local set = ChilaSedaViewpointMiragePhysicalWornJ.active[currentPlayer]
     if not set then return false end
-    set[item] = true
+    set[item:getID()] = true
     return true
 end
 function ChilaSedaViewpointMiragePhysicalWornJ.clear(currentPlayer)
     ChilaSedaViewpointMiragePhysicalWornJ.active[currentPlayer] = nil
+end
+function ChilaSedaViewpointMiragePhysicalWornJ.contains(currentPlayer, item)
+    local registered = ChilaSedaViewpointMiragePhysicalWornJ.active[currentPlayer]
+    return registered ~= nil and registered[item:getID()] == true
 end
 ViewpointInvData = { load = function(section, currentPlayer)
     if section.main then return currentPlayer:getInventoryWeight(), currentPlayer:getMaxWeight() end
@@ -212,6 +232,20 @@ assert(math.abs(player:getInventoryWeight() - baseline) < 0.0001,
 MirageWardrobeCore.endAppearanceRenderBridges()
 assert(physical.actual == 7 and worn.items[1].item == physical,
     "the fallback must restore the exact original weight after rendering")
+local originalSetActualWeight = physical.setActualWeight
+physical.setActualWeight = function() error("fixture-weight-write-failed") end
+local failed, failureReason = MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(failed == false and failureReason == "physical-worn-weight-normalization-failed",
+    "an unavailable identity hook and failed weight fallback must reject normalization")
+assert(#weightTraceLogs == 1
+        and string.find(weightTraceLogs[1], "identity=identity-equipped-probe-rejected", 1, true)
+        and string.find(weightTraceLogs[1], "direct-contains=true", 1, true)
+        and string.find(weightTraceLogs[1], "weight=weight-adjustment-rejected", 1, true),
+    "the bounded diagnostic must show that identity lookup worked while the equipped probe failed")
+local failedAgain = MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(failedAgain == false and #weightTraceLogs == 1,
+    "repeated frame failures must be deduplicated instead of adding trace overhead")
+physical.setActualWeight = originalSetActualWeight
 print("Mirage weight-integrity Kahlua contract passed")
 `;
     const fixturePath = path.join(tempDir, "ViewpointMirageWeightIntegrityFixture.lua");

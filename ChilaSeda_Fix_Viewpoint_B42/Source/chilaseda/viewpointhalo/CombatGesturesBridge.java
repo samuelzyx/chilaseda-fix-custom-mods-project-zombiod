@@ -116,6 +116,9 @@ public final class CombatGesturesBridge {
             if (weaponType == WeaponType.UNARMED) return new String[] { "STOMP", "MELEE_TO_FLOOR" };
             return new String[] { "MELEE_TO_FLOOR", "STOMP", "MELEE_STAB_TO_FLOOR" };
         }
+        // Spears expose only DEFAULT in vanilla. Replacing that choice with a
+        // generic gesture attack can animate a swing without spear hit logic.
+        if (weaponType == WeaponType.SPEAR) return new String[] { "DEFAULT" };
         if ("overhead".equals(kind)) return new String[] { "OVERHEAD", "DEFAULT" };
         if ("backhand".equals(kind)) return new String[] { "UPPERCUT", "DEFAULT" };
         return new String[] { "MELEE_SWING" };

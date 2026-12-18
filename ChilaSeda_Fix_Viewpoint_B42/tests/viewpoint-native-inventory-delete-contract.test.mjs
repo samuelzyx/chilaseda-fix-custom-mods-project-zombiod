@@ -38,7 +38,7 @@ const contextMenuOptions = fs.readFileSync(
 );
 
 test("Viewpoint 0.1.7 exposes the verified footer, click, and controller hit paths", () => {
-  assert.match(viewpointModInfo, /^modversion=0\.1\.7$/m);
+  assert.match(viewpointModInfo, /^modversion=0\.1\.7\.2$/m);
   assert.match(viewpointGrid, /function G:footer\(ui, view, chosen, y\)/);
   assert.match(viewpointGrid, /IGUI_invpage_Loot_all/);
   assert.match(viewpointGrid, /kind = "takeAll"/);

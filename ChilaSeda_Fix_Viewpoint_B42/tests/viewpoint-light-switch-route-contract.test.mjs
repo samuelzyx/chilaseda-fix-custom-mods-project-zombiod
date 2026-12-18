@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -163,7 +163,7 @@ function compileAndRunKahlua() {
 
 test("Viewpoint switch routing avoids sending the player to an inaccessible object square", () => {
   assert.match(viewpointInfo, /^id=Viewpoint$/m);
-  assert.match(viewpointInfo, /^modversion=0\.1\.7$/m);
+  assert.match(viewpointInfo, /^modversion=0\.1\.7\.2$/m);
   assert.match(viewpointLua, /fn = W\.onToggleLight/);
   assert.match(nativeMenu, /AdjacentFreeTileFinder\.FindEdge\(light:getSquare\(\), dir, playerObj, true\)/);
   assert.match(

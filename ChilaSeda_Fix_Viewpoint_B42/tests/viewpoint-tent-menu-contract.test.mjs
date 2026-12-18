@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -19,6 +19,7 @@ const tentSource = fs.readFileSync(
   path.join(gameRoot, "media/lua/server/Camping/camping_tent.lua"),
   "utf8",
 );
+const blueTentSource = fs.readFileSync(path.join(gameRoot, "media/scripts/generated/items/moveable.txt"), "utf8");
 const viewpointModInfo = fs.readFileSync(
   "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/common/mod.info",
   "utf8",
@@ -32,7 +33,7 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Viewpoint passes the complete vanilla tent grid into its native menu builder", () => {
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
-  assert.match(viewpointModInfo, /^modversion=0\.1\.7$/m);
+  assert.match(viewpointModInfo, /^modversion=0\.1\.7\.2$/m);
   assert.match(readme, /Rest, Sleep and Pick Up Tent actions/);
   assert.match(lua, /local function includeTentGridObjects\(worldobjects\)/);
   assert.match(lua, /campingApi\.isTentObject/);
@@ -44,6 +45,9 @@ test("Viewpoint passes the complete vanilla tent grid into its native menu build
 
   assert.match(tentSource, /function camping\.isTentObject\(object\)/);
   assert.match(tentSource, /function camping\.getTentObjects\(tent\)/);
+  assert.ok(blueTentSource.includes("item TentBlue"));
+  assert.ok(blueTentSource.includes("WorldObjectSprite = camping_04_32"));
+  assert.ok(lua.includes("camping_04_32 = true"));
   const clientGuard = tentSource.indexOf("if isClient() then return end");
   assert.ok(clientGuard > tentSource.indexOf("function camping.isTentObject(object)"));
   assert.ok(clientGuard > tentSource.indexOf("function camping.getTentObjects(tent)"));
@@ -72,10 +76,16 @@ test("Viewpoint passes the complete vanilla tent grid into its native menu build
 local logs = {}
 print = function(message) table.insert(logs, tostring(message)) end
 local front, back, ordinary, water = {}, {}, {}, {}
+local blueTent = {}
+local blueSprite = { getName = function() return "camping_04_32" end }
+function blueTent:getSprite() return blueSprite end
 local activeObjects = nil
 local function vanillaMenu(objects)
     local complete = #objects == 2 and objects[1] == front and objects[2] == back
     if complete then return { title = "TIENDA", options = { "Descansar", "Dormir", "Recoger tienda" } } end
+    if #objects == 1 and objects[1] == blueTent then
+        return { title = "TIENDA AZUL", options = { "Descansar", "Dormir", "Desmontar" } }
+    end
     for _, object in ipairs(objects) do
         if object == water then return { title = "FUENTE NATURAL DE AGUA", options = { "Beber", "Cavar fosos" } } end
     end
@@ -91,6 +101,7 @@ ViewpointInteract = {
 camping = {
     isTentObject = function(object) return object == front or object == back end,
     getTentObjects = function(object)
+        if object == blueTent then return { blueTent } end
         assert(object == front or object == back)
         return { front, back }
     end,
@@ -109,6 +120,19 @@ assert(string.find(table.concat(logs, "\n"), "native-menu result=isolated parts=
 local complete = { front, back }
 ViewpointInteract.build(0, complete, "square")
 assert(#complete == 2, "an already complete tent group must not duplicate its object")
+
+local blueObjects = { blueTent, water }
+local blueOk, blueMenu = ViewpointInteract.build(0, blueObjects, "square")
+assert(blueOk and blueMenu.title == "TIENDA AZUL",
+    "the single-sprite vanilla Blue Tent must reach Viewpoint's vanilla interaction builder")
+assert(#blueObjects == 1 and blueObjects[1] == blueTent,
+    "the Blue Tent must be isolated from overlapping water and ground objects")
+assert(blueMenu.options[1] == "Descansar" and blueMenu.options[2] == "Dormir"
+    and blueMenu.options[3] == "Desmontar",
+    "Viewpoint must retain the Blue Tent's vanilla actions")
+assert(string.find(table.concat(logs, "\n"),
+    "native-menu result=isolated parts=1;excluded=1", 1, true),
+    "the Blue Tent recognition must be confirmed by the bounded trace")
 
 camping = { isTentObject = function() return false end, getTentObjects = function() return {} end }
 local unrelated = { ordinary }

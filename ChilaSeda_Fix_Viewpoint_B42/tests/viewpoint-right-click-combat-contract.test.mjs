@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -20,7 +20,7 @@ test("right-click combat fallback compiles and preserves the native input contra
   for (const dependency of [gameJar, zombieBuddyJar, viewpointJar]) {
     assert.ok(fs.existsSync(dependency), `required runtime archive not found: ${dependency}`);
   }
-  assert.match(fs.readFileSync(path.join(viewpointRoot, "common/mod.info"), "utf8"), /^modversion=0\.1\.7$/m);
+  assert.match(fs.readFileSync(path.join(viewpointRoot, "common/mod.info"), "utf8"), /^modversion=0\.1\.7\.2$/m);
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-right-click-"));
   try {

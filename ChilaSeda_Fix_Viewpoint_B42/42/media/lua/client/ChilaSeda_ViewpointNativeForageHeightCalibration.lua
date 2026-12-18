@@ -23,7 +23,9 @@ local headerIconLoaded = false
 
 local anchors = {}
 local globalVisualZoom = { pin = 1, circle = 1, icon = 1 }
+local globalGroundArrowOffset = 0
 local previewAnchor = nil
+local previewGroundArrowOffset = nil
 local loaded = false
 local window = nil
 local windowPosition = nil
@@ -86,8 +88,12 @@ local function loadConfig()
 
     anchors = {}
     globalVisualZoom = { pin = 1, circle = 1, icon = 1 }
+    globalGroundArrowOffset = 0
+    previewGroundArrowOffset = nil
     windowPosition = nil
     local foundGlobalZoom = false
+    local foundGlobalArrowOffset = false
+    local latestLegacyArrowOffset = nil
     local ok, err = pcall(function()
         local reader = getFileReader(CONFIG_FILE, false)
         if not reader then return end
@@ -100,14 +106,19 @@ local function loadConfig()
             if finite(savedWindowX) and finite(savedWindowY) then
                 windowPosition = { x = savedWindowX, y = savedWindowY }
             end
-            local globalPinText, globalCircleText, globalIconText =
-                line:match("^global,([^,]+),([^,]+),([^,]+)$")
+            local globalPinText, globalCircleText, globalIconText, globalArrowText =
+                line:match("^global,([^,]+),([^,]+),([^,]+),?([^,]*)$")
             local globalPin = globalPinText and clampZoom(tonumber(globalPinText)) or nil
             local globalCircle = globalCircleText and clampZoom(tonumber(globalCircleText)) or nil
             local globalIcon = globalIconText and clampZoom(tonumber(globalIconText)) or nil
             if globalPin and globalCircle and globalIcon then
                 globalVisualZoom = { pin = globalPin, circle = globalCircle, icon = globalIcon }
                 foundGlobalZoom = true
+            end
+            local globalArrow = globalArrowText ~= "" and clampGroundArrowOffset(tonumber(globalArrowText)) or nil
+            if globalArrow ~= nil then
+                globalGroundArrowOffset = globalArrow
+                foundGlobalArrowOffset = true
             end
             local xText, yText, offsetText, pinText, circleText, iconText, arrowText =
                 line:match("^anchor,([^,]+),([^,]+),([^,]+),?([^,]*),?([^,]*),?([^,]*),?([^,]*)$")
@@ -119,7 +130,13 @@ local function loadConfig()
                 local anchor = normalizedAnchor(x, y, offset,
                     tonumber(pinText) or 1, tonumber(circleText) or 1, tonumber(iconText) or 1,
                     arrowOffset)
-                if anchor then anchors[#anchors + 1] = anchor end
+                if anchor then
+                    anchors[#anchors + 1] = anchor
+                    if arrowText ~= nil and arrowText ~= "" and arrowOffset ~= nil then
+                        latestLegacyArrowOffset = arrowOffset
+                    end
+                    anchor.groundArrowOffset = nil
+                end
             end
         end
         reader:close()
@@ -138,6 +155,9 @@ local function loadConfig()
             icon = latest.iconZoom or 1,
         }
     end
+    if not foundGlobalArrowOffset and latestLegacyArrowOffset ~= nil then
+        globalGroundArrowOffset = latestLegacyArrowOffset
+    end
     loaded = true
     print(TAG .. "loaded " .. tostring(#anchors) .. " saved area offset(s)")
 end
@@ -149,16 +169,17 @@ local function saveConfig()
     local ok, err = pcall(function()
         local writer = getFileWriter(CONFIG_FILE, true, false)
         if not writer then error("getFileWriter returned nil") end
-        writer:write("# Viewpoint Foraging manual pin settings v3\n")
-        writer:write(string.format("global,%.3f,%.3f,%.3f\n",
-            globalVisualZoom.pin, globalVisualZoom.circle, globalVisualZoom.icon))
+        writer:write("# Viewpoint Foraging manual pin settings v4\n")
+        writer:write(string.format("global,%.3f,%.3f,%.3f,%.3f\n",
+            globalVisualZoom.pin, globalVisualZoom.circle, globalVisualZoom.icon,
+            globalGroundArrowOffset))
         if windowPosition and finite(windowPosition.x) and finite(windowPosition.y) then
             writer:write(string.format("window,%.0f,%.0f\n", windowPosition.x, windowPosition.y))
         end
         for _, anchor in ipairs(anchors) do
-            writer:write(string.format("anchor,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f\n",
+            writer:write(string.format("anchor,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f\n",
                 anchor.x, anchor.y, anchor.offset, anchor.pinZoom or 1,
-                anchor.circleZoom or 1, anchor.iconZoom or 1, anchor.groundArrowOffset or 0))
+                anchor.circleZoom or 1, anchor.iconZoom or 1))
         end
         writer:close()
     end)
@@ -204,13 +225,12 @@ local function interpolateAnchors(samples)
 			x = first.x, y = first.y, offset = first.offset,
 			pinZoom = first.pinZoom or 1, circleZoom = first.circleZoom or 1,
 			iconZoom = first.iconZoom or 1,
-			groundArrowOffset = first.groundArrowOffset or 0,
 			distance = nearest.distance,
 			kind = nearest.kind, id = nearest.id, sampleCount = 1,
 		}
 	end
 
-	local totals = { offset = 0, pinZoom = 0, circleZoom = 0, iconZoom = 0, groundArrowOffset = 0 }
+	local totals = { offset = 0, pinZoom = 0, circleZoom = 0, iconZoom = 0 }
 	local weightTotal = 0
 	for _, sample in ipairs(samples) do
 		local anchor = sample.anchor
@@ -220,7 +240,6 @@ local function interpolateAnchors(samples)
 		totals.pinZoom = totals.pinZoom + (anchor.pinZoom or 1) * weight
 		totals.circleZoom = totals.circleZoom + (anchor.circleZoom or 1) * weight
 		totals.iconZoom = totals.iconZoom + (anchor.iconZoom or 1) * weight
-		totals.groundArrowOffset = totals.groundArrowOffset + (anchor.groundArrowOffset or 0) * weight
 	end
 	return totals.offset / weightTotal, {
 		x = first.x, y = first.y,
@@ -228,7 +247,6 @@ local function interpolateAnchors(samples)
 		pinZoom = totals.pinZoom / weightTotal,
 		circleZoom = totals.circleZoom / weightTotal,
 		iconZoom = totals.iconZoom / weightTotal,
-		groundArrowOffset = totals.groundArrowOffset / weightTotal,
 		distance = nearest.distance,
 		kind = #samples > 1 and "interpolated" or nearest.kind,
 		id = nearest.id,
@@ -245,7 +263,7 @@ end
 
 function Calibration.getGroundArrowOffsetAt(x, y)
 	local _, info = Calibration.getOffsetAt(x, y)
-	return info and info.groundArrowOffset or 0, info
+	return previewGroundArrowOffset ~= nil and previewGroundArrowOffset or globalGroundArrowOffset, info
 end
 
 function Calibration.getVisualAt(x, y)
@@ -262,7 +280,7 @@ function Calibration.getRecentAnchor(rank)
 	if not anchor then return nil end
 	return {
 		x = anchor.x, y = anchor.y, offset = anchor.offset,
-		groundArrowOffset = anchor.groundArrowOffset or 0,
+		groundArrowOffset = globalGroundArrowOffset,
         pinZoom = globalVisualZoom.pin,
         circleZoom = globalVisualZoom.circle,
         iconZoom = globalVisualZoom.icon,
@@ -305,11 +323,13 @@ function Calibration.setPreview(x, y, offset, pinZoom, circleZoom, iconZoom, gro
         return false, "Altura de pin/flecha: -64 a 64; zoom de pin, circulo e icono: 0.25 a 4.00."
     end
     previewAnchor = anchor
+    previewGroundArrowOffset = anchor.groundArrowOffset
     return true
 end
 
 function Calibration.clearPreview()
     previewAnchor = nil
+    previewGroundArrowOffset = nil
 end
 
 local function safeMember(object, field)
@@ -477,6 +497,7 @@ function Calibration.saveAt(x, y, offset, pinZoom, circleZoom, iconZoom, groundA
         circle = anchorValue.circleZoom,
         icon = anchorValue.iconZoom,
     }
+    globalGroundArrowOffset = anchorValue.groundArrowOffset
     local nearest = nil
     local nearestDistanceSquared = REPLACE_RADIUS * REPLACE_RADIUS
     for _, anchor in ipairs(anchors) do
@@ -492,7 +513,7 @@ function Calibration.saveAt(x, y, offset, pinZoom, circleZoom, iconZoom, groundA
         nearest.x = x
         nearest.y = y
         nearest.offset = anchorValue.offset
-        nearest.groundArrowOffset = anchorValue.groundArrowOffset
+        nearest.groundArrowOffset = nil
         nearest.pinZoom = anchorValue.pinZoom
         nearest.circleZoom = anchorValue.circleZoom
         nearest.iconZoom = anchorValue.iconZoom
@@ -504,9 +525,11 @@ function Calibration.saveAt(x, y, offset, pinZoom, circleZoom, iconZoom, groundA
 		end
 		anchors[#anchors + 1] = nearest
     else
+        anchorValue.groundArrowOffset = nil
         anchors[#anchors + 1] = anchorValue
     end
     previewAnchor = nil
+    previewGroundArrowOffset = nil
     local ok, err = saveConfig()
     if not ok then return false, "No se pudo guardar: " .. safeText(err) end
     return true
@@ -645,7 +668,7 @@ function CalibrationWindow:createChildren()
     end
 
     addButton(self, 18, 356, 124, "Aplicar", CalibrationWindow.onApply)
-    addButton(self, 150, 356, 124, "Guardar aqui", CalibrationWindow.onSave)
+    addButton(self, 150, 356, 124, "Guardar", CalibrationWindow.onSave)
     addButton(self, 282, 356, 124, "Borrar ancla", CalibrationWindow.onDelete)
     addButton(self, 414, 356, 124, "Cerrar", CalibrationWindow.onClose)
 
@@ -676,7 +699,7 @@ function CalibrationWindow:prerender()
     end
     self:drawText("Ajuste manual de pines de rebusque", 46, 14,
         1, 0.78, 0.47, 1, UIFont.Medium)
-    self:drawText("Ajusta por separado pin, flecha del piso y escala; se aplica en vivo en esta zona.",
+    self:drawText("Pin por zona; altura de flecha del piso y escala globales, con vista previa en vivo.",
         14, 44, 0.92, 0.90, 0.84, 1, UIFont.Small)
     self:drawText(string.format("Ubicacion: X %.2f   Y %.2f", self.originX, self.originY),
         14, 76, 0.86, 0.88, 0.90, 1, UIFont.Small)
@@ -693,10 +716,10 @@ function CalibrationWindow:prerender()
     self:drawText(anchorText, 14, 98, 0.86, 0.88, 0.90, 1, UIFont.Small)
     self:drawText("Altura extra:", 120, 124, 0.95, 0.95, 0.95, 1, UIFont.Small)
     self:drawText("Zoom conjunto:", 132, 166, 0.95, 0.95, 0.95, 1, UIFont.Small)
-    self:drawText("Altura flecha piso:", 96, 208, 0.95, 0.95, 0.95, 1, UIFont.Small)
+    self:drawText("Flecha global:", 106, 208, 0.95, 0.95, 0.95, 1, UIFont.Small)
     self:drawText("Zoom 0.25-4.00; guardar aplica pin, circulo e icono a todas las anclas.", 14, 310,
         0.82, 0.84, 0.85, 1, UIFont.Small)
-    self:drawText("Alturas independientes por zona: -64 a 64.", 14, 288,
+    self:drawText("Pin por zona; flecha global: -64 a 64.", 14, 288,
         0.82, 0.84, 0.85, 1, UIFont.Small)
     self:drawText(self.statusText, 14, 332, 1, 0.78, 0.47, 1, UIFont.Small)
     self:drawText("Registrar fallo guarda un diagnostico Lua para la auditoria.",
@@ -961,9 +984,9 @@ function CalibrationWindow:onSave()
     self.currentPinZoom, self.currentCircleZoom, self.currentIconZoom =
         settings.pinZoom, settings.circleZoom, settings.iconZoom
     self.currentVisualZoom = settings.visualZoom
-    self.statusText = "Altura de pin y flecha guardadas por zona; zoom global guardado."
+	self.statusText = "Altura de pin guardada por zona; flecha y zoom globales guardados."
 	local _, message = self:refreshPinsAfterAdjustment()
-	self.statusText = "Alturas de pin y flecha guardadas por zona; "
+	self.statusText = "Altura de pin por zona; flecha global guardada; "
 		.. (message or "visibilidad pendiente.")
 	self.selectedRecentAnchor = Calibration.getRecentAnchor(1)
 	self:refreshRecentAnchorButtons()

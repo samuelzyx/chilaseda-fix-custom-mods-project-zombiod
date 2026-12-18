@@ -19,6 +19,12 @@ public final class CombatGesturesBridgeContract {
             throw new AssertionError("gestures must select distinct vanilla attack animations");
         }
 
+        for (String gesture : new String[] { "swing", "overhead", "backhand" }) {
+            if (CombatGesturesBridge.chooseAttack(gesture, WeaponType.SPEAR) != AttackType.DEFAULT) {
+                throw new AssertionError("spear gesture must preserve vanilla spear attack: " + gesture);
+            }
+        }
+
         String armed = CombatGesturesBridge.armAttack(weapon, "swing");
         if (!swing.name().equals(armed)) {
             throw new AssertionError("bridge armed a different attack: " + armed);

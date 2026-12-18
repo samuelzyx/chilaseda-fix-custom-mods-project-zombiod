@@ -133,4 +133,5 @@ test("gesture mapping picks attack types distinct from the vanilla DEFAULT", () 
   assert.match(contract, /swing != AttackType\.MELEE_SWING/);
   assert.match(contract, /overhead != AttackType\.OVERHEAD/);
   assert.match(contract, /backhand != AttackType\.UPPERCUT/);
+  assert.match(contract, /spear gesture must preserve vanilla spear attack/);
 });

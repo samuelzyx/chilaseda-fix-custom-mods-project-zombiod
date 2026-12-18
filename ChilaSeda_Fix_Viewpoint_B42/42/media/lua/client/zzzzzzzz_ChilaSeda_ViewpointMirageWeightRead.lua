@@ -18,6 +18,20 @@ local activeWeightAdjustments = {}
 local activeIdentityBridges = {}
 local cachedWeightStates = {}
 local physicalWornBridge = rawget(_G, "ChilaSedaViewpointMiragePhysicalWornJ")
+local weightDiagnosticLines = 0
+local seenWeightDiagnostics = {}
+
+local function traceWeightNormalization(message)
+    if ChilaSedaViewpointMirageTraceEnabled ~= true
+            or type(print) ~= "function" or weightDiagnosticLines >= 4 then
+        return
+    end
+    message = tostring(message)
+    if seenWeightDiagnostics[message] then return end
+    seenWeightDiagnostics[message] = true
+    weightDiagnosticLines = weightDiagnosticLines + 1
+    pcall(print, "[ChilaSeda_ViewpointMirageWeight] " .. message)
+end
 
 local function pack(...)
     return { n = select("#", ...), ... }
@@ -126,10 +140,12 @@ local function beginIdentityBridge(player, bridge)
             or type(physicalWornBridge.add) ~= "function"
             or type(physicalWornBridge.clear) ~= "function"
             or type(player.isEquippedClothing) ~= "function" then
-        return false
+        return false, "identity-bridge-api-unavailable"
     end
     local began, accepted = pcall(physicalWornBridge.begin, player)
-    if not began or accepted ~= true then return false end
+    if not began or accepted ~= true then
+        return false, "identity-bridge-begin-rejected"
+    end
     local probeItem = nil
     for _, record in ipairs(bridge.originalWornItems or {}) do
         local item = type(record) == "table" and record.item or nil
@@ -137,7 +153,7 @@ local function beginIdentityBridge(player, bridge)
             local added, registered = pcall(physicalWornBridge.add, player, item)
             if not added or registered ~= true then
                 pcall(physicalWornBridge.clear, player)
-                return false
+                return false, "identity-item-register-rejected"
             end
             probeItem = probeItem or item
         end
@@ -147,8 +163,11 @@ local function beginIdentityBridge(player, bridge)
         -- from WornItems. If not, keep the established weight-normalization path.
         local probed, equipped = pcall(player.isEquippedClothing, player, probeItem)
         if not probed or equipped ~= true then
+            local directOk, directValue = pcall(physicalWornBridge.contains,
+                    player, probeItem)
             pcall(physicalWornBridge.clear, player)
-            return false
+            return false, "identity-equipped-probe-rejected", probeItem,
+                    directOk and directValue == true
         end
     end
     activeIdentityBridges[player] = true
@@ -175,8 +194,11 @@ if type(originalBeginBridge) == "function"
                 -- installing its render snapshot. Reuse that list instead of
                 -- rescanning player:getWornItems() on every OnTick, including
                 -- ticks where no render bridge is installed.
-                if not beginIdentityBridge(player, bridge) then
-                    local beforeState = captureWornWeightState(
+                local identityReady, identityFailure, identityProbeItem,
+                        identityDirectContains =
+                        beginIdentityBridge(player, bridge)
+                if not identityReady then
+                    local beforeState, weightFailure = captureWornWeightState(
                             player, bridge.originalWornItems)
                     local normalized = type(beforeState) == "table"
                             and applyWeightState(beforeState)
@@ -186,6 +208,18 @@ if type(originalBeginBridge) == "function"
                         end
                         activeWeightAdjustments[player] = nil
                         pcall(core.endAppearanceRenderBridges)
+                        local directContains = identityFailure
+                                == "identity-equipped-probe-rejected"
+                            and tostring(identityDirectContains == true) or "not-probed"
+                        traceWeightNormalization(
+                                "event=normalization result=fallback identity="
+                                .. tostring(identityFailure or "unknown")
+                                .. " direct-contains=" .. directContains
+                                .. " weight="
+                                .. tostring(weightFailure or
+                                    (type(beforeState) ~= "table" and
+                                        "weight-state-unavailable" or
+                                        "weight-adjustment-rejected")))
                         return false, "physical-worn-weight-normalization-failed"
                     end
                     bridge.chilaSedaPhysicalWeightState = beforeState

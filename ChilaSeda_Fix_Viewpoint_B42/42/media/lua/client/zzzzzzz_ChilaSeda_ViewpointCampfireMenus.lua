@@ -32,6 +32,8 @@ local VANILLA_TENT_SPRITES = {
     camping_01_2 = true,
     camping_01_0 = true,
     camping_01_1 = true,
+    -- Build 42's placed Blue Tent is a single moveable, not a two-part tarp tent.
+    camping_04_32 = true,
 }
 
 local function looksLikeTentObject(object)
@@ -268,6 +270,45 @@ local function optionNameForItem(option)
     return nil
 end
 
+local WOOD_FUEL_TYPES = {
+    ["Base.Firewood"] = true,
+    ["Base.Firewood_Nails"] = true,
+    ["Base.FireWoodKit"] = true,
+    ["Base.Log"] = true,
+    ["Base.PercedWood"] = true,
+    ["Base.Plank"] = true,
+    ["Base.Splinters"] = true,
+    ["Base.TreeBranch"] = true,
+    ["Base.TreeBranch2"] = true,
+    ["Base.Twigs"] = true,
+    ["Base.UnusableWood"] = true,
+    ["Base.WoodenStick"] = true,
+    ["Base.WoodenStick2"] = true,
+}
+
+local function isWoodFuelItem(item)
+    if not item then return false end
+    local okFullType, fullType = pcall(function() return item:getFullType() end)
+    if okFullType and type(fullType) == "string" and WOOD_FUEL_TYPES[fullType] then return true end
+    local okType, itemType = pcall(function() return item:getType() end)
+    if okType and type(itemType) == "string" then
+        return WOOD_FUEL_TYPES["Base." .. itemType] == true
+    end
+    return false
+end
+
+local function takeItemLabel(name)
+    local prefix = "Tomar"
+    if type(getText) == "function" then
+        local ok, translated = pcall(getText, "IGUI_invpage_Loot_all")
+        if ok and type(translated) == "string" and translated ~= "" then
+            local candidate = translated:gsub("%s+todo%s*$", "")
+            if candidate ~= translated or candidate == "Tomar" then prefix = candidate end
+        end
+    end
+    return prefix .. ": " .. tostring(name)
+end
+
 local function shortActionGroup(name)
     if type(name) ~= "string" then return name end
     return string.match(name, "^%s*(%S+)") or name
@@ -284,7 +325,12 @@ local function sortFuelOptions(menu)
                 local ok, weight = pcall(function() return option.itemForTexture:getActualWeight() end)
                 if not ok then weight = 0 end
                 positions[#positions + 1] = i
-                entries[#entries + 1] = { option = option, weight = tonumber(weight) or 0 }
+                entries[#entries + 1] = {
+                    option = option,
+                    weight = tonumber(weight) or 0,
+                    wood = isWoodFuelItem(option.itemForTexture),
+                    order = #entries + 1,
+                }
             end
             if option.subOption and type(menu.getSubMenu) == "function" then
                 local ok, submenu = pcall(menu.getSubMenu, menu, option.subOption)
@@ -292,7 +338,11 @@ local function sortFuelOptions(menu)
             end
         end
     end
-    table.sort(entries, function(a, b) return a.weight > b.weight end)
+    table.sort(entries, function(a, b)
+        if a.wood ~= b.wood then return a.wood end
+        if a.weight ~= b.weight then return a.weight > b.weight end
+        return a.order < b.order
+    end)
     for index, position in ipairs(positions) do menu.options[position] = entries[index].option end
 end
 
@@ -318,7 +368,8 @@ local function formatFireActions(menu, source, depth)
                 if name and option.name ~= name then option.name = name; formatted = formatted + 1 end
             elseif callback == nil and option.itemForTexture then
                 local name = optionNameForItem(option)
-                if name and option.name ~= name then option.name = name; formatted = formatted + 1 end
+                local label = name and takeItemLabel(name) or nil
+                if label and option.name ~= label then option.name = label; formatted = formatted + 1 end
             end
             if option.subOption and type(menu.getSubMenu) == "function" then
                 local ok, submenu = pcall(menu.getSubMenu, menu, option.subOption)

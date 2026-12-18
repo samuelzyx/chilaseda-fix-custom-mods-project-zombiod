@@ -80,6 +80,22 @@ local function notificationLifetime(priority, requestedDurationMs)
     return math.max(0, duration)
 end
 
+local function translateViewpointHaloMessage(message)
+	if type(message) ~= "string" then return message end
+	local normalized = message:lower():gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	if normalized ~= "too much weight to climb" and normalized ~= "peso demais para escalar" then
+		return message
+	end
+	local key = "IGUI_ChilaSeda_ViewpointTooHeavyToClimb"
+	if type(getText) == "function" then
+		local ok, translated = pcall(getText, key)
+		if ok and type(translated) == "string" and translated ~= "" and translated ~= key then
+			return translated
+		end
+	end
+	return "No puedes escalar porque cargas demasiado peso."
+end
+
 local function sortNotifications()
     table.sort(notifications, function(left, right)
         local leftProtected = left.priority == "protected"
@@ -790,6 +806,7 @@ local function installHaloTextHelperHook()
 			local player, message = args[1], args[2]
 			local zombieCharacter = isZombieCharacter(player)
 			if (isLocalPlayer(player) or zombieCharacter) and type(message) == "string" then
+				message = translateViewpointHaloMessage(message)
 				local normalizedMessage = message:lower():gsub("%s+", " ")
 				if normalizedMessage:find("zombies nearby", 1, true)
 						and normalizedMessage:find("slowing down", 1, true) then
@@ -936,6 +953,82 @@ local function installHaloTextHelperHook()
 	return true
 end
 
+local calloutTraceCount = 0
+local MAX_CALLOUT_TRACE_LINES = 12
+local function calloutSayLine(player)
+	if not isLocalPlayer(player) then return nil end
+	local okGetter, getter = pcall(function() return player.getSayLine end)
+	if not okGetter or type(getter) ~= "function" then return nil end
+	local okLine, line = pcall(getter, player)
+	if not okLine or type(line) ~= "string" then return nil end
+	line = line:gsub("^%s+", ""):gsub("%s+$", "")
+	return line ~= "" and line or nil
+end
+
+local function captureCallout(player, previousLine, route)
+	local line = calloutSayLine(player)
+	if not line or line == previousLine then return end
+	local shown = ChilaSeda_ViewpointHaloNotifications.showProtected(line,
+		{ r = 1, g = 1, b = 1 }, nil, DISPLAY_MS, "Player.Callout")
+	if calloutTraceCount < MAX_CALLOUT_TRACE_LINES then
+		calloutTraceCount = calloutTraceCount + 1
+		print(TAG .. "callout route=" .. tostring(route) .. " result="
+			.. (shown and "shown" or "fallback") .. " source=IsoGameCharacter.Callout text=" .. line:sub(1, 72))
+	end
+end
+
+local function installCalloutHaloHooks()
+	local installed = false
+	if type(ISEmoteRadialMenu) == "table" then
+		if type(ISEmoteRadialMenu.onKeyReleased) == "function"
+				and not ISEmoteRadialMenu.chilaSedaCalloutKeyHooked then
+			local original = ISEmoteRadialMenu.onKeyReleased
+			ISEmoteRadialMenu.onKeyReleased = function(key, ...)
+				local player = type(getSpecificPlayer) == "function" and getSpecificPlayer(0) or nil
+				local previousLine = calloutSayLine(player)
+				local results = { original(key, ...) }
+				captureCallout(player, previousLine, "Shout-key")
+				return unpack(results)
+			end
+			ISEmoteRadialMenu.chilaSedaCalloutKeyHooked = true
+			installed = true
+		end
+		if type(ISEmoteRadialMenu.emote) == "function" and not ISEmoteRadialMenu.chilaSedaCalloutEmoteHooked then
+			local original = ISEmoteRadialMenu.emote
+			ISEmoteRadialMenu.emote = function(self, emote, ...)
+				local player = emote == "shout" and self and self.character or nil
+				local previousLine = calloutSayLine(player)
+				local results = { original(self, emote, ...) }
+				if player then captureCallout(player, previousLine, "Shout-emote") end
+				return unpack(results)
+			end
+			ISEmoteRadialMenu.chilaSedaCalloutEmoteHooked = true
+			installed = true
+		end
+	end
+	if type(ISDPadWheels) == "table" and type(ISDPadWheels.onShout) == "function"
+			and not ISDPadWheels.chilaSedaCalloutHooked then
+		local original = ISDPadWheels.onShout
+		ISDPadWheels.onShout = function(player, ...)
+			local previousLine = calloutSayLine(player)
+			local results = { original(player, ...) }
+			captureCallout(player, previousLine, "DPad-Shout")
+			return unpack(results)
+		end
+		ISDPadWheels.chilaSedaCalloutHooked = true
+		installed = true
+	end
+	return installed
+end
+
 installHaloTextHelperHook()
 if Events and Events.OnGameStart then Events.OnGameStart.Add(installHaloTextHelperHook) end
+installCalloutHaloHooks()
+if Events and Events.OnGameStart then Events.OnGameStart.Add(installCalloutHaloHooks) end
+if Events and Events.OnTick then
+	local function retryCalloutHaloHooks()
+		if installCalloutHaloHooks() then Events.OnTick.Remove(retryCalloutHaloHooks) end
+	end
+	Events.OnTick.Add(retryCalloutHaloHooks)
+end
 

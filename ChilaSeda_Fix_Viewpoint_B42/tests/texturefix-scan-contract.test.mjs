@@ -31,7 +31,7 @@ test("local F10 replacement avoids the Kahlua getSimpleName failure and is bound
   assert.doesNotMatch(scan, /getClass\s*\(|getSimpleName/);
   assert.match(modInfo, /modversion=\d+\.\d+\.\d+/);
   assert.match(modInfo, /javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar/);
-  assert.match(modInfo, /loadModAfter=.*ZombieBuddy,vpfix/);
+  assert.match(modInfo, /loadModAfter=.*ZombieBuddy,ViewpointPlacementFix,vpfix/);
 });
 
 test("Kahlua removes only the Workshop callback and safely scans capped object details", () => {

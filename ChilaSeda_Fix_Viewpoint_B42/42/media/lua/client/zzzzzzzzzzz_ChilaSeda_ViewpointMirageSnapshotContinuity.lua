@@ -31,11 +31,14 @@ end
 if core.chilaSedaViewpointSnapshotContinuityInstalled then return end
 
 local MAX_TRACE_LINES = 48
+local MAX_ROUTINE_TRACE_LINES = 32
 local traceState = core.chilaSedaViewpointSnapshotContinuityTrace
 if type(traceState) ~= "table" then
     traceState = {
         enabled = ChilaSedaViewpointMirageTraceEnabled == true,
         lines = 0,
+        routineLines = 0,
+        seenRoutineMessages = {},
         observeBridge = false,
         bridgeObservations = 0,
     }
@@ -43,17 +46,31 @@ if type(traceState) ~= "table" then
 end
 traceState.enabled = ChilaSedaViewpointMirageTraceEnabled == true
 if type(traceState.lines) ~= "number" then traceState.lines = 0 end
+if type(traceState.routineLines) ~= "number" then traceState.routineLines = 0 end
+if type(traceState.seenRoutineMessages) ~= "table" then
+    traceState.seenRoutineMessages = {}
+end
 if type(traceState.bridgeObservations) ~= "number" then traceState.bridgeObservations = 0 end
 
 local function trace(message)
-    -- This mod-specific switch intentionally bypasses the general trace-focus
-    -- mode; it remains bounded to 48 lines per Lua load.
+    -- Keep a reserved part of the 48-line budget for clothing/capture/bridge
+    -- results, since startup texture-creator retries can otherwise consume it.
     if ChilaSedaViewpointMirageTraceEnabled ~= true
             or traceState.lines >= MAX_TRACE_LINES then return end
     traceState.enabled = true
     if type(print) ~= "function" then return end
+    message = tostring(message)
+    local handoff = string.find(message, "event=clothing-update", 1, true)
+        or string.find(message, "event=capture", 1, true)
+        or string.find(message, "event=world-bridge", 1, true)
+    if not handoff then
+        if traceState.seenRoutineMessages[message]
+                or traceState.routineLines >= MAX_ROUTINE_TRACE_LINES then return end
+        traceState.seenRoutineMessages[message] = true
+        traceState.routineLines = traceState.routineLines + 1
+    end
     traceState.lines = traceState.lines + 1
-    pcall(print, TRACE_PREFIX .. "mode=" .. cameraMode() .. " " .. tostring(message))
+    pcall(print, TRACE_PREFIX .. "mode=" .. cameraMode() .. " " .. message)
 end
 
 local function localPlayer(player)
@@ -101,20 +118,46 @@ else
     trace("event=install result=fallback reason=apply-api-unavailable")
 end
 
--- The bridge is the step that puts Mirage's detached snapshot into the world
--- model. Observe only a few bridge attempts after startup/clothing changes.
-local originalBeginBridge = core.beginAppearanceRenderBridge
-if type(originalBeginBridge) == "function"
-        and not core.chilaSedaViewpointMirageBridgeTraceInstalled then
-    core.beginAppearanceRenderBridge = function (player, ...)
+-- Mirage calls this bridge on the normal render path. Wrap it only after a
+-- clothing refresh and remove the observer after a successful install or four
+-- attempts, so ordinary frames never pay for a permanent trace wrapper.
+local bridgeObserver, bridgeObserverOriginal
+local function removeBridgeObserver(reason)
+    if bridgeObserver and core.beginAppearanceRenderBridge == bridgeObserver then
+        core.beginAppearanceRenderBridge = bridgeObserverOriginal
+    end
+    bridgeObserver = nil
+    bridgeObserverOriginal = nil
+    traceState.observeBridge = false
+    if reason then trace("event=world-bridge-observer result=removed reason=" .. tostring(reason)) end
+end
+
+local function installBridgeObserver()
+    if ChilaSedaViewpointMirageTraceEnabled ~= true then
+        if bridgeObserver then removeBridgeObserver("trace-disabled") end
+        return false
+    end
+    local original = core.beginAppearanceRenderBridge
+    if type(original) ~= "function" then
+        trace("event=world-bridge-observer result=fallback reason=api-unavailable")
+        return false
+    end
+    if bridgeObserver and original == bridgeObserver then return true end
+    if bridgeObserver then bridgeObserver = nil end
+
+    local attempts = 0
+    local observer
+    observer = function (player, ...)
+        attempts = attempts + 1
         local observe = localPlayer(player) and traceState.observeBridge == true
             and traceState.bridgeObservations < 4
-        local ok, result, reason = pcall(originalBeginBridge, player, ...)
+        local ok, result, reason = pcall(original, player, ...)
         if not ok then
             if observe then
                 traceState.bridgeObservations = traceState.bridgeObservations + 1
                 trace("event=world-bridge result=error reason=" .. tostring(result):sub(1, 96))
             end
+            if attempts >= 4 then removeBridgeObserver("attempt-limit") end
             error(result)
         end
         if observe then
@@ -127,14 +170,19 @@ if type(originalBeginBridge) == "function"
                 .. " pending=" .. tostring(hasPending(player))
                 .. " snapshot=" .. tostring(hasSnapshot(player)))
             if installed and reason ~= "physical-worn-weight-normalization-deferred" then
-                traceState.observeBridge = false
+                removeBridgeObserver("installed")
             end
         end
+        if attempts >= 4 then removeBridgeObserver("attempt-limit") end
         return result, reason
     end
-    core.chilaSedaViewpointMirageBridgeTraceInstalled = true
-else
-    trace("event=install result=fallback reason=render-bridge-api-unavailable")
+    bridgeObserver = observer
+    bridgeObserverOriginal = original
+    traceState.observeBridge = true
+    traceState.bridgeObservations = 0
+    core.beginAppearanceRenderBridge = observer
+    trace("event=world-bridge-observer result=armed max-attempts=4")
+    return true
 end
 
 local function keepLastValidSnapshot(player)
@@ -205,6 +253,7 @@ local function keepLastValidSnapshot(player)
     trace("event=clothing-update result=cache-kept reset-required="
         .. tostring(pending.requiresModelReset ~= false)
         .. " revision=" .. tostring(revision))
+    installBridgeObserver()
 end
 
 local originalCapture = core.captureCleanAppearanceTextures
@@ -226,7 +275,6 @@ if type(originalCapture) == "function" then
                 trace("event=capture result=ready snapshot="
                     .. (current ~= previous and "replaced" or "unchanged")
                     .. " reset-required=" .. tostring(requiresModelReset ~= false))
-                traceState.observeBridge = false
             else
                 trace("event=capture result=fallback reason="
                     .. tostring(reason or "capture-not-ready"):sub(1, 96)
@@ -244,8 +292,6 @@ local function ensureInitialAppearance(player)
         trace("event=initial-appearance result=fallback reason=player-unavailable")
         return
     end
-    traceState.observeBridge = true
-    traceState.bridgeObservations = 0
     local trackOk, tracked = pcall(core.shouldTrackAppearance, player)
     if not trackOk or tracked ~= true then
         local cleanOk, clean = pcall(core.isCleanAppearanceEnabled, player)
@@ -259,6 +305,7 @@ local function ensureInitialAppearance(player)
             and core.cleanAppearancePending[player] or nil
     if type(pending) == "table" then
         trace("event=initial-appearance result=pending")
+        installBridgeObserver()
         return
     end
 
@@ -280,11 +327,14 @@ local function ensureInitialAppearance(player)
         trace("event=initial-appearance result=fallback reason=apply-api-unavailable")
         return
     end
+    traceState.observeBridge = true
+    traceState.bridgeObservations = 0
     local applyOk, applied = pcall(core.applyWardrobeAppearance, player)
     local queued = core.cleanAppearancePending
             and core.cleanAppearancePending[player] or nil
     if applyOk and type(queued) == "table" then
         trace("event=initial-appearance result=queued applied=" .. tostring(applied == true))
+        installBridgeObserver()
     else
         trace("event=initial-appearance result=fallback reason=refresh-not-queued")
     end

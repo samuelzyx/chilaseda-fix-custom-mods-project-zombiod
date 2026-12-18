@@ -29,6 +29,7 @@ test("Alt+G uses vanilla walkAdj for close and farther forage pins", () => {
   assert.match(pickup, /for _, timedQueue in pairs\(queues\) do/);
   assert.match(pickup, /MAX_PICKUP_LIFECYCLE_TRACE_LINES = 16/);
   assert.match(pickup, /event=complete-result/);
+  assert.match(pickup, /action\.character ~= nil[\s\S]*?reason=character-null mode=vanilla fallback=queue-guard[\s\S]*?return nil/);
   assert.match(vanillaForageIcon, /function ISForageIcon:doForage[\s\S]*?luautils\.walkAdj\(self\.character, targetSquare\)[\s\S]*?ISTimedActionQueue\.add\(ISForageAction:new/);
   assert.match(pickup, /reason=already-queued/);
   assert.match(pickup, /target\.closeFallback and "proximity" or "crosshair"/);

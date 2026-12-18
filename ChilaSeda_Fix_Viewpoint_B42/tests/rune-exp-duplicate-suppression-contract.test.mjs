@@ -22,7 +22,7 @@ const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("Rune Exp floating XP is suppressed only when its fixed Halo replacement succeeds", () => {
-  assert.match(modInfo, /^modversion=2\.0\.219$/m);
+  assert.match(modInfo, /^modversion=2\.0\.252$/m);
   assert.match(haloLua, /require "ChilaSeda_ViewpointRuneExpRouting"/);
   assert.match(haloLua, /showFixed\([\s\S]*?"RuneExp"\)/);
   assert.match(haloLua, /routing\.shouldSuppressOriginalDrop/);

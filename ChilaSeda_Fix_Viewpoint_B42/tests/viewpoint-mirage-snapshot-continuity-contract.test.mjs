@@ -34,11 +34,21 @@ test("normal Viewpoint render retains the last Mirage snapshot until replacement
   assert.match(lua, /pcall\(core\.onCleanAppearanceTick\)/);
   assert.match(lua, /normal OnTick still owns the render bridge/);
   assert.match(lua, /event=clothing-update result=cache-kept/);
+  assert.match(lua, /event=world-bridge-observer result=armed max-attempts=4/);
+  assert.match(lua, /removeBridgeObserver\("installed"\)/);
+  assert.match(lua, /removeBridgeObserver\("attempt-limit"\)/);
   assert.match(lua, /event=capture result=ready snapshot=/);
   assert.match(lua, /event=world-bridge result=/);
+  assert.doesNotMatch(
+    lua,
+    /event=capture result=ready snapshot=[\s\S]{0,250}traceState\.observeBridge = false/,
+    "a successful capture must not suppress the pending render-bridge observation",
+  );
   assert.match(lua, /mode=" \.\. cameraMode\(\)/);
   assert.match(lua, /viewpoint" or "isometric/);
   assert.match(lua, /ChilaSedaViewpointMirageTraceEnabled == true/);
+  assert.match(lua, /MAX_ROUTINE_TRACE_LINES = 32/);
+  assert.match(lua, /local handoff = string\.find\(message, "event=clothing-update"[\s\S]*?string\.find\(message, "event=capture"[\s\S]*?string\.find\(message, "event=world-bridge"/);
   assert.doesNotMatch(lua, /ChilaSedaDiagnosticTraceFocused\(\)/);
   assert.doesNotMatch(lua, /pending\.requiresModelReset\s*=\s*false/);
   assert.doesNotMatch(lua, /Events\.OnTick\.Add/);
@@ -48,7 +58,7 @@ test("normal Viewpoint render retains the last Mirage snapshot until replacement
     "utf8",
   );
   assert.match(traceConfig, /ChilaSedaViewpointMirageTraceEnabled = true/);
-  assert.match(traceConfig, /Turn off after capturing one clothing change and reviewing its render handoff/);
+  assert.match(traceConfig, /Temporarily enabled for the active skin diagnosis \(max 48 lines\)/);
 
   assert.ok(fs.existsSync(gameJar), `PZ archive not found: ${gameJar}`);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-mirage-continuity-"));
@@ -78,6 +88,7 @@ local startupApplyQueues = true
 local startupApplyCalls = 0
 local startupTickCalls = 0
 local bridgeAttempts = 0
+local bridgeCanInstall = true
 local snapshot = {
     revision = 4,
     sourceSignature = "old-outfit",
@@ -95,6 +106,7 @@ MirageWardrobeCore = {
     beginAppearanceRenderBridge = function(currentPlayer)
         assert(currentPlayer == player)
         bridgeAttempts = bridgeAttempts + 1
+        if not bridgeCanInstall then return false, "bridge-not-ready" end
         MirageWardrobeCore.appearanceRenderBridges[player] = { snapshot = snapshot }
         if bridgeAttempts == 1 then
             return true, "physical-worn-weight-normalization-deferred"
@@ -158,15 +170,23 @@ end)
 print = function(message) table.insert(traceLogs, tostring(message)) end
 ChilaSedaDiagnosticTraceFocused = function() return true end
 ChilaSedaViewpointMirageTraceEnabled = true
+local originalBeginBridge = MirageWardrobeCore.beginAppearanceRenderBridge
 ChilaSedaViewpointFogJ = {
     available = function() return true end,
     active = function() return viewpointMode end,
 }
 ` + fs.readFileSync(luaPath, "utf8") + String.raw`
 assert(MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityInstalled == true)
+assert(MirageWardrobeCore.beginAppearanceRenderBridge == originalBeginBridge,
+    "ordinary render ticks must not keep a diagnostic bridge wrapper installed")
 assert(#Events.OnClothingUpdated.callbacks == 1,
     "snapshot continuity must subscribe only to clothing changes")
+local traceState = MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace
+traceState.lines = 32
+traceState.routineLines = 32
 Events.OnClothingUpdated.callbacks[1](player)
+assert(MirageWardrobeCore.beginAppearanceRenderBridge ~= originalBeginBridge,
+    "a clothing refresh may arm the bounded bridge observer")
 assert(snapshot.revision == 5 and snapshot.sourceSignature == "new-physical-outfit",
     "the last valid snapshot identity must track the changed physical outfit")
 assert(pending.requiresModelReset == true,
@@ -177,7 +197,7 @@ assert(snapshot.wornItems == worn and snapshot.bodyVisuals == body
 assert(calls.signature == 1 and calls.revision == 1 and calls.tracking == 1,
     "one clothing event should perform one bounded cache handoff")
 assert(string.find(table.concat(traceLogs, "\n"), "event=clothing-update result=cache-kept", 1, true),
-    "the bounded trace must report retaining the previous appearance")
+    "reserved trace capacity must preserve clothing handoff after routine lines are full")
 assert(string.find(traceLogs[#traceLogs], "mode=isometric", 1, true),
     "the trace must identify the native isometric render mode")
 assert(MirageWardrobeCore.beginAppearanceRenderBridge(player) == true,
@@ -187,9 +207,15 @@ assert(string.find(traceLogs[#traceLogs], "event=world-bridge result=installed",
 assert(MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace.observeBridge == true,
     "keep observing after a visible bridge is retained with weight normalization deferred")
 MirageWardrobeCore.beginAppearanceRenderBridge(player)
-assert(string.find(traceLogs[#traceLogs], "event=world-bridge result=installed", 1, true)
+assert(string.find(table.concat(traceLogs, "\n"), "event=world-bridge result=installed", 1, true)
         and MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace.observeBridge == false,
     "observe and finish the next bridge retry after normalization recovers")
+assert(MirageWardrobeCore.beginAppearanceRenderBridge == originalBeginBridge,
+    "restore Mirage's original bridge immediately after successful normalization")
+MirageWardrobeCore.appearanceRenderBridges[player] = nil
+Events.OnClothingUpdated.callbacks[1](player)
+assert(MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace.observeBridge == true,
+    "a new clothing refresh must arm the bridge observation before capture")
 local captured = MirageWardrobeCore.captureCleanAppearanceTextures(player, true,
     pending.requiresModelReset)
 local replacement = MirageWardrobeCore.activeAppearanceSnapshots[player]
@@ -199,6 +225,8 @@ assert(replacement ~= snapshot and replacement.wornItems[1] == "new-shirt",
     "the new snapshot must replace the temporary last-valid cache after capture")
 assert(string.find(traceLogs[#traceLogs], "event=capture result=ready snapshot=replaced", 1, true),
     "the bounded trace must report the successful replacement capture")
+assert(MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace.observeBridge == true,
+    "a successful capture must leave the pending render-bridge observation enabled")
 viewpointMode = true
 MirageWardrobeCore.appearanceRenderBridges[player] = nil
 Events.OnClothingUpdated.callbacks[1](player)
@@ -211,11 +239,17 @@ assert(failedCapture == false and captureError == "capture-not-ready",
     "failed Mirage capture should keep its fallback reason")
 assert(string.find(traceLogs[#traceLogs], "event=capture result=fallback", 1, true),
     "the bounded trace must report a capture fallback")
+MirageWardrobeCore.beginAppearanceRenderBridge(player)
+assert(MirageWardrobeCore.beginAppearanceRenderBridge == originalBeginBridge,
+    "a second wardrobe refresh must also remove its temporary observer")
 local continuityTrace = MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace
 assert(continuityTrace.lines <= 48, "snapshot continuity traces must remain bounded")
 assert(continuityTrace.enabled == true,
     "Mirage diagnostics must remain enabled even while general trace focus is active")
 
+continuityTrace.lines = 0
+continuityTrace.routineLines = 0
+continuityTrace.seenRoutineMessages = {}
 assert(#Events.OnGameStart.callbacks == 2,
     "the startup fallback must register after Mirage's game-start apply")
 for _, callback in ipairs(Events.OnGameStart.callbacks) do callback() end
@@ -266,6 +300,25 @@ MirageWardrobeCore.activeAppearanceSnapshots[player] = freshSnapshot
 Events.OnClothingUpdated.callbacks[1](player)
 assert(freshSnapshot.revision == 6 and freshSnapshot.sourceSignature == "captured-outfit",
     "a successfully replaced cache must remain owned by Mirage")
+bridgeCanInstall = false
+bridgeAttempts = 0
+MirageWardrobeCore.shouldTrackAppearance = function() return true end
+MirageWardrobeCore.cleanAppearancePending[player] = pending
+MirageWardrobeCore.appearanceRenderBridges[player] = nil
+MirageWardrobeCore.getAppearanceSourceSignature = function() return "not-ready-outfit" end
+Events.OnClothingUpdated.callbacks[1](player)
+assert(MirageWardrobeCore.beginAppearanceRenderBridge ~= originalBeginBridge,
+    "a fresh clothing refresh must arm a bounded observer")
+for attempt = 1, 4 do MirageWardrobeCore.beginAppearanceRenderBridge(player) end
+assert(bridgeAttempts == 4, "the observer must delegate all four bounded bridge attempts")
+assert(MirageWardrobeCore.beginAppearanceRenderBridge == originalBeginBridge,
+    "restore Mirage's original bridge after four failed observer attempts")
+assert(MirageWardrobeCore.chilaSedaViewpointSnapshotContinuityTrace.observeBridge == false,
+    "the observer must stop tracing after its four-attempt limit")
+freshSnapshot.revision = 6
+freshSnapshot.sourceSignature = "captured-outfit"
+bridgeCanInstall = true
+MirageWardrobeCore.appearanceRenderBridges[player] = nil
 
 MirageWardrobeCore.cleanAppearancePending[player] = pending
 local beforeRemote = calls.signature
@@ -293,6 +346,15 @@ MirageWardrobeCore.getAppearanceSourceSignature = function() return nil end
 Events.OnClothingUpdated.callbacks[1](player)
 assert(pending.requiresModelReset == true,
     "if the replacement source signature is unavailable, retain Mirage's reset fallback")
+ChilaSedaViewpointMirageTraceEnabled = false
+MirageWardrobeCore.shouldTrackAppearance = function() return true end
+MirageWardrobeCore.getAppearanceSourceSignature = function() return "trace-disabled-outfit" end
+MirageWardrobeCore.cleanAppearancePending[player] = pending
+MirageWardrobeCore.activeAppearanceSnapshots[player] = freshSnapshot
+MirageWardrobeCore.appearanceRenderBridges[player] = nil
+Events.OnClothingUpdated.callbacks[1](player)
+assert(MirageWardrobeCore.beginAppearanceRenderBridge == originalBeginBridge,
+    "disabled trace mode must keep Mirage's original per-render bridge unwrapped")
 print("Mirage snapshot continuity fixture passed")
 `;
     const fixturePath = path.join(tempDir, "ViewpointMirageSnapshotContinuityFixture.lua");

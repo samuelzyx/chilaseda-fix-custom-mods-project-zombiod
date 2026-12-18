@@ -205,7 +205,12 @@ local function isAnimalCorpse(body)
     if not body or not instanceof then return false end
     local ok, deadBody = pcall(instanceof, body, "IsoDeadBody")
     if not ok or not deadBody then return false end
-    return safeMethod(body, "isAnimal") == true
+    local isAnimal = safeMethod(body, "isAnimal") == true
+    if isAnimal and ChilaSedaViewpointGooseModelTrace
+            and type(ChilaSedaViewpointGooseModelTrace.capture) == "function" then
+        ChilaSedaViewpointGooseModelTrace.capture("world-corpse", body)
+    end
+    return isAnimal
 end
 
 local function bodyName(body)
@@ -231,6 +236,34 @@ local function corpseCanBeButchered(body, player)
         return false
     end
     return butcherKnife(player) ~= nil
+end
+
+local function aimRadiusForBody(body, bridge, x, y, z, centerX, centerY)
+    local footprintApi = ChilaSedaViewpointModelFootprintJ
+    if not footprintApi or type(footprintApi.animalRadiusForLua) ~= "function" then
+        return AIM_RADIUS
+    end
+    local sizeOk, worldRadius = pcall(footprintApi.animalRadiusForLua, body)
+    if not sizeOk or type(worldRadius) ~= "number" or worldRadius <= 0 then
+        return AIM_RADIUS
+    end
+
+    local projectedRadius = 0
+    for _, dx in ipairs({ -worldRadius, worldRadius }) do
+        for _, dy in ipairs({ -worldRadius, worldRadius }) do
+            local ok, inFront = pcall(bridge.projectNativeForagePin, x + dx, y + dy, z, SCREEN_LIFT)
+            if ok and inFront == true then
+                local posOk, sx, sy = pcall(function()
+                    return bridge.nativeForagePinScreenX(), bridge.nativeForagePinScreenY()
+                end)
+                if posOk and type(sx) == "number" and type(sy) == "number" then
+                    local screenDx, screenDy = sx - centerX, sy - centerY
+                    projectedRadius = math.max(projectedRadius, math.sqrt(screenDx * screenDx + screenDy * screenDy))
+                end
+            end
+        end
+    end
+    return math.max(AIM_RADIUS, math.min(420, projectedRadius + 8))
 end
 
 local function targetBody(player, includeDiagnostics)
@@ -311,6 +344,8 @@ local function targetBody(player, includeDiagnostics)
                                                         screenY - centerY
                                                     local screenDistance = screenDx * screenDx
                                                         + screenDy * screenDy
+                                                    local aimRadius = aimRadiusForBody(body, bridge,
+                                                        bx, by, bz, screenX, screenY)
                                                     if details and (not details.nearestScreenDistanceSquared
                                                             or screenDistance < details.nearestScreenDistanceSquared) then
                                                         details.nearestScreenDistanceSquared = screenDistance
@@ -320,7 +355,7 @@ local function targetBody(player, includeDiagnostics)
                                                         details.nearestScreenX = screenX
                                                         details.nearestScreenY = screenY
                                                     end
-                                                    if screenDistance <= AIM_RADIUS * AIM_RADIUS then
+                                                    if screenDistance <= aimRadius * aimRadius then
                                                         if details then details.withinAim = details.withinAim + 1 end
                                                         if not bestDistance or screenDistance < bestDistance then
                                                             best = {
@@ -332,6 +367,7 @@ local function targetBody(player, includeDiagnostics)
                                                                 screenY = screenY,
                                                                 worldDistance = details and math.sqrt(worldDistance) or nil,
                                                                 screenDistance = details and math.sqrt(screenDistance) or nil,
+                                                                aimRadius = details and aimRadius or nil,
                                                                 name = bodyName(body),
                                                             }
                                                             bestDistance = screenDistance
@@ -469,6 +505,7 @@ local function targetForShortcut(player)
             .. " bodyId=" .. tostring(safeMethod(current.body, "getObjectIDAsLong") or "unknown")
             .. " worldDistance=" .. tostring(current.worldDistance)
             .. " screenDistance=" .. tostring(current.screenDistance)
+            .. " aimRadius=" .. tostring(current.aimRadius)
             .. " screenX=" .. tostring(current.screenX) .. " screenY=" .. tostring(current.screenY)
             .. " searchReason=matched"
             .. " scannedSquares=" .. tostring(details and details.squares or 0)

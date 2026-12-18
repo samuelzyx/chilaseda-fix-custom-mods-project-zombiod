@@ -46,7 +46,7 @@ Events = {
     OnGameStart = { Add = function(callback) table.insert(startHandlers, callback) end },
 }
 
-local charger, square
+local charger, square, cell
 local function javaList(values)
     return {
         size = function() return #values end,
@@ -56,9 +56,24 @@ end
 
 charger = { kind = "IsoCarBatteryCharger" }
 function charger:getSquare() return square end
-square = { getObjects = function() return javaList({ charger }) end }
+square = {
+    kind = "IsoGridSquare", getX = function() return 10 end, getY = function() return 10 end,
+    getZ = function() return 0 end, getCell = function() return cell end,
+    getObjects = function() return javaList({ charger }) end,
+}
+local emptySquare = { getObjects = function() return javaList({}) end }
+cell = { getGridSquare = function(_, x, y, z)
+    if x == 10 and y == 10 and z == 0 then return square end
+    return emptySquare
+end }
 local floor = { kind = "IsoObject" }
 function floor:getSquare() return square end
+local adjacentFloor = { kind = "IsoObject" }
+function adjacentFloor:getSquare()
+    return { getX = function() return 11 end, getY = function() return 10 end,
+        getZ = function() return 0 end, getCell = function() return cell end,
+        getObjects = function() return javaList({ adjacentFloor }) end }
+end
 local other = { kind = "IsoObject" }
 function other:getSquare() return { getObjects = function() return javaList({ other }) end } end
 
@@ -95,9 +110,15 @@ assert(fallbackResult.labels[1] == "Recoger cargador")
 local directResult = ViewpointInteract.harvest({}, charger)
 assert(ViewpointInteract.lastObject == charger)
 assert(directResult.labels[1] == "Recoger cargador")
+local footprintResult = ViewpointInteract.harvest({}, adjacentFloor)
+assert(ViewpointInteract.lastObject == charger,
+    "a charger covered from an adjacent reticle tile must replace the unrelated selected object")
+assert(ViewpointInteract.lastState.everything == true)
+assert(footprintResult.labels[1] == "Recoger cargador")
 local trace = table.concat(traceOutput, "\n")
 assert(string.find(trace, "event=menu route=same-square target=charger result=actions actionCount=1", 1, true))
 assert(string.find(trace, "event=menu route=direct target=charger result=actions actionCount=1", 1, true))
+assert(string.find(trace, "event=menu route=model-footprint target=charger result=actions actionCount=1", 1, true))
 `;
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-battery-charger-"));
   try {
@@ -129,6 +150,8 @@ test("charger models use a modern Viewpoint resource pack and the owning mod id"
   assert.match(manifest, /^model\.charger_empty=/m);
   assert.match(manifest, /^model\.charger_connected=/m);
   assert.match(javaSource, /ModelPacks\.model\(MOD_ID, modelId\)/);
+  assert.match(javaSource, /TRACE_BIND_SUCCESS = true/);
+  assert.match(javaSource, /event=bind state=/);
   assert.doesNotMatch(javaSource, /ModelPacks\.register\(/);
   assert.ok(fs.existsSync(javaJarPath), `current Viewpoint Java archive not found: ${javaJarPath}`);
   const jarEntries = execFileSync(path.join(jdkBin, "jar.exe"), ["tf", javaJarPath], { encoding: "utf8" });
@@ -159,9 +182,15 @@ test("charger models use a modern Viewpoint resource pack and the owning mod id"
     const match = line.match(/^model\.[^=]+=([^\s]+)$/);
     if (!match) continue;
     const asset = path.resolve(path.dirname(manifestPath), match[1]);
-    assert.ok(asset.startsWith(`${path.resolve(modRoot, "42")}${path.sep}`), `model escapes mod version folder: ${asset}`);
+    assert.ok(asset.startsWith(`${path.resolve(packRoot)}${path.sep}`), `model escapes resource pack folder: ${asset}`);
     assert.ok(fs.existsSync(asset), `missing charger model: ${asset}`);
-    assert.ok(fs.existsSync(asset.replace(/model\.obj$/, "model.mtl")), `missing material file: ${asset}`);
+    const material = asset.replace(/model\.obj$/, "model.mtl");
+    assert.ok(fs.existsSync(material), `missing material file: ${asset}`);
+    for (const textureRef of fs.readFileSync(material, "utf8").matchAll(/^map_Kd\s+(.+)$/gm)) {
+      const texture = path.resolve(path.dirname(material), textureRef[1]);
+      assert.ok(texture.startsWith(`${path.resolve(packRoot)}${path.sep}`), `texture escapes resource pack folder: ${texture}`);
+      assert.ok(fs.existsSync(texture), `missing charger texture: ${texture}`);
+    }
   }
 
   const viewpointApi = execFileSync(
@@ -176,7 +205,9 @@ test("charger models use a modern Viewpoint resource pack and the owning mod id"
 
 test("Viewpoint keeps native charger actions and can recover a same-square charger target", () => {
   assert.match(lua, /state\.everything = true/);
-  assert.match(lua, /chargerOnSquare\(objectSquare\(object\)\)/);
+  assert.match(lua, /chargerOnSquare\(square\)/);
+  assert.match(lua, /chargerInVisibleFootprint\(square\)/);
+  assert.match(lua, /"model-footprint"/);
   assert.match(lua, /originalHarvest\(player, target, \.\.\.\)/);
   assert.match(lua, /MAX_TRACE_LINES = 24/);
   const output = compileAndRunKahlua();

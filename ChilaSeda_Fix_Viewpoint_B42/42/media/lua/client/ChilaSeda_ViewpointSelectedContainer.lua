@@ -12,6 +12,54 @@ require "TimedActions/ISInventoryTransferAction"
 require "ISUI/ISContextMenu"
 local fireTransfersLoaded, fireTransfers = pcall(require, "ChilaSeda_ViewpointFireTransfers")
 local fireTransfersAvailable = fireTransfersLoaded and type(fireTransfers) == "table"
+local placementTransferItems = setmetatable({}, { __mode = "k" })
+local placementTraceEnabled = true
+local placementTraceLimit = 16
+local placementTraceCount = 0
+local placementTraceLimitLogged = false
+local unpackValues = table.unpack or unpack
+
+local function placementTrace(event, fields)
+	if not placementTraceEnabled then return end
+	if placementTraceCount >= placementTraceLimit then
+		if not placementTraceLimitLogged then
+			placementTraceLimitLogged = true
+			print(TAG .. "placement event=trace-limit limit=" .. tostring(placementTraceLimit))
+		end
+		return
+	end
+	placementTraceCount = placementTraceCount + 1
+	print(TAG .. "placement event=" .. tostring(event) .. " " .. tostring(fields or ""))
+end
+
+local function packValues(...)
+	return { n = select("#", ...), ... }
+end
+
+local function withPlacementTransferItems(items, callback)
+	local marked = {}
+	for _, item in ipairs(items or {}) do
+		if item then
+			placementTransferItems[item] = true
+			marked[#marked + 1] = item
+		end
+	end
+	local ok, results = pcall(function() return packValues(callback()) end)
+	for _, item in ipairs(marked) do placementTransferItems[item] = nil end
+	if not ok then error(results, 0) end
+	return unpackValues(results, 1, results.n)
+end
+
+local function placementPickupDestination(item, main, selected)
+	if placementTransferItems[item] then return main, "place-action-requires-root" end
+	return selected, "selected-container"
+end
+
+local function shouldRoutePickupToSelected(player, item, source, sourceInPlayerInventory,
+		destination, main, selected)
+	return player and item and source and not sourceInPlayerInventory
+		and (destination == main or destination == selected)
+end
 
 local function translatedText(key, ...)
 	if type(getText) ~= "function" then return key end
@@ -292,8 +340,8 @@ ISInventoryTransferUtil.newInventoryTransferAction = function(player, item, sour
 		fireTransfers.trace(fireCallback, item, source)
 		return originalTransferFactory(player, item, source, main, time, ...)
 	end
-    local pickupToPlayer = player and item and source and not sourceInPlayerInventory
-        and (destination == main or destination == selected)
+    local pickupToPlayer = shouldRoutePickupToSelected(player, item, source,
+		sourceInPlayerInventory, destination, main, selected)
     if not pickupToPlayer then
         return originalTransferFactory(player, item, source, destination, time, ...)
     end
@@ -306,8 +354,14 @@ ISInventoryTransferUtil.newInventoryTransferAction = function(player, item, sour
 			originalTransferFactory(player, item, source, main, time, ...), player, item)
     end
 
-    local target = selected or main
+    local target, routeReason = placementPickupDestination(item, main, selected or main)
     if target ~= main and not canStoreIn(target, player, item) then target = main end
+    if placementTransferItems[item] then
+		placementTrace("transfer-route", "item=" .. tostring(item:getFullType())
+			.. " source=" .. tostring(source:getType())
+			.. " destination=" .. tostring(target:getType())
+			.. " reason=" .. tostring(routeReason))
+	end
     local action = originalTransferFactory(player, item, source, target, time, ...)
     if action and action:isValid() then
         return attachStoredItemNotice(action, player, item)
@@ -319,6 +373,77 @@ ISInventoryTransferUtil.newInventoryTransferAction = function(player, item, sour
     end
     if action and action:isValid() then return attachStoredItemNotice(action, player, item) end
 	return action
+end
+
+local function installPlacementTransferGuard()
+	pcall(require, "BuildingObjects/ISPlace3DItemCursor")
+	local cursor = rawget(_G, "ISPlace3DItemCursor")
+	if type(cursor) ~= "table" or type(cursor.create) ~= "function" then
+		placementTrace("guard-fallback", "reason=ISPlace3DItemCursor.create-unavailable")
+		return false
+	end
+	if cursor.__ChilaSedaPlacementTransferGuard then return true end
+	local originalCreate = cursor.create
+	cursor.create = function(self, ...)
+		local args = packValues(...)
+		return withPlacementTransferItems(self and self.items, function()
+			return originalCreate(self, unpackValues(args, 1, args.n))
+		end)
+	end
+	cursor.__ChilaSedaPlacementTransferGuard = true
+	placementTrace("guard-installed", "cursor=ISPlace3DItemCursor.create")
+	pcall(require, "TimedActions/ISDropWorldItemAction")
+	local dropAction = rawget(_G, "ISDropWorldItemAction")
+	if type(dropAction) == "table" and not dropAction.__ChilaSedaPlacementTrace then
+		local originalValid = dropAction.isValid
+		local originalPerform = dropAction.perform
+		local originalStop = dropAction.stop
+		local checkedActions = setmetatable({}, { __mode = "k" })
+		if type(originalValid) == "function" then
+			dropAction.isValid = function(self, ...)
+				local result = originalValid(self, ...)
+				if self.isPlaceItem and not checkedActions[self] then
+					checkedActions[self] = true
+					local rootContainsItem, rootContainsId = false, false
+					pcall(function()
+						local inventory = self.character:getInventory()
+						rootContainsItem = inventory:contains(self.item)
+						rootContainsId = inventory:containsID(self.item:getID())
+					end)
+					placementTrace("drop-check", "result=" .. tostring(result)
+						.. " rootContainsItem=" .. tostring(rootContainsItem)
+						.. " rootContainsId=" .. tostring(rootContainsId)
+						.. " item=" .. tostring(self.item:getFullType()))
+				end
+				return result
+			end
+		end
+		if type(originalPerform) == "function" then
+			dropAction.perform = function(self, ...)
+				local results = packValues(originalPerform(self, ...))
+				if self.isPlaceItem then placementTrace("drop-result", "result=placed item="
+					.. tostring(self.item and self.item:getFullType())) end
+				return unpackValues(results, 1, results.n)
+			end
+		end
+		if type(originalStop) == "function" then
+			dropAction.stop = function(self, ...)
+				if self.isPlaceItem then placementTrace("drop-result", "result=cancelled item="
+					.. tostring(self.item and self.item:getFullType())) end
+				return originalStop(self, ...)
+			end
+		end
+		dropAction.__ChilaSedaPlacementTrace = true
+		placementTrace("action-trace-installed", "class=ISDropWorldItemAction")
+	else
+		placementTrace("action-trace-fallback", "reason=ISDropWorldItemAction-unavailable")
+	end
+	return true
+end
+
+installPlacementTransferGuard()
+if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
+	Events.OnGameStart.Add(installPlacementTransferGuard)
 end
 
 pcall(require, "TimedActions/ISForageAction")

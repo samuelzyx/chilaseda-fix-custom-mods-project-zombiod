@@ -13,6 +13,9 @@ local foodTraceLines = 0
 local animalInstallFallbackLogged = false
 local animalInstallLogged = false
 local foodFallbackLogged = false
+local foodActionInstallLogged = false
+local foodActionFallbackLogged = false
+local blockedFoodActions = setmetatable({}, { __mode = "k" })
 local foodStatePlayer
 local foodWasAtLevelFour
 
@@ -176,6 +179,74 @@ local function showFoodFull()
 	end
 end
 
+local function showFoodBlocked(action, level)
+	local notices = ChilaSeda_ViewpointHaloNotifications
+	if type(notices) ~= "table" or type(notices.showProtected) ~= "function" then
+		foodTrace("eat-blocked", "result=fallback reason=halo-notes-unavailable level=" .. tostring(level))
+		return
+	end
+	local message = "Estas demasiado lleno para comer."
+	if type(getText) == "function" then
+		local ok, translated = pcall(getText, "Tooltip_CantEatMore")
+		if ok and type(translated) == "string" and translated ~= ""
+				and translated ~= "Tooltip_CantEatMore" then
+			message = translated
+		end
+	end
+	local ok, shown = pcall(notices.showProtected, message,
+		{ r = 0.35, g = 1, b = 0.48 },
+		"media/ui/survival_guide_spiffo/category_food_and_water.png", nil,
+		"Nutrition.CannotEatMore")
+	if ok and shown == true then
+		foodTrace("eat-blocked", "result=shown level=" .. tostring(level) .. " source=ISEatFoodAction.isValidStart")
+	else
+		foodTrace("eat-blocked", "result=fallback reason=halo-notes-rejected level=" .. tostring(level))
+	end
+end
+
+local function installFoodBlockedHook()
+	if type(ISEatFoodAction) ~= "table" or type(ISEatFoodAction.isValidStart) ~= "function" then
+		local ok = pcall(require, "TimedActions/ISEatFoodAction")
+		if not ok or type(ISEatFoodAction) ~= "table"
+				or type(ISEatFoodAction.isValidStart) ~= "function" then
+			if not foodActionFallbackLogged then
+				foodActionFallbackLogged = true
+				foodTrace("eat-blocked-install", "result=retry reason=ISEatFoodAction.isValidStart-unavailable")
+			end
+			return false
+		end
+	end
+	local actionClass = ISEatFoodAction
+	if actionClass.chilaSedaFoodBlockedHaloInstalled == true then return true end
+	local original = actionClass.isValidStart
+	actionClass.isValidStart = function(self, ...)
+		local canStart = original(self, ...)
+		if canStart == false and self and not blockedFoodActions[self] then
+			local character = self.character
+			if isLocalPlayer(character) then
+				local level = currentFoodEatenLevel(character)
+				if type(level) == "number" and level >= 3 then
+					blockedFoodActions[self] = true
+					showFoodBlocked(self, level)
+				elseif level == nil and not foodFallbackLogged then
+					foodFallbackLogged = true
+					foodTrace("eat-blocked", "result=fallback reason=FOOD_EATEN-level-unavailable")
+				end
+			else
+				blockedFoodActions[self] = true
+				foodTrace("eat-blocked", "result=skip reason=not-local-player")
+			end
+		end
+		return canStart
+	end
+	actionClass.chilaSedaFoodBlockedHaloInstalled = true
+	if not foodActionInstallLogged then
+		foodActionInstallLogged = true
+		foodTrace("eat-blocked-install", "result=installed method=ISEatFoodAction.isValidStart")
+	end
+	return true
+end
+
 local function onPlayerUpdate(player)
 	if not isLocalPlayer(player) then return end
 	local level = currentFoodEatenLevel(player)
@@ -205,6 +276,7 @@ local function onPlayerUpdate(player)
 end
 
 installAnimalPickupHook()
+installFoodBlockedHook()
 if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
 	Events.OnGameStart.Add(installAnimalPickupHook)
 end
@@ -216,6 +288,18 @@ if Events and Events.OnTick and type(Events.OnTick.Add) == "function"
 		end
 	end
 	Events.OnTick.Add(retryAnimalPickupHook)
+end
+if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
+	Events.OnGameStart.Add(installFoodBlockedHook)
+end
+if Events and Events.OnTick and type(Events.OnTick.Add) == "function"
+		and (type(ISEatFoodAction) ~= "table" or ISEatFoodAction.chilaSedaFoodBlockedHaloInstalled ~= true) then
+	local function retryFoodBlockedHook()
+		if installFoodBlockedHook() and type(Events.OnTick.Remove) == "function" then
+			Events.OnTick.Remove(retryFoodBlockedHook)
+		end
+	end
+	Events.OnTick.Add(retryFoodBlockedHook)
 end
 if Events and Events.OnPlayerUpdate and type(Events.OnPlayerUpdate.Add) == "function" then
 	Events.OnPlayerUpdate.Add(onPlayerUpdate)

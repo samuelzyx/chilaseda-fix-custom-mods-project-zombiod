@@ -479,8 +479,13 @@ local function queueNativePickup(target)
     if type(oldAdd) == "function" then
         queue.add = function(action, ...)
             if action and action.Type == "ISForageAction" then
-                forageQueued = true
-                tagForagePickupAction(action, icon, "vanilla")
+                if action.character ~= nil then
+                    forageQueued = true
+                    tagForagePickupAction(action, icon, "vanilla")
+                else
+                    tracePickup("result=rejected reason=character-null mode=vanilla fallback=queue-guard")
+                    return nil
+                end
             end
             return oldAdd(action, ...)
         end
