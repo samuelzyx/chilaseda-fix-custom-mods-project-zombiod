@@ -39,6 +39,12 @@ const vanillaContextMenuPath = path.join(
   "media/lua/client/ISUI/ISWorldObjectContextMenu.lua",
 );
 const vanillaContextMenu = fs.readFileSync(vanillaContextMenuPath, "utf8");
+const viewpointRoot =
+  "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint";
+const viewpointInteract = fs.readFileSync(
+  path.join(viewpointRoot, "42/media/lua/client/Viewpoint_Interact.lua"),
+  "utf8",
+);
 const vanillaChargerHandlerStart = vanillaContextMenu.indexOf(
   "local function onCarBatteryCharger_Activate",
 );
@@ -190,6 +196,17 @@ assert(#bootHandlers == 1 and #startHandlers == 1)
 bootHandlers[1]()
 startHandlers[1]()
 
+local filtered = ViewpointInteract.finish({
+    { name = "Available action", enabled = true },
+    { name = "Missing resources", enabled = false },
+    { name = "Vanilla disabled", enabled = false },
+    { name = "Missing availability state" },
+}, "contract", 3, nil)
+assert(#ViewpointInteract.actions == 1 and ViewpointInteract.actions[1].name == "Available action",
+    "unavailable vanilla actions must be omitted from the floating menu")
+assert(#filtered.labels == 1 and filtered.labels[1] == "Available action",
+    "finish result labels must match the filtered action list")
+
 local chargerState = ViewpointInteract.state(charger, {}, {})
 assert(chargerState.everything == true)
 local otherState = ViewpointInteract.state(other, {}, {})
@@ -239,9 +256,8 @@ assert(queuedActions[#queuedActions].name == "remove")
 
 charger.activated, charger.hasElectricity, charger.hasGridPower = false, false, false
 local connectedResult = ViewpointInteract.harvest(player, charger)
-local turnOnAction = actionNamed("ContextMenu_Turn_On")
-assert(turnOnAction and turnOnAction.enabled == false,
-    "vanilla turn-on action must stay disabled without grid power")
+assert(not actionNamed("ContextMenu_Turn_On"),
+    "vanilla turn-on action must be omitted without grid power")
 assert(actionNamed("ContextMenu_CarBatteryCharger_RemoveBattery"))
 
 charger.battery = nil
@@ -263,7 +279,9 @@ assert(string.find(trace, "event=menu-vanilla state=empty result=actions", 1, tr
 assert(string.find(trace, "event=menu-vanilla state=connected result=actions", 1, true))
 assert(string.find(trace, "event=menu route=same-square target=charger result=actions", 1, true))
 assert(string.find(trace, "event=menu route=direct target=charger result=actions", 1, true))
-assert(string.find(trace, "event=menu route=model-footprint target=charger result=actions", 1, true))
+assert(string.find(trace, "event=menu route=model-footprint target=charger result=actions", 1, true),
+    tostring(trace))
+assert(string.find(trace, "event=unavailable-options result=hidden", 1, true), tostring(trace))
 assert(#fallbackResult.labels > 0 and #directResult.labels > 0
     and #connectedResult.labels > 0 and #noBatteryResult.labels > 0
     and #footprintResult.labels > 0)
@@ -359,6 +377,12 @@ test("Viewpoint keeps native charger actions and can recover a same-square charg
   assert.match(lua, /chargerInVisibleFootprint\(square\)/);
   assert.match(lua, /"model-footprint"/);
   assert.match(lua, /buildVanillaChargerMenu/);
+  assert.match(lua, /hideUnavailableActions/);
+  assert.match(lua, /source=vanilla-enabled-state/);
+  assert.match(lua, /action\.enabled ~= true/);
+  assert.match(viewpointInteract, /enabled = not o\.notAvailable and not o\.isDisabled/);
+  assert.match(viewpointInteract, /enabled\[i\] = a\.enabled/);
+  assert.match(viewpointInteract, /if not a or not a\.enabled or not a\.fn then return end/);
   assert.match(vanillaChargerMenu, /ISConnectCarBatteryToChargerAction:new/);
   assert.match(vanillaChargerMenu, /ISTakeCarBatteryChargerAction:new/);
   assert.match(lua, /pcall\(originalHarvest, player, target, \.\.\.\)/);

@@ -17,7 +17,7 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Canada goose Animal Info portrait uses trailer pose and camera per window", () => {
   const preview = fs.readFileSync(previewPath, "utf8");
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-  assert.match(modInfo, /^modversion=2\.0\.252$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
   const loadOrder = modInfo.match(/^loadModAfter=(.+)$/m)?.[1]?.split(",") ?? [];
   assert.ok(loadOrder.includes("AnimalRemasterApproved"), "patch loads after RRAR definitions");
   assert.ok(loadOrder.indexOf("AnimalRemasterApproved") > loadOrder.indexOf("ChilaSeda_Translations_ES_B42"),

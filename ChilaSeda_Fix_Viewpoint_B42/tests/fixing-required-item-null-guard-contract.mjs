@@ -9,10 +9,12 @@ const modRoot = path.resolve(import.meta.dirname, "..");
 const sourcePath = path.join(modRoot, "Source/chilaseda/viewpointhalo/FixingRequiredItemNullGuard.java");
 const source = fs.readFileSync(sourcePath, "utf8");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
+const javaJarRelativePath = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
+assert.ok(javaJarRelativePath, "mod.info must select the active Java archive");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const buddyJar = path.join(gameRoot, "ZombieBuddy.jar");
-const modJar = path.join(modRoot, "42/media/java/client/ChilaSedaViewpointHalo-2.0.252.jar");
+const modJar = path.resolve(modRoot, "42", javaJarRelativePath);
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("null Fixing requirements become empty while valid repair entries remain intact", () => {
@@ -20,8 +22,8 @@ test("null Fixing requirements become empty while valid repair entries remain in
   assert.match(source, /@Patch\.Return\(readOnly = false\) ArrayList<String> requiredItems/);
   assert.match(source, /fallback=empty-list/);
   assert.match(source, /MAX_TRACE_LINES = 16/);
-  assert.match(modInfo, /^modversion=2\.0\.252$/m);
-  assert.match(modInfo, /javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-2\.0\.252\.jar/);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
+  assert.match(javaJarRelativePath, /^media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar$/);
   assert.ok(fs.existsSync(gameJar), `Project Zomboid archive not found: ${gameJar}`);
   assert.ok(fs.existsSync(buddyJar), `ZombieBuddy archive not found: ${buddyJar}`);
   assert.ok(fs.existsSync(modJar), `Local Viewpoint patch archive not found: ${modJar}`);

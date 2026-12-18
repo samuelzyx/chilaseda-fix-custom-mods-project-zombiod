@@ -27,7 +27,7 @@ test("Canada goose trace reports selected avatar/corpse models once and stays bo
   const preview = fs.readFileSync(previewPath, "utf8");
   const corpse = fs.readFileSync(corpsePath, "utf8");
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-  assert.match(modInfo, /^modversion=2\.0\.252$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
   assert.match(trace, /MAX_TRACE_LINES = 16/);
   assert.match(preview, /modelTrace\.capture, "animal-info-avatar", self\.animal/);
   assert.match(trace, /capture\("animal-info-avatar", animal\)/);

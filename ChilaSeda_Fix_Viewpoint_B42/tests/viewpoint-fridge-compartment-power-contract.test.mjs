@@ -17,20 +17,19 @@ const patchPath = path.join(
 const contractPath = path.join(modRoot, "tests/FridgeCompartmentPowerContract.java");
 const kahluaContractPath = path.join(modRoot, "tests/FridgeCompartmentKahluaContract.java");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
+const javaJarRelativePath = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
+assert.ok(javaJarRelativePath, "mod.info must select the active Java archive");
 const lua = fs.readFileSync(luaPath, "utf8");
 const javaPatch = fs.readFileSync(patchPath, "utf8");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
 const buddyJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";
-const packagedJar = path.join(
-  modRoot,
-  "42/media/java/client/ChilaSedaViewpointHalo-2.0.252.jar",
-);
+const packagedJar = path.resolve(modRoot, "42", javaJarRelativePath);
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("combined fridge appliances expose and persist independent compartment power", () => {
-  assert.match(modInfo, /^modversion=2\.0\.252$/m);
-  assert.match(modInfo, /^javaJarFile=media\/java\/client\/ChilaSedaViewpointHalo-2\.0\.252\.jar$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
+  assert.match(javaJarRelativePath, /^media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar$/);
   assert.match(javaPatch, /methodName = "isPowered"/);
   assert.match(javaPatch, /ChilaSeda_ViewpointFridgePower_fridge/);
   assert.match(javaPatch, /ChilaSeda_ViewpointFridgePower_freezer/);

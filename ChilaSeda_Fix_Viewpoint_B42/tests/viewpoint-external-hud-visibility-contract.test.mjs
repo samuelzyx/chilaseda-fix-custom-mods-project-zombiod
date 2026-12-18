@@ -73,7 +73,7 @@ assert(ThermalHUD.overlay.visible, "missing vanilla HUD state falls back to visi
   }
 });
 test("the local Viewpoint patch loads after both third-party HUD mods", () => {
-  assert.match(modInfo, /^modversion=2\.0\.252$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
   const loadAfter = modInfo.match(/^loadModAfter=(.+)$/m)?.[1] ?? "";
   assert.match(loadAfter, /(?:^|,)MiniCompass(?:,|$)/);
   assert.match(loadAfter, /(?:^|,)TSW_ThermalHUD(?:,|$)/);

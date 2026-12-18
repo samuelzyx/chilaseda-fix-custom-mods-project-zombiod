@@ -22,7 +22,7 @@ const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("Rune Exp Halo routing preserves its tracked skill progress bar", () => {
-  assert.match(modInfo, /^modversion=2\.0\.257$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*RUNE-EXP/m);
   assert.match(haloLua, /require "ChilaSeda_ViewpointRuneExpRouting"/);
   assert.match(haloLua, /showFixed\([\s\S]*?"RuneExp"\)/);

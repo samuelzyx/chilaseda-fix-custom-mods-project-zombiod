@@ -4,6 +4,7 @@ end
 
 local MAX_TRACE_LINES = 24
 local traceLines = 0
+local scopeTraceReported = false
 
 local function trace(event, details)
     if ChilaSedaViewpointBatteryChargerTrace ~= true or traceLines >= MAX_TRACE_LINES then return end
@@ -148,11 +149,43 @@ local function buildVanillaChargerMenu(view, charger, player)
     return result
 end
 
+local function hideUnavailableActions(actions)
+    if type(actions) ~= "table" then return 0 end
+    local removed = 0
+    for index = #actions, 1, -1 do
+        local action = actions[index]
+        if type(action) == "table" and action.enabled ~= true then
+            table.remove(actions, index)
+            removed = removed + 1
+        end
+    end
+    return removed
+end
+
 local function install()
     local view = ViewpointInteract
     if type(view) ~= "table" or type(view.state) ~= "function" or type(view.harvest) ~= "function" then
         trace("install", "result=fallback reason=ViewpointInteract-unavailable")
         return
+    end
+
+    if type(view.finish) == "function" then
+        if not view.chilaUnavailableActionFilterInstalled then
+            local originalFinish = view.finish
+            view.finish = function(actions, title, seen, thing, ...)
+                local total = type(actions) == "table" and #actions or 0
+                local hidden = hideUnavailableActions(actions)
+                if hidden > 0 then
+                    trace("unavailable-options", "result=hidden count=" .. tostring(hidden)
+                        .. " remaining=" .. tostring(total - hidden))
+                end
+                return originalFinish(actions, title, seen, thing, ...)
+            end
+            view.chilaUnavailableActionFilterInstalled = true
+            trace("availability-filter", "result=ready source=vanilla-enabled-state")
+        end
+    else
+        trace("availability-filter", "result=fallback reason=finish-unavailable")
     end
 
     if not view.chilaBatteryChargerScopeInstalled then
@@ -161,7 +194,10 @@ local function install()
             local state = originalState(object, worldobjects, player, ...)
             if isCharger(object) and type(state) == "table" then
                 state.everything = true
-                trace("scope", "result=expanded target=charger")
+                if not scopeTraceReported then
+                    scopeTraceReported = true
+                    trace("scope", "result=expanded target=charger")
+                end
             end
             return state
         end

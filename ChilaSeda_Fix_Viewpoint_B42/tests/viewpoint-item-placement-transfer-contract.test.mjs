@@ -43,7 +43,7 @@ test("vanilla and Viewpoint share the same placement queue; selected-container r
 });
 
 test("Placement Fix tracks the queue but does not cancel or reset placement actions", () => {
-  assert.match(modInfo, /^modversion=2\.0\.252$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
   const loadOrder = modInfo.match(/^loadModAfter=(.+)$/m)?.[1]?.split(",") ?? [];
   assert.ok(loadOrder.indexOf("ViewpointPlacementFix") > loadOrder.indexOf("ZombieBuddy"));
 

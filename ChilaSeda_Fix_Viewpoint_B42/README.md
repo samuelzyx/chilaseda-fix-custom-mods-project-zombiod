@@ -1,4 +1,9 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.261
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.262
+
+## Version 2.0.262
+
+- Hides vanilla world-interaction options whose collected state is unavailable or disabled. The filter uses Viewpoint's existing enabled flag for every menu action, so unavailable resources, power, or other vanilla prerequisites do not remain as selectable floating-menu rows. Available actions and callbacks keep their normal behavior.
+- Emits bounded `[ChilaSeda_ViewpointBatteryCharger] event=availability-filter` and `event=unavailable-options` diagnostics. The existing trace toggle controls these messages.
 
 ## Version 2.0.261
 

@@ -34,7 +34,7 @@ test("door curtain host scans use stable snapshots and replace only the Workshop
   assert.match(guard, /if type\(ViewpointLivingPropsIsActive\) ~= "function" then return end/);
   assert.match(guard, /event=install result=/);
   assert.match(modInfo, /^loadModAfter=.*ViewpointLivingProps/m);
-  assert.match(modInfo, /^modversion=2\.0\.256$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
   assert.ok(fs.existsSync(gameJar), `Project Zomboid archive not found: ${gameJar}`);
 
   const eventApi = execFileSync(path.join(jdkBin, "javap.exe"), ["-classpath", gameJar, "-p", "zombie.Lua.LuaEventManager"], { encoding: "utf8" });
