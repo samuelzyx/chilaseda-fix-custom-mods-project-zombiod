@@ -2,5 +2,17 @@
   "UI_ReadingArchive_Title": "Personal Magazine · Saved Readings",
   "UI_ReadingArchive_Empty": "You have not read any newspapers or flyers to save yet.",
   "UI_ReadingArchive_Open": "Open again",
-  "UI_ReadingArchive_Close": "Close"
+  "UI_ReadingArchive_Close": "Close",
+  "UI_ReadingArchive_Notes": "Notes and letters",
+  "UI_ReadingArchive_Flyers": "Flyers",
+  "UI_ReadingArchive_ID_Sex": "Sex",
+  "UI_ReadingArchive_ID_DateOfBirth": "Date of birth",
+  "UI_ReadingArchive_ID_Height": "Height",
+  "UI_ReadingArchive_ID_Weight": "Weight",
+  "UI_ReadingArchive_ID_Eyes": "Eyes",
+  "UI_ReadingArchive_ID_Street": "Street",
+  "UI_ReadingArchive_ID_CityStateZip": "City / State / ZIP",
+  "UI_ReadingArchive_ID_LicenseNumber": "License number",
+  "UI_ReadingArchive_ID_Issued": "Issued",
+  "UI_ReadingArchive_ID_Expires": "Expires"
 }

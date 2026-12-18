@@ -16,7 +16,22 @@ local CATEGORIES = {
 	{ id = "newspapers", label = "UI_ReadingArchive_Newspapers", order = 3 },
 	{ id = "maps", label = "UI_ReadingArchive_AnnotatedMaps", order = 4 },
 	{ id = "ids", label = "UI_ReadingArchive_Identifications", order = 5 },
+	{ id = "notes", label = "UI_ReadingArchive_Notes", order = 6 },
+	{ id = "flyers", label = "UI_ReadingArchive_Flyers", order = 7 },
 }
+
+local IIOI_TRACE = true
+
+local function getCategoryLabelKey(categoryId)
+	for _, category in ipairs(CATEGORIES) do
+		if category.id == categoryId then return category.label end
+	end
+	return "UI_ReadingArchive_MainIndex"
+end
+
+local function traceIIOI(marker, detail)
+	if IIOI_TRACE then print("[AlbumIIOI] " .. marker .. " " .. tostring(detail or "")) end
+end
 
 local function call(method, object, ...)
 	if not object or type(object[method]) ~= "function" then return nil end
@@ -27,6 +42,10 @@ end
 
 local function getMediaCategory(record)
 	if not record then return "magazines" end
+	local savedCategory = record.category
+	if savedCategory == "notes" or savedCategory == "flyers" or savedCategory == "ids" then
+		return savedCategory
+	end
 	local fullType = record.fullType or ""
 	local textKey = record.textKey or ""
 
@@ -36,8 +55,17 @@ local function getMediaCategory(record)
 		return "maps"
 	elseif string.find(fullType, "ID") or string.find(textKey, "Identification") then
 		return "ids"
+	elseif string.find(fullType, "Flier") or string.find(fullType, "Brochure") then
+		return "flyers"
 	end
 	return "magazines"
+end
+
+local function isArchiveRecord(record)
+	return record and type(record.id) == "string" and
+		((record.infoKey and record.titleKey and record.textKey) or
+		(type(record.textSnapshot) == "string" and record.textSnapshot ~= "") or
+		type(record.idDetails) == "table")
 end
 
 local function getArchive(player)
@@ -94,6 +122,24 @@ local function translated(key)
 	local value = getTextOrNull and getTextOrNull(key) or nil
 	if value and value ~= "" then return tostring(value) end
 	return tostring(key)
+end
+
+local function archiveRecordText(record)
+	if record and record.textPoolKey and record.textId then
+		local registry = rawget(_G, "ReadableItemRegistry")
+		local pool
+		if record.textPoolCategory then
+			local pools = rawget(_G, "LetterContentPools")
+			pool = type(pools) == "table" and pools[record.textPoolCategory] or nil
+		else
+			pool = rawget(_G, record.textPoolKey)
+		end
+		if pool and registry and type(registry.resolveTextById) == "function" then
+			local ok, value = pcall(registry.resolveTextById, pool, record.textId)
+			if ok and type(value) == "string" and value ~= "" then return value end
+		end
+	end
+	return record and record.textSnapshot or nil
 end
 
 local function recordTitle(record)
@@ -176,7 +222,7 @@ local function archiveRecordsFor(player)
 	local archive = getArchive(player)
 	local records = {}
 	for _, record in pairs(archive and archive.records or {}) do
-		if record.infoKey and record.titleKey and record.textKey
+		if isArchiveRecord(record)
 			and record.id ~= HERALD_TEST_ID and record.id ~= FASHIONABELLE_MEDIA_ID then
 			records[#records + 1] = record
 		end
@@ -541,7 +587,7 @@ local function makeArchiveRecordRenderer(window, record)
 		end,
 	}
 	local titleValue = recordTitle(record)
-	local textValue = translated(record.textKey) or ""
+	local textValue = archiveRecordText(record) or translated(record.textKey) or ""
 	local title = PZAPI.UI.Text{
 		x = 16, y = 14, font = UIFont.SdfOldBold,
 		scaleX = 0.62, scaleY = 0.62,
@@ -1088,7 +1134,7 @@ function ArchiveBookWindow:onKeyPress(key)
 	end
 end
 
-local function openArchiveBookWindow(playerNum)
+local function openArchiveBookWindow(playerNum, targetRecordId)
 	local window = ArchiveBookWindow:new(playerNum)
 	window.player = getSpecificPlayer(playerNum)
 	if window.player then
@@ -1097,6 +1143,14 @@ local function openArchiveBookWindow(playerNum)
 			recoverPrintMediaItems(window.player, call("getInventory", window.player), 0)
 		end
 		window.archiveRecords = archiveRecordsFor(window.player)
+		if targetRecordId then
+			for index, record in ipairs(window.archiveRecords) do
+				if record.id == targetRecordId then
+					window.currentPage = index + 4
+					break
+				end
+			end
+		end
 	end
 	local mainScreen = MainScreen and MainScreen.instance
 	local multiplayerClient = type(isClient) == "function" and isClient()
@@ -1171,7 +1225,7 @@ end
 
 function CategoryWindow:createChildren()
 	local margin = 18
-	local categoryLabel = getText("UI_ReadingArchive_" .. (self.categoryId == "index" and "MainIndex" or self.categoryId))
+	local categoryLabel = getText(getCategoryLabelKey(self.categoryId))
 
 	self.titleLabel = ISLabel:new(margin, 14, 26, categoryLabel, 0.95, 0.82, 0.57, 1, UIFont.Medium, false)
 	self.titleLabel:initialise()
@@ -1234,6 +1288,8 @@ function CategoryWindow:onOpenSelected()
 
 	if item.id and item.label then
 		openCategoryWindow(self.playerNum, item.id)
+	elseif item.id then
+		openArchiveBookWindow(self.playerNum, item.id)
 	else
 		openNativeMedia(item, self.playerNum)
 	end
@@ -1260,7 +1316,7 @@ function openCategoryWindow(playerNum, categoryId)
 	local records = {}
 
 	for _, record in pairs(archive and archive.records or {}) do
-		if record.infoKey and record.titleKey and record.textKey then
+		if isArchiveRecord(record) then
 			if categoryId == "index" or getMediaCategory(record) == categoryId then
 				table.insert(records, record)
 			end
@@ -1395,6 +1451,117 @@ local function archiveCompletedRead(action)
 	if not item or not player or not item.hasModData or not item:hasModData() then return end
 	local data = item:getModData()
 	if data and data.printMedia then storeRecord(player, data.printMedia, item) end
+end
+
+local function archiveIIOIItem(item, player)
+	if not item or not player or not item.hasModData or not item:hasModData() then return false end
+	local data = item:getModData()
+	if type(data) ~= "table" then return false end
+	local fullType = call("getFullType", item) or ""
+	local storedTextId = data.iioitmTextId
+	local textId = storedTextId or data.iioitmText
+	local registry = rawget(_G, "ReadableItemRegistry")
+	local text, category, stableId
+	local textPoolKey, textPoolCategory
+	if textId then
+		local poolKey = "NoteContentPool"
+		local pool = rawget(_G, poolKey)
+		category = "notes"
+		if string.find(fullType, "Letter") or string.find(fullType, "Mail") then
+			local letterCategory = rawget(_G, "LetterCategory")
+			local poolMap = rawget(_G, "LetterContentPools")
+			local resolvedCategory
+			if letterCategory and type(letterCategory.resolve) == "function" then
+				local ok, value = pcall(letterCategory.resolve, item)
+				if ok then resolvedCategory = value end
+			end
+			if resolvedCategory and type(poolMap) == "table" then
+				poolKey = "Letter_" .. tostring(resolvedCategory)
+				pool = poolMap[resolvedCategory]
+				textPoolCategory = resolvedCategory
+			end
+		end
+		textPoolKey = poolKey
+		if pool and registry and type(registry.resolveTextById) == "function" then
+			local ok, value = pcall(registry.resolveTextById, pool, textId)
+			if ok then text = value end
+		end
+		if not text and type(data.iioitmText) == "string" then text = data.iioitmText end
+		local itemId = call("getID", item) or fullType
+		stableId = "iioi:" .. poolKey .. ":" ..
+			tostring(storedTextId or ("legacy-" .. tostring(itemId)))
+	elseif type(data.iioitmDetails) == "table" then
+		category = "ids"
+		local details = data.iioitmDetails
+		stableId = "iioi:id:" .. tostring(details.licenseNumber or call("getID", item) or fullType)
+		local fields = {
+			{ "Sex", details.sex }, { "DateOfBirth", details.dob },
+			{ "Height", details.height }, { "Weight", details.weight },
+			{ "Eyes", details.eyes }, { "Street", details.street },
+			{ "CityStateZip", details.cityStateZip },
+			{ "LicenseNumber", details.licenseNumber },
+			{ "Issued", details.issued }, { "Expires", details.expires },
+		}
+		local lines = {}
+		for _, field in ipairs(fields) do
+			if field[2] ~= nil and tostring(field[2]) ~= "" then
+				lines[#lines + 1] = getText("UI_ReadingArchive_ID_" .. field[1]) .. ": " .. tostring(field[2])
+			end
+		end
+		text = table.concat(lines, "\n")
+	else
+		return false
+	end
+	if type(text) ~= "string" or text == "" then
+		traceIIOI("fallback-empty", "category=" .. tostring(category))
+		return false
+	end
+	local itemName = call("getName", item)
+	local record = {
+		id = stableId,
+		itemName = itemName and tostring(itemName) or fullType,
+		fullType = fullType,
+		category = category,
+		textSnapshot = text,
+		textPoolKey = textPoolKey,
+		textPoolCategory = textPoolCategory,
+		textId = storedTextId and tostring(storedTextId) or nil,
+	}
+	if category == "ids" then
+		record.idDetails = {}
+		for key, value in pairs(data.iioitmDetails) do
+			if type(value) == "string" or type(value) == "number" or type(value) == "boolean" then
+				record.idDetails[key] = value
+			end
+		end
+	end
+	local archive = getArchive(player)
+	if not archive then return false end
+	local old = archive.records[stableId]
+	if old then
+		for key, value in pairs(record) do if old[key] == nil then old[key] = value end end
+	else
+		archive.records[stableId] = record
+	end
+	archive.discovered[stableId] = true
+	traceIIOI("archived", "category=" .. tostring(category))
+	return true
+end
+
+local function installIIOIArchiveBridge()
+	local registry = rawget(_G, "ReadableItemRegistry")
+	if not registry or type(registry.open) ~= "function" or registry._ChilaSedaAlbumBridge then return end
+	local original = registry.open
+	registry.open = function(item, playerNum, ...)
+		local results = { original(item, playerNum, ...) }
+		local player = type(getSpecificPlayer) == "function" and getSpecificPlayer(playerNum or 0) or nil
+		local ok, archived = pcall(archiveIIOIItem, item, player)
+		if not ok then traceIIOI("fallback-error", archived)
+		elseif not archived then traceIIOI("fallback-unrecognized", call("getFullType", item)) end
+		return unpack(results)
+	end
+	registry._ChilaSedaAlbumBridge = true
+	traceIIOI("installed", "ReadableItemRegistry.open")
 end
 
 local ARCHIVE_ICON_TEXTURE = "media/textures/Item_ChilaSeda_Album_InventoryIcon.png"
@@ -1597,6 +1764,7 @@ end)
 Events.OnGameStart.Add(function()
 	ensureArchiveItem(type(getPlayer) == "function" and getPlayer() or nil)
 	installArchiveReadRedirect()
+	installIIOIArchiveBridge()
 	require "TimedActions/ISReadABook"
 	if not ISReadABook or ISReadABook._ChilaSedaReadingArchiveWrapped then return end
 	local originalComplete = ISReadABook.complete

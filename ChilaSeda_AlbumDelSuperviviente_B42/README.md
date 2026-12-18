@@ -57,3 +57,11 @@ Con el mod activo, abre el álbum y sigue `Documentacion/P-002.5_Report.md`. Com
 - [🏠 Inicio del repositorio](../README.md)
 - [🤝 Cómo contribuir](../CONTRIBUTING.md)
 - [🚀 Releases de mods](../docs/releases/README.md)
+
+## Cambios de 0.4.4
+
+- El puente opcional archiva notas y cartas abiertas con el registro y los pools de texto de ItIsOfInterestToMe. Incluye las entradas de More Stories y sus traducciones activas sin copiar contenido de otros mods.
+- Los datos de identificaciones legibles aparecen como paginas de texto en Identificaciones.
+- Los medios impresos Base.Flier y los folletos se agrupan en Volantes.
+- No agrega dependencias Workshop ni activa mods en el save. Las trazas usan el prefijo `[AlbumIIOI]`.
+- True Reading esta discontinuado y no se integra.
