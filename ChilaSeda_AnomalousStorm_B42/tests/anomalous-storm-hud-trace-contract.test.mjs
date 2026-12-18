@@ -43,7 +43,7 @@ test("diagnostic is enabled by the existing local storm mod and documents its li
   const info = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
   const readme = fs.readFileSync(path.join(modRoot, "README.md"), "utf8");
   const trace = fs.readFileSync(tracePath, "utf8");
-  assert.match(info, /^modversion=0\.4\.26$/m);
+  assert.match(info, /^modversion=0\.4\.27$/m);
   assert.match(info, /^loadModAfter=.*Viewpoint/m);
   assert.match(readme, /HUD Trace/);
   assert.match(readme, /event=metrics-change/);
@@ -51,4 +51,25 @@ test("diagnostic is enabled by the existing local storm mod and documents its li
   assert.match(trace, /MAX_CHANGES = 80/);
   assert.match(trace, /javaBindingUnavailable = false/);
   assert.match(trace, /logFallback\("luajava\.bindClass", "unavailable"\)/);
+});
+
+test("red storm overlay stays visible while the HUD is hidden", () => {
+  const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
+    ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
+  assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
+  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "anomalous-storm-hud-visibility-"));
+  try {
+    const harness = path.join(modRoot, "tests/AnomalousStormHudVisibilityKahluaContract.java");
+    execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
+    const result = execFileSync(
+      path.join(jdkBin, "java.exe"),
+      ["-classpath", `${gameJar};${tempDir}`, "AnomalousStormHudVisibilityKahluaContract",
+        path.join(modRoot, "42/media/lua/client/ChilaSeda_AnomalousStorm_Rect.lua")],
+      { cwd: path.dirname(gameJar), encoding: "utf8" },
+    );
+    assert.match(result, /Anomalous storm HUD visibility Kahlua contract passed/);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
 });

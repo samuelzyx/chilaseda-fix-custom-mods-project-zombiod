@@ -1,6 +1,41 @@
 require "ISUI/ISUIElement"
 
 ChilaSeda_AnomalousStorm_Rect = ISUIElement:derive("ChilaSeda_AnomalousStorm_Rect")
+local HUD_TRACE_ENABLED = false
+local stormVisibilityFallbackLogged = false
+local stormOverlayPreserveLogged = false
+
+local function preserveStormOverlayWhenHudHidden()
+	local handler = ISUIHandler
+	if not handler or type(handler.setVisibleAllUI) ~= "function" then
+		if not stormVisibilityFallbackLogged then
+			stormVisibilityFallbackLogged = true
+			print("[Anomalous Storm HUD] fallback=ISUIHandler.setVisibleAllUI-unavailable")
+		end
+		return false
+	end
+	if handler.chilaSedaStormVisibilityHook then return true end
+
+	local original = handler.setVisibleAllUI
+	handler.setVisibleAllUI = function(visible)
+		original(visible)
+		local overlay = ChilaSeda_AnomalousStorm_Rect.instance
+		if not visible and overlay and (tonumber(overlay.a) or 0) > 0 then
+			overlay:setVisible(true)
+			if HUD_TRACE_ENABLED and not stormOverlayPreserveLogged then
+				stormOverlayPreserveLogged = true
+				print("[Anomalous Storm HUD] event=overlay-preserved hudVisible=false alpha=" .. tostring(overlay.a))
+			end
+		end
+	end
+	handler.chilaSedaStormVisibilityHook = true
+	if HUD_TRACE_ENABLED then print("[Anomalous Storm HUD] event=visibility-hook-installed") end
+	return true
+end
+
+if Events and Events.OnGameStart and Events.OnGameStart.Add then
+	Events.OnGameStart.Add(preserveStormOverlayWhenHudHidden)
+end
 
 function ChilaSeda_AnomalousStorm_Rect:initialise()
 	ISUIElement.initialise(self)
@@ -63,6 +98,7 @@ function ChilaSeda_AnomalousStorm_Rect:setAlpha(alpha)
 end
 
 function ChilaSeda_AnomalousStorm_Rect:new(alpha, red, green, blue)
+	preserveStormOverlayWhenHudHidden()
 	local core = getCore()
 	local object = ISUIElement.new(self, 0, 0, core:getScreenWidth(), core:getScreenHeight())
 	setmetatable(object, self)

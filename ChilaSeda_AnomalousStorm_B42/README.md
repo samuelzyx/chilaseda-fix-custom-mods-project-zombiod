@@ -52,3 +52,7 @@ Para revisar la ralentizacion al nivel acordado, en el mundo descartable comprue
 La version local 0.4.25 agrega `zzzz_ChilaSeda_AnomalousStorm_HudTrace.lua`, una traza de solo lectura para comparar cambios de escala del HUD con la camara durante una emision. Registra cada segundo si cambian la resolucion, `Core.scale`, tamano de fuente, opcion de zoom, zoom/viewport de camara, modo de Viewpoint y dimensiones/alfa de la mascara roja. Emite una muestra periodica cada 15 segundos (hasta 120 por ciclo) y limita a 80 los eventos de cambio. La version 0.4.26 detecta antes si Kahlua carece de `luajava.bindClass`, registra un solo fallback y continua con las metricas Lua disponibles, sin lanzar una excepcion por cada clase.
 
 Busca `[Anomalous Storm HUD Trace] event=loaded`, `event=cycle-start`, `event=sample`, `event=metrics-change`, `event=fallback` y `event=cycle-end` en `DebugLog.txt`. Esta instrumentacion no modifica la escala, la camara ni el overlay y no confirma por si sola la causa; sirve para capturar el siguiente ciclo de tormenta.
+
+## Capa roja al ocultar el HUD
+
+Desde 0.4.27, al usar Toggle UI desaparecen los elementos del HUD pero la capa roja de Anomalous Storm permanece visible hasta que termina el efecto. La traza opcional de este comportamiento esta apagada por defecto; para reactivarla cambia `HUD_TRACE_ENABLED = false` en `ChilaSeda_AnomalousStorm_Rect.lua` a `true`. Busca `[Anomalous Storm HUD] event=visibility-hook-installed`, `event=overlay-preserved` o `fallback=ISUIHandler.setVisibleAllUI-unavailable` en `DebugLog.txt`.
