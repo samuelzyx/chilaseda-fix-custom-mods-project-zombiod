@@ -70,37 +70,29 @@ local function auditWeaponItemTypes()
 					sharpenableMismatches[#sharpenableMismatches + 1] = id
 				end
 			end
-			local worldModel = item:getWorldStaticModel()
 			local weaponSprite = item:getWeaponSprite()
-			local worldScript = worldModel and manager:getModelScript(worldModel)
 			local weaponScript = weaponSprite and manager:getModelScript(weaponSprite)
-			if worldScript and weaponScript then
-				local worldMesh = worldScript:getMeshName()
-				local worldTexture = worldScript:getTextureName()
+			if weaponScript then
 				local heldMesh = weaponScript:getMeshName()
 				local heldTexture = weaponScript:getTextureName()
-				local worldAttachment = worldScript:getAttachmentById("world")
+				local worldAttachment = weaponScript:getAttachmentById("world")
 				local handAttachment = weaponScript:getAttachmentById("Bip01_Prop2")
-				if worldMesh and worldTexture and heldMesh and heldTexture and worldAttachment and handAttachment then
-					trace("weapon model result=ready item=" .. id .. " world=" .. tostring(worldModel)
-						.. " worldMesh=" .. tostring(worldMesh) .. " worldTexture=" .. tostring(worldTexture)
+				if heldMesh and heldTexture and worldAttachment and handAttachment then
+					trace("weapon model result=ready item=" .. id
 						.. " weaponSprite=" .. tostring(weaponSprite)
 						.. " heldMesh=" .. tostring(heldMesh) .. " heldTexture=" .. tostring(heldTexture)
-						.. " worldAttachment=ready handAttachment=ready")
+						.. " worldAttachment=ready handAttachment=ready groundSource=WeaponSprite")
 				else
 					invalidModels[#invalidModels + 1] = id .. "=incomplete-model-script"
 					trace("weapon model fallback=incomplete-model-script item=" .. id
-						.. " world=" .. tostring(worldModel) .. " worldMesh=" .. tostring(worldMesh)
 						.. " weaponSprite=" .. tostring(weaponSprite) .. " heldMesh=" .. tostring(heldMesh)
 						.. " worldAttachment=" .. tostring(worldAttachment ~= nil)
 						.. " handAttachment=" .. tostring(handAttachment ~= nil))
 				end
 			else
-				invalidModels[#invalidModels + 1] = id .. "=" .. tostring(worldModel)
-					.. "/" .. tostring(weaponSprite)
+				invalidModels[#invalidModels + 1] = id .. "=missing-weapon-sprite-model"
 				trace("weapon model fallback=missing-model-script item=" .. id
-					.. " world=" .. tostring(worldModel) .. " weaponSprite=" .. tostring(weaponSprite)
-					.. " worldScript=" .. tostring(worldScript ~= nil)
+					.. " weaponSprite=" .. tostring(weaponSprite)
 					.. " weaponScript=" .. tostring(weaponScript ~= nil))
 			end
 		else

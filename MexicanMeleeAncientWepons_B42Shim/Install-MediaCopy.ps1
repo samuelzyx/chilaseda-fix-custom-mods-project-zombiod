@@ -41,7 +41,18 @@ $scriptOverrides = @(
 	'clothing\MexicanMeleeAncientWepons_clothing_suits.txt'
 )
 $clothingOverrides = @('clothing.xml')
-$modelOverrides = @('weapons\2handed\lanzateputzopilli.x')
+$modelOverrides = @(
+	'weapons\1handed\armamaya.x',
+	'weapons\1handed\cuchillotecpal.x',
+	'weapons\1handed\hachadesilex.x',
+	'weapons\1handed\hachaobsidiana.x',
+	'weapons\1handed\macuahitultdemano.x',
+	'weapons\2handed\bateconobsidiana.x',
+	'weapons\2handed\bateconsilex.x',
+	'weapons\2handed\espadamacuahuitl.x',
+	'weapons\2handed\espadaezilacatzin.x',
+	'weapons\2handed\lanzateputzopilli.x'
+)
 $luaCompatibilityPatches = @(
 	@{
 		RelativePath = 'lua/shared/Foraging/MexicanMeleeAncientWepons_forageDefinitions.lua'

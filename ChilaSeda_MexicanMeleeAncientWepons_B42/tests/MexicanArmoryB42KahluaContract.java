@@ -201,13 +201,44 @@ public final class MexicanArmoryB42KahluaContract {
                 "lanzadenamor", "espadaderosita", "masodeplebeyo", "garrotedeguerrero",
                 "cuauhololli", "bateconobsidiana", "bateconsilex", "armamaya"
         };
-        for (String weaponId : weaponIds) {
+        String[] weaponCategories = {
+                "base:longblade", "base:axe", "base:axe", "base:axe",
+                "base:longblade", "base:smallblade", "base:improvised;base:spear",
+                "base:longblade", "base:improvised;base:spear", "base:longblade",
+                "base:smallblunt", "base:smallblunt", "base:improvised;base:blunt",
+                "base:improvised;base:blunt", "base:improvised;base:blunt", "base:smallblade"
+        };
+        String[] numericFields = {"CriticalChance", "MinDamage", "MaxDamage", "MinRange", "MaxRange"};
+        for (int i = 0; i < weaponIds.length; i++) {
+            String weaponId = weaponIds[i];
             assertItemType(weaponScript, weaponId, "base:weapon");
             Block weapon = findBlock(weaponScript, "item", weaponId);
             if (!weaponId.equals(value(weapon, "WeaponSprite"))
-                    || !weaponId.equals(value(weapon, "WorldStaticModel"))) {
-                throw new AssertionError("B42 weapon model bindings are incomplete for floor/held rendering: "
+                    || value(weapon, "WorldStaticModel") != null) {
+                throw new AssertionError("B42 weapon must use WeaponSprite and its native world attachment: "
                         + weaponId);
+            }
+            if (!weaponCategories[i].equals(value(weapon, "Categories"))) {
+                throw new AssertionError("B42 weapon category is invalid for " + weaponId + ": "
+                        + value(weapon, "Categories"));
+            }
+            for (String field : numericFields) {
+                String raw = value(weapon, field);
+                try {
+                    if (raw == null || !Double.isFinite(Double.parseDouble(raw))) throw new NumberFormatException();
+                } catch (NumberFormatException invalid) {
+                    throw new AssertionError("B42 weapon field is missing or nonnumeric: "
+                            + weaponId + "." + field + "=" + raw);
+                }
+            }
+            if (Double.parseDouble(value(weapon, "MaxDamage")) < Double.parseDouble(value(weapon, "MinDamage"))
+                    || Double.parseDouble(value(weapon, "MaxRange")) < Double.parseDouble(value(weapon, "MinRange"))) {
+                throw new AssertionError("B42 weapon damage/reach interval is inverted: " + weaponId);
+            }
+            String damageCategory = value(weapon, "DamageCategory");
+            if (value(weapon, "SwingAnim") == null
+                    || (damageCategory != null && !damageCategory.matches("(?i)(Slash|Blunt|Pierce)"))) {
+                throw new AssertionError("B42 weapon combat animation or damage category is invalid: " + weaponId);
             }
         }
         Path[] convertedItems = {

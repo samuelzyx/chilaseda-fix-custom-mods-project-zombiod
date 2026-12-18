@@ -46,17 +46,104 @@ function scriptBlock(source, type, name) {
   return null;
 }
 
+function matchingBraceEnd(source, openIndex) {
+  let depth = 0;
+  for (let index = openIndex; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    if (source[index] === "}") depth -= 1;
+    if (depth === 0) return index;
+  }
+  return -1;
+}
+
+function multiplyMatrix(a, b) {
+  const result = Array(16).fill(0);
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      for (let index = 0; index < 4; index += 1) {
+        result[row * 4 + column] += a[row * 4 + index] * b[index * 4 + column];
+      }
+    }
+  }
+  return result;
+}
+
+function xModelBounds(source) {
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const frames = [];
+  for (const match of source.matchAll(/\bFrame\s+[A-Za-z0-9_]+\s*\{/g)) {
+    const open = source.indexOf("{", match.index);
+    const end = matchingBraceEnd(source, open);
+    assert.ok(end > open, "X model frame has balanced braces");
+    const body = source.slice(open + 1, end);
+    const matrixText = body.match(/FrameTransformMatrix\s*\{([^}]*)\}/)?.[1];
+    let matrix = identity;
+    if (matrixText !== undefined) {
+      matrix = [...matrixText.matchAll(/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g)]
+        .map(([value]) => Number(value));
+      assert.equal(matrix.length, 16, "X frame transform has 16 matrix values");
+      assert.ok(matrix.every(Number.isFinite), "X frame transform values are finite");
+    }
+    frames.push({ start: match.index, end, matrix });
+  }
+
+  const points = [];
+  let meshCount = 0;
+  for (const match of source.matchAll(/\bMesh\s+[A-Za-z0-9_.]+\s*\{\s*(\d+)\s*;/g)) {
+    const open = source.indexOf("{", match.index);
+    const end = matchingBraceEnd(source, open);
+    assert.ok(end > open, "X mesh has balanced braces");
+    const vertexCount = Number(match[1]);
+    const meshBody = source.slice(open + 1, end);
+    const vertexStart = match.index + match[0].length;
+    const tail = source.slice(vertexStart, end);
+    const faceStart = /^\s*(\d+)\s*;\s*(?:\r?\n\s*)+(\d+)\s*;/m.exec(tail);
+    assert.ok(faceStart, "X mesh has face and first-face counts after its vertices");
+    const vertexText = tail.slice(0, faceStart.index);
+    const vertices = [...vertexText.matchAll(/(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?);\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?);\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?);/g)]
+      .slice(0, vertexCount)
+      .map((vertex) => vertex.slice(1).map(Number));
+    assert.equal(vertices.length, vertexCount, "X mesh vertex count matches its vertex table");
+    assert.ok(vertices.flat().every(Number.isFinite), "X mesh vertices are finite");
+    const uvText = meshBody.match(/MeshTextureCoords\s*\{\s*(\d+)\s*;([\s\S]*?)\}/)?.[2];
+    if (uvText !== undefined) {
+      const uvCount = Number(meshBody.match(/MeshTextureCoords\s*\{\s*(\d+)\s*;/)?.[1]);
+      const uvs = [...uvText.matchAll(/(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?);\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?);/g)];
+      assert.equal(uvs.length, uvCount, "X mesh UV count matches its UV table");
+      assert.ok(uvs.every((uv) => uv.slice(1).every((value) => Number.isFinite(Number(value)))),
+        "X mesh UV coordinates are finite");
+    }
+    const ancestors = frames.filter((frame) => match.index > frame.start && end < frame.end)
+      .sort((a, b) => a.start - b.start);
+    const world = ancestors.reduce((parent, frame) => multiplyMatrix(frame.matrix, parent), identity);
+    for (const vertex of vertices) {
+      points.push([
+        vertex[0] * world[0] + vertex[1] * world[4] + vertex[2] * world[8] + world[12],
+        vertex[0] * world[1] + vertex[1] * world[5] + vertex[2] * world[9] + world[13],
+        vertex[0] * world[2] + vertex[1] * world[6] + vertex[2] * world[10] + world[14],
+      ]);
+    }
+    meshCount += 1;
+  }
+  assert.ok(meshCount > 0, "X model contains at least one mesh");
+  const bounds = [0, 1, 2].map((axis) => [
+    Math.min(...points.map((point) => point[axis])),
+    Math.max(...points.map((point) => point[axis])),
+  ]);
+  return bounds;
+}
+
 test("B42 bootstrap restores native foraging and normalizes legacy definitions", () => {
   assert.match(modInfo, /^id=ChilaSeda_MexicanMeleeAncientWepons_B42$/m);
   assert.match(modInfo, /^require=ZombieBuddy,Viewpoint$/m);
   assert.match(modInfo, /^loadModBefore=MexicanMeleeAncientWepons$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(modInfo, /^versionMax=42\.23$/m);
-  assert.match(modInfo, /^modversion=0\.1\.11$/m);
+  assert.match(modInfo, /^modversion=0\.1\.12$/m);
   assert.match(shimInfo, /^id=MexicanMeleeAncientWepons$/m);
   assert.match(shimInfo, /^versionMin=42.22$/m);
   assert.match(shimInfo, /^versionMax=42\.23$/m);
-  assert.match(shimInfo, /^modversion=0\.1\.4$/m);
+  assert.match(shimInfo, /^modversion=0\.1\.5$/m);
   assert.match(shimInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(lua, /ChilaSedaMexicanArmoryB42TraceEnabled = true/);
   assert.match(lua, /weapon audit result=ready itemType=base:weapon/);
@@ -69,7 +156,8 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(lua, /ScriptManager and ScriptManager\.instance/);
   assert.match(lua, /FindItem\("MexicanMeleeAncientWepons\." \.\. id\)/);
   assert.match(lua, /item:isItemType\(ItemType\.WEAPON\)/);
-  assert.match(lua, /item:getWorldStaticModel\(\)/);
+  assert.match(lua, /groundSource=WeaponSprite/);
+  assert.doesNotMatch(lua, /item:getWorldStaticModel\(\)/);
   assert.match(lua, /item:getWeaponSprite\(\)/);
   assert.match(lua, /traceLimit = 24/);
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
@@ -187,6 +275,24 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     "bateconobsidiana",
     "bateconsilex",
   ];
+  const expectedCategories = {
+    macuahitultdemano: "base:longblade",
+    hachadesilex: "base:axe",
+    hachadecobre: "base:axe",
+    hachaobsidiana: "base:axe",
+    espadamacuahuitl: "base:longblade",
+    cuchillotecpal: "base:smallblade",
+    lanzateputzopilli: "base:improvised;base:spear",
+    espadaezilacatzin: "base:longblade",
+    lanzadenamor: "base:improvised;base:spear",
+    espadaderosita: "base:longblade",
+    masodeplebeyo: "base:smallblunt",
+    garrotedeguerrero: "base:smallblunt",
+    cuauhololli: "base:improvised;base:blunt",
+    bateconobsidiana: "base:improvised;base:blunt",
+    bateconsilex: "base:improvised;base:blunt",
+    armamaya: "base:smallblade",
+  };
   const vanillaFixingRecipes = fs.readFileSync(
     path.join(gameRoot, "media/scripts/generated/recipes/recipes_fixing.txt"),
     "utf8",
@@ -227,11 +333,29 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   for (const [id, target] of Object.entries(weaponTargets)) {
     const block = weaponOverride.match(new RegExp(`item\\s+${id}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`))?.[1];
     assert.ok(block, `weapon item block exists: ${id}`);
+    const propertyKeys = [...block.matchAll(/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=/gm)]
+      .map(([, key]) => key.toLowerCase());
+    assert.equal(new Set(propertyKeys).size, propertyKeys.length,
+      `${id} has no duplicate item properties with conflicting active values`);
     assert.match(block, /ItemType\s*=\s*base:weapon\s*,/i, `${id} uses the B42 HandWeapon item type`);
     assert.doesNotMatch(block, /\bType\s*=\s*Weapon\b/i, `${id} has no legacy B41 item type`);
     assert.match(block, new RegExp(`Weight\\s*=\\s*${target.toFixed(2)}\\b`), `${id} weight target`);
     assert.match(block, new RegExp(`WeaponSprite\\s*=\\s*${id}\\b`, "i"), `${id} resolves its 3D weapon model`);
-    assert.match(block, new RegExp(`WorldStaticModel\\s*=\\s*${id}\\b`, "i"), `${id} uses its 3D model when dropped on the floor`);
+    assert.doesNotMatch(block, /\bWorldStaticModel\s*=/i,
+      `${id} uses the B42 HandWeapon world attachment for its floor model`);
+    assert.match(block, new RegExp(`Categories\\s*=\\s*${expectedCategories[id].replaceAll(";", "\\s*;\\s*")}\\s*,`, "i"),
+      `${id} uses recognized B42 weapon categories`);
+    for (const field of ["CriticalChance", "MinDamage", "MaxDamage", "MinRange", "MaxRange"]) {
+      const value = block.match(new RegExp(`\\b${field}\\s*=\\s*(-?\\d+(?:\\.\\d+)?)\\s*,`, "i"))?.[1];
+      assert.ok(value !== undefined, `${id} has a numeric ${field}`);
+      assert.ok(Number.isFinite(Number(value)), `${id} ${field} is finite`);
+    }
+    const minDamage = Number(block.match(/\bMinDamage\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
+    const maxDamage = Number(block.match(/\bMaxDamage\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
+    const minRange = Number(block.match(/\bMinRange\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
+    const maxRange = Number(block.match(/\bMaxRange\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
+    assert.ok(maxDamage >= minDamage, `${id} damage interval is ordered`);
+    assert.ok(maxRange >= minRange, `${id} reach interval is ordered`);
     const attachmentType = block.match(/AttachmentType\s*=\s*([A-Za-z0-9_]+)\s*,/i)?.[1];
     assert.ok(attachmentType, `${id} has a body attachment category`);
     for (const location of [backAttachmentNames.get(attachmentType), backReplacementNames.get(attachmentType)].filter(Boolean)) {
@@ -256,26 +380,70 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
       `${id} has a world/floor transform`);
     assert.match(block, /attachment\s+Bip01_Prop2\s*\{[\s\S]*?offset\s*=[^,]+,[\s\S]*?rotate\s*=[^,]+,/,
       `${id} has a held-weapon transform`);
+    for (const attachmentId of ["world", "Bip01_Prop2"]) {
+      const attachment = block.match(new RegExp(
+        `attachment\\s+${attachmentId}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`,
+      ))?.[1];
+      const offset = attachment?.match(/offset\s*=\s*([^,]+),/i)?.[1]
+        .trim().split(/\s+/).map(Number);
+      const rotation = attachment?.match(/rotate\s*=\s*([^,]+),/i)?.[1]
+        .trim().split(/\s+/).map(Number);
+      assert.equal(offset?.length, 3, `${id} ${attachmentId} has a three-axis offset`);
+      assert.equal(rotation?.length, 3, `${id} ${attachmentId} has a three-axis rotation`);
+      assert.ok([...offset, ...rotation].every(Number.isFinite),
+        `${id} ${attachmentId} transform values are finite`);
+      assert.ok(offset.every((value) => Math.abs(value) <= 1),
+        `${id} ${attachmentId} offset stays close to the model origin`);
+    }
     const mesh = block.match(/mesh\s*=\s*([^,]+),/)?.[1].trim();
     const texture = block.match(/texture\s*=\s*([^,]+),/)?.[1].trim();
-    assert.ok(mesh && fs.existsSync(path.join(workshopModRoot, "media/models_x", `${mesh}.x`)),
-      `${id} mesh exists in the subscribed Workshop assets`);
-    assert.ok(texture && fs.existsSync(path.join(workshopModRoot, "media/textures", `${texture}.png`)),
+    const localMeshPath = mesh && path.join(modRoot, "42/media/models_x", `${mesh}.x`);
+    const workshopMeshPath = mesh && path.join(workshopModRoot, "media/models_x", `${mesh}.x`);
+    assert.ok(mesh && (fs.existsSync(localMeshPath) || fs.existsSync(workshopMeshPath)),
+    `${id} mesh exists in the local override or subscribed Workshop assets`);
+    const meshSource = fs.readFileSync(fs.existsSync(localMeshPath) ? localMeshPath : workshopMeshPath, "utf8");
+    const bounds = xModelBounds(meshSource);
+    const spans = bounds.map(([min, max]) => max - min);
+    assert.ok(spans[1] > spans[0] && spans[1] > spans[2],
+      `${id} mesh long axis follows the B42 positive-Y hand/world basis`);
+    assert.ok(Math.max(...spans) < 1.5,
+      `${id} mesh remains within a plausible one-meter weapon envelope`);
+    assert.ok(bounds[1][1] > Math.abs(bounds[1][0]),
+      `${id} weapon head extends from the grip in positive Y`);
+    const texturePath = texture && path.join(workshopModRoot, "media/textures", `${texture}.png`);
+    assert.ok(texturePath && fs.existsSync(texturePath),
       `${id} texture exists in the subscribed Workshop assets`);
+    const textureBytes = fs.readFileSync(texturePath);
+    assert.equal(textureBytes.toString("hex", 1, 4), "504e47", `${id} texture is a PNG`);
+    assert.ok(textureBytes.readUInt32BE(16) > 0 && textureBytes.readUInt32BE(20) > 0,
+      `${id} texture has nonzero dimensions`);
   }
-  const teputzopilliModelPath = path.join(
-    modRoot,
-    "42/media/models_x/weapons/2handed/lanzateputzopilli.x",
-  );
-  const teputzopilliModel = fs.readFileSync(teputzopilliModelPath, "utf8");
-  const rootNodeMatrix = teputzopilliModel.match(
-    /Frame RootNode\s*\{\s*FrameTransformMatrix\s*\{([\s\S]*?)\}\s*Frame Cylinder/,
-  )?.[1];
-  assert.ok(rootNodeMatrix, "Teputzopilli root transform exists");
-  const matrixValues = [...rootNodeMatrix.matchAll(/-?\d+\.\d+/g)].map(([value]) => Number(value));
-  assert.equal(matrixValues.length, 16, "Teputzopilli root transform has 16 matrix values");
-  assert.deepEqual(matrixValues, [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-    "Teputzopilli mesh longitudinal axis is flipped to match the vanilla spear model basis");
+  const axisFlipIds = [
+    "armamaya", "cuchillotecpal", "hachadesilex", "hachaobsidiana",
+    "macuahitultdemano", "bateconobsidiana", "bateconsilex",
+    "espadamacuahuitl", "espadaezilacatzin", "lanzateputzopilli",
+  ];
+  const twoHandedWeaponIds = new Set([
+    "espadamacuahuitl", "bateconobsidiana", "bateconsilex", "lanzateputzopilli",
+    "espadaezilacatzin", "lanzadenamor", "espadaderosita", "cuauhololli",
+  ]);
+  for (const id of axisFlipIds) {
+    const group = twoHandedWeaponIds.has(id) ? "2handed" : "1handed";
+    const meshPath = path.join(modRoot, `42/media/models_x/weapons/${group}/${id}.x`);
+    const meshSource = fs.readFileSync(meshPath, "utf8");
+    const rootNodeMatrix = meshSource.match(
+      /Frame RootNode\s*\{\s*FrameTransformMatrix\s*\{([^}]*)\}/,
+    )?.[1];
+    assert.ok(rootNodeMatrix, `${id} corrected root transform exists`);
+    const matrixValues = [...rootNodeMatrix.matchAll(/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g)]
+      .map(([value]) => Number(value));
+    assert.equal(matrixValues.length, 16, `${id} root transform has 16 matrix values`);
+    assert.deepEqual(matrixValues, [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      `${id} longitudinal mesh axis matches the B42 positive-Y weapon basis`);
+    const copiedModel = path.join(shimRoot, "common/media/models_x/weapons", group, `${id}.x`);
+    assert.equal(fs.readFileSync(copiedModel, "utf8"), meshSource,
+      `${id} corrected mesh is installed into the local mirror`);
+  }
   const hatIds = ["jaguar_mascara", "pantera_mascara", "aguila_mascara", "cuextecalt_casco", "zitla_casco", "tlacochcalcatl_casco"];
   const hatScript = fs.readFileSync(
     path.join(modRoot, "42/media/scripts/clothing/MexicanMeleeAncientWepons_clothing_hats.txt"),
@@ -373,7 +541,11 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(mediaInstaller, /\$clothingOverrides = @\('clothing\.xml'\)/);
   assert.match(mediaInstaller, /Local clothing override copy verification failed/);
   assert.match(mediaInstaller, /MexicanMeleeAncientWepons_modelos\.txt/);
-  assert.match(mediaInstaller, /\$modelOverrides = @\('weapons\\2handed\\lanzateputzopilli\.x'\)/);
+  for (const id of axisFlipIds) {
+    const group = twoHandedWeaponIds.has(id) ? "2handed" : "1handed";
+    assert.ok(mediaInstaller.includes(`'weapons\\${group}\\${id}.x'`),
+      `installer overlays the corrected ${id} mesh`);
+  }
   assert.match(mediaInstaller, /Local model override copy verification failed/);
   assert.match(mediaInstaller, /MexicanMeleeAncientWepons\.mazoquahololli/);
   assert.match(mediaInstaller, /MexicanMeleeAncientWepons\.cuauhololli/);
