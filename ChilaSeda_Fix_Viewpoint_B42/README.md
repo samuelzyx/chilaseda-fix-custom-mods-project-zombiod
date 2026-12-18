@@ -1,6 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.257
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.258
 
-## Version 2.0.257
+## Version 2.0.258
+
+- Restores the square minimap when its existing player UI object was detached or hidden while `MiniMap.StartVisible` is enabled. It leaves a manually hidden minimap alone when the saved preference is off, preserves its saved position, and reports a bounded restore result.
 
 - Keeps Rune Exp's skill progress bar synchronized with each XP gain while Halo Notes replaces the duplicate floating XP number. If synchronization fails or Halo notes are disabled, Rune Exp keeps its original behavior. Route diagnostics are capped at 12 lines and can be silenced with `ChilaSedaViewpointRuneExpTraceEnabled = false`.
 

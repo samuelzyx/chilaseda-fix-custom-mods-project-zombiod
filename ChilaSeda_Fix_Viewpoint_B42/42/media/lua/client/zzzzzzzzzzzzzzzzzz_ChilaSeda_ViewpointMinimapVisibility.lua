@@ -41,29 +41,48 @@ local function syncMinimap()
 
     local okData, playerData = pcall(getPlayerData, 0)
     if not okData or not playerData then return end
-    if playerData.miniMap then
+    local minimap = playerData.miniMap
+    local created = false
+    if not minimap then
+        local okCreate, createdMinimap = pcall(ISMiniMap.InitPlayer, 0)
+        if not okCreate or not createdMinimap then
+            trace("result=deferred reason=InitPlayer-failed")
+            return
+        end
+        minimap = createdMinimap
+        playerData.miniMap = minimap
+        created = true
+    end
+
+    local okVisible, visible = pcall(minimap.isReallyVisible, minimap)
+    if okVisible and visible then
         ready = true
-        trace("result=already-initialized")
+        trace("result=already-visible created=" .. tostring(created))
         return
     end
 
-    local okCreate, minimap = pcall(ISMiniMap.InitPlayer, 0)
-    if not okCreate or not minimap then
-        trace("result=deferred reason=InitPlayer-failed")
-        return
-    end
-    playerData.miniMap = minimap
     local okShow = pcall(function()
-        if type(minimap.setPosition) == "function" then minimap:setPosition() end
         minimap:addToUIManager()
+        if type(minimap.setVisible) == "function" then minimap:setVisible(true) end
     end)
     if not okShow then
-        trace("result=deferred reason=add-to-ui-manager-failed")
+        trace("result=deferred reason=add-to-ui-manager-failed created=" .. tostring(created))
         return
     end
+
+    local okRestored, restoredVisible = pcall(minimap.isReallyVisible, minimap)
+    if not okRestored then
+        ready = true
+        trace("result=attach-requested created=" .. tostring(created))
+        return
+    end
+    if not restoredVisible then
+        trace("result=deferred reason=still-hidden created=" .. tostring(created))
+        return
+    end
+
     ready = true
-    local okVisible, visible = pcall(function() return minimap:isReallyVisible() end)
-    trace("result=" .. (okVisible and visible and "restored" or "add-requested") .. " created=true")
+    trace("result=" .. (created and "created-visible" or "restored-existing") .. " created=" .. tostring(created))
 end
 
 if Events and Events.OnTick and Events.OnTick.Add then
