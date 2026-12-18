@@ -188,6 +188,35 @@ local function install()
         trace("availability-filter", "result=fallback reason=finish-unavailable")
     end
 
+    -- Vehicle menus use a private local finish() in Viewpoint_Interact.lua,
+    -- so their disabled radial stand-ins never pass through view.finish.
+    if type(view.harvestVehicle) == "function" and not view.chilaVehicleAvailabilityFilterInstalled then
+        local originalHarvestVehicle = view.harvestVehicle
+        view.harvestVehicle = function(player, vehicle, ...)
+            local result = originalHarvestVehicle(player, vehicle, ...)
+            if type(result) ~= "table" or type(view.actions) ~= "table" then
+                trace("vehicle-unavailable-options", "result=fallback reason=vehicle-menu-state-unavailable")
+                return result
+            end
+
+            local total = #view.actions
+            local hidden = hideUnavailableActions(view.actions)
+            if hidden == 0 then return result end
+            trace("vehicle-unavailable-options", "result=hidden count=" .. tostring(hidden)
+                .. " remaining=" .. tostring(total - hidden))
+
+            if type(view.finish) ~= "function" then
+                trace("vehicle-unavailable-options", "result=fallback reason=finish-unavailable")
+                return result
+            end
+            return view.finish(view.actions, result.title, result.seen)
+        end
+        view.chilaVehicleAvailabilityFilterInstalled = true
+        trace("availability-filter", "result=ready target=vehicle-radial")
+    else
+        trace("availability-filter", "result=fallback reason=vehicle-harvest-unavailable")
+    end
+
     if not view.chilaBatteryChargerScopeInstalled then
         local originalState = view.state
         view.state = function(object, worldobjects, player, ...)

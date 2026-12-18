@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.262
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.263
+
+## Version 2.0.263
+
+- Extends unavailable-action filtering to Viewpoint's vehicle radial menu. That menu uses a private `finish` function, so disabled vanilla placeholders without a callback (for example, unavailable resources or full inventory) previously bypassed the shared filter. Available callbacks remain intact; `[ChilaSeda_ViewpointBatteryCharger] event=vehicle-unavailable-options` reports bounded filtering and fallback results.
 
 ## Version 2.0.262
 

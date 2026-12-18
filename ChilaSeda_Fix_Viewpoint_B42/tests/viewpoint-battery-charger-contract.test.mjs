@@ -45,6 +45,18 @@ const viewpointInteract = fs.readFileSync(
   path.join(viewpointRoot, "42/media/lua/client/Viewpoint_Interact.lua"),
   "utf8",
 );
+const viewpointForage = fs.readFileSync(
+  path.join(viewpointRoot, "42/media/lua/client/Viewpoint_Forage.lua"),
+  "utf8",
+);
+const viewpointGround = fs.readFileSync(
+  path.join(viewpointRoot, "42/media/lua/client/Viewpoint_Ground.lua"),
+  "utf8",
+);
+const viewpointFurniture = fs.readFileSync(
+  path.join(viewpointRoot, "42/media/lua/client/Viewpoint_Furniture.lua"),
+  "utf8",
+);
 const vanillaChargerHandlerStart = vanillaContextMenu.indexOf(
   "local function onCarBatteryCharger_Activate",
 );
@@ -181,9 +193,19 @@ end
 ViewpointInteract.label = function(action) return action.name end
 ViewpointInteract.finish = function(actions, title, seen)
     ViewpointInteract.actions = actions
-    local labels = {}
-    for index, action in ipairs(actions) do labels[index] = action.name end
-    return { labels = labels, title = title, seen = seen }
+    local labels, enabled = {}, {}
+    for index, action in ipairs(actions) do
+        labels[index] = action.name
+        enabled[index] = action.enabled
+    end
+    return { labels = labels, enabled = enabled, title = title, seen = seen }
+end
+ViewpointInteract.harvestVehicle = function()
+    local available = { name = "Start engine", fn = function() return "started" end, enabled = true }
+    local unavailable = { name = "Need hose", fn = nil, enabled = false }
+    ViewpointInteract.actions = { available, unavailable }
+    return { labels = { available.name, unavailable.name }, enabled = { true, false },
+        title = "Vanilla vehicle", seen = 2 }
 end
 ViewpointInteractIcons = { thing = function() return nil end }
 ViewpointInteract.run = function(playerObj, index)
@@ -282,6 +304,16 @@ assert(string.find(trace, "event=menu route=direct target=charger result=actions
 assert(string.find(trace, "event=menu route=model-footprint target=charger result=actions", 1, true),
     tostring(trace))
 assert(string.find(trace, "event=unavailable-options result=hidden", 1, true), tostring(trace))
+local vehicleResult = ViewpointInteract.harvestVehicle(player, {})
+assert(#ViewpointInteract.actions == 1 and ViewpointInteract.actions[1].name == "Start engine",
+    "vehicle radial placeholders without actions must not appear in Viewpoint")
+assert(#vehicleResult.labels == 1 and vehicleResult.labels[1] == "Start engine",
+    "vehicle labels must be rebuilt from available actions only")
+assert(vehicleResult.enabled[1] == true and vehicleResult.seen == 2,
+    "vehicle action state and native seen count must survive filtering")
+assert(string.find(table.concat(traceOutput, "\n"),
+    "event=vehicle-unavailable-options result=hidden count=1 remaining=1", 1, true),
+    "vehicle-specific availability fallback must be traceable")
 assert(#fallbackResult.labels > 0 and #directResult.labels > 0
     and #connectedResult.labels > 0 and #noBatteryResult.labels > 0
     and #footprintResult.labels > 0)
@@ -380,9 +412,23 @@ test("Viewpoint keeps native charger actions and can recover a same-square charg
   assert.match(lua, /hideUnavailableActions/);
   assert.match(lua, /source=vanilla-enabled-state/);
   assert.match(lua, /action\.enabled ~= true/);
+  assert.match(lua, /vehicle-radial/);
+  assert.match(lua, /view\.harvestVehicle = function\(player, vehicle, \.\.\.\)/);
+  assert.match(lua, /vehicle-unavailable-options/);
   assert.match(viewpointInteract, /enabled = not o\.notAvailable and not o\.isDisabled/);
   assert.match(viewpointInteract, /enabled\[i\] = a\.enabled/);
   assert.match(viewpointInteract, /if not a or not a\.enabled or not a\.fn then return end/);
+  assert.match(viewpointInteract, /return W\.createMenu\(playerNum, worldobjects, x, y\)/);
+  assert.match(viewpointForage, /ViewpointInteract\.finish\(list/,
+    "forage menus must share the generic availability filter");
+  assert.match(viewpointGround, /ViewpointInteract\.finish\(list/,
+    "ground menus must share the generic availability filter");
+  assert.match(viewpointFurniture, /enabled = can\(player, mode, sq, e\)/,
+    "furniture actions must be gated by native material/tool validity");
+  assert.match(viewpointFurniture, /ViewpointInteract\.finish\(list/,
+    "furniture menus must share the generic availability filter");
+  assert.match(viewpointInteract, /return finish\(list, ISVehicleMenu\.getVehicleDisplayName\(vehicle\)\)/,
+    "vehicle radial menus use a private finish path and require their own guard");
   assert.match(vanillaChargerMenu, /ISConnectCarBatteryToChargerAction:new/);
   assert.match(vanillaChargerMenu, /ISTakeCarBatteryChargerAction:new/);
   assert.match(lua, /pcall\(originalHarvest, player, target, \.\.\.\)/);
