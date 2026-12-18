@@ -21,6 +21,7 @@ test("reserved water fills finish when inventory reaches capacity and preserve c
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
   const vanilla = fs.readFileSync(vanillaPath, "utf8");
   const guard = fs.readFileSync(guardPath, "utf8");
+  assert.match(guard, /TRACE_WATER_FILL_COMPLETION_GUARD = true/);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "water-fill-guard-"));
   try {
     const prelude = `

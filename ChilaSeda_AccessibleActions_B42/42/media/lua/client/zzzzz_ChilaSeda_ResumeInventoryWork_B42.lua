@@ -1,21 +1,196 @@
 require "ActionManager"
 require "Entity/TimedActions/ISHandcraftAction"
 require "TimedActions/ISDryMyself"
+require "ISUI/ISInventoryPaneContextMenu"
+require "TimedActions/ISInventoryTransferAction"
 
 local TAG = "[ChilaSeda_InventoryWorkResume] "
 local jobsByPlayer = {}
 local originalHandcraftNew = ISHandcraftAction.new
 local originalDryMyselfNew = ISDryMyself.new
+local originalDryMyselfPerform = ISDryMyself.perform
+local originalDryMyselfStop = ISDryMyself.stop
+local originalDryMyselfMenu = ISInventoryPaneContextMenu.dryMyself
 local originalQueueAdd = ISTimedActionQueue.add
 local originalQueueReset = ISTimedActionQueue.resetQueue
+local dryingOriginsByItem = setmetatable({}, { __mode = "k" })
+local DRYING_TRACE_ENABLED = true
+local MAX_DRYING_TRACE_LINES = 24
+local dryingTraceLines = 0
+local SHARPEN_TRACE_ENABLED = true
+local MAX_SHARPEN_TRACE_LINES = 16
+local sharpenTraceLines = 0
+local WALKABLE_SHARPEN_RECIPES = {
+    SharpenBlade = true,
+    SharpenBladePoorlyWithFile = true,
+}
+local unpackValues = table.unpack or unpack
+
+local function packValues(...)
+    return { n = select("#", ...), ... }
+end
+
+local function dryingTrace(message)
+    if not DRYING_TRACE_ENABLED or dryingTraceLines >= MAX_DRYING_TRACE_LINES then return end
+    dryingTraceLines = dryingTraceLines + 1
+    print(TAG .. "drying " .. message)
+end
+
+local function sharpenTrace(message)
+    if not SHARPEN_TRACE_ENABLED or sharpenTraceLines >= MAX_SHARPEN_TRACE_LINES then return end
+    sharpenTraceLines = sharpenTraceLines + 1
+    print(TAG .. "sharpen-walk " .. message)
+end
+
+local function allowSharpenWhileWalking(action)
+    local recipe = action and action.craftRecipe
+    if not recipe or type(recipe.getName) ~= "function" then return end
+    local ok, name = pcall(recipe.getName, recipe)
+    if not ok or not WALKABLE_SHARPEN_RECIPES[name] then return end
+    local character = action.character
+    if not character or type(character.hasAwkwardHands) ~= "function" then
+        sharpenTrace("recipe=" .. tostring(name) .. " result=vanilla-fallback reason=awkward-hands-api-unavailable")
+        return
+    end
+    do
+        local handsOk, awkward = pcall(character.hasAwkwardHands, character)
+        if not handsOk or awkward ~= false then
+            sharpenTrace("recipe=" .. tostring(name) .. " result=vanilla-fallback reason=awkward-hands-or-check-failed")
+            return
+        end
+    end
+    action.stopOnWalk = false
+    sharpenTrace("recipe=" .. tostring(name) .. " result=walking-allowed stopOnRun=" .. tostring(action.stopOnRun))
+end
+
+if type(originalDryMyselfMenu) == "function"
+        and not ISInventoryPaneContextMenu.chilaSedaDryingOriginInstalled then
+    ISInventoryPaneContextMenu.dryMyself = function(item, player, ...)
+        local playerObj = getSpecificPlayer(player)
+        local sourceContainer = item and item:getContainer()
+        local inventory = playerObj and playerObj:getInventory()
+        if item and sourceContainer and inventory and sourceContainer ~= inventory then
+            dryingOriginsByItem[item] = sourceContainer
+            dryingTrace("event=menu source=captured item=" .. tostring(item:getFullType()))
+        else
+            dryingTrace("event=menu source=none reason=main-inventory-or-unavailable")
+        end
+        return originalDryMyselfMenu(item, player, ...)
+    end
+    ISInventoryPaneContextMenu.chilaSedaDryingOriginInstalled = true
+else
+    dryingTrace("event=menu result=fallback reason=vanilla-callback-unavailable")
+end
 
 ISDryMyself.new = function(self, character, item, ...)
     local action = originalDryMyselfNew(self, character, item, ...)
     if action then
         action.chilaSedaResumeDrying = true
         action.chilaSedaResumeBaseMaxTime = action.maxTime
+        action.chilaSedaDryingOrigin = dryingOriginsByItem[item]
+        dryingOriginsByItem[item] = nil
+        if action.chilaSedaDryingOrigin then
+            dryingTrace("event=action-created origin=stored item=" .. tostring(item:getFullType()))
+        end
     end
     return action
+end
+
+local function returnDryingItemToOrigin(action)
+    local item = action and action.item
+    local character = action and action.character
+    local sourceContainer = action and action.chilaSedaDryingOrigin
+    if not sourceContainer then
+        dryingTrace("event=return result=skipped reason=no-original-container")
+        return
+    end
+    if not item or not character or type(item.getContainer) ~= "function" then
+        dryingTrace("event=return result=fallback reason=item-or-character-unavailable")
+        return
+    end
+
+    if type(item.getCurrentUsesFloat) == "function" then
+        local okUses, uses = pcall(item.getCurrentUsesFloat, item)
+        if not okUses or type(uses) ~= "number" or uses <= 0 then
+            dryingTrace("event=return result=skipped reason=item-depleted-or-uses-unavailable")
+            return
+        end
+    end
+
+    local inventory = character:getInventory()
+    local ok, currentContainer = pcall(item.getContainer, item)
+    if not ok or currentContainer ~= inventory then
+        dryingTrace("event=return result=fallback reason=item-not-in-player-inventory")
+        return
+    end
+
+    local transferClass = ISInventoryTransferAction
+    if type(transferClass) ~= "table" or type(transferClass.new) ~= "function" then
+        dryingTrace("event=return result=fallback reason=transfer-api-unavailable")
+        return
+    end
+    local okTransfer, transfer = pcall(transferClass.new, transferClass,
+        character, item, inventory, sourceContainer, nil)
+    if not okTransfer or not transfer or type(transfer.isValid) ~= "function"
+            or type(transfer.transferItem) ~= "function" then
+        dryingTrace("event=return result=fallback reason=transfer-action-unavailable")
+        return
+    end
+
+    local okValid, valid = pcall(transfer.isValid, transfer)
+    if not okValid or valid ~= true then
+        dryingTrace("event=return result=fallback reason=transfer-invalid")
+        return
+    end
+    local okReturn = pcall(transfer.transferItem, transfer, item)
+    local okCheck, finalContainer = pcall(item.getContainer, item)
+    if okReturn and okCheck and finalContainer == sourceContainer then
+        dryingTrace("event=return result=returned item=" .. tostring(item:getFullType()))
+        action.chilaSedaDryingOrigin = nil
+        return
+    end
+    dryingTrace("event=return result=fallback reason=source-container-not-restored")
+end
+
+ISDryMyself.perform = function(action, ...)
+    local results = packValues(originalDryMyselfPerform(action, ...))
+    returnDryingItemToOrigin(action)
+    return unpackValues(results, 1, results.n)
+end
+
+local function isDryingComplete(action)
+    local character = action and action.character
+    if not character or type(character.getStats) ~= "function"
+            or not CharacterStat or CharacterStat.WETNESS == nil then
+        dryingTrace("event=stop result=skipped reason=wetness-api-unavailable")
+        return false
+    end
+
+    local okStats, stats = pcall(character.getStats, character)
+    if not okStats or not stats or type(stats.get) ~= "function" then
+        dryingTrace("event=stop result=skipped reason=wetness-stats-unavailable")
+        return false
+    end
+
+    local okWetness, wetness = pcall(stats.get, stats, CharacterStat.WETNESS)
+    if not okWetness or type(wetness) ~= "number" then
+        dryingTrace("event=stop result=skipped reason=wetness-read-failed")
+        return false
+    end
+    if wetness > 0 then
+        dryingTrace("event=stop result=skipped reason=still-wet")
+        return false
+    end
+    return true
+end
+
+ISDryMyself.stop = function(action, ...)
+    local results = packValues(originalDryMyselfStop(action, ...))
+    if isDryingComplete(action) then
+        dryingTrace("event=stop result=return-attempt reason=fully-dry")
+        returnDryingItemToOrigin(action)
+    end
+    return unpackValues(results, 1, results.n)
 end
 
 local function recipeLooksLikeInventoryWork(recipe)
@@ -106,6 +281,7 @@ end
 
 ISTimedActionQueue.add = function(action, ...)
     if action and action.character then
+        allowSharpenWhileWalking(action)
         local shared = ChilaSedaAccessibleActions
         local context = shared and shared.dismantleQueueContext
         jobForQueuedWork(action.character, action, context)

@@ -44,6 +44,7 @@ module Base
     {
         timedAction = MixingBowl,
         Time = 30,
+        OnCreate = RecipeCodeOnCreate.ChilaSedaReduceSteakTallow,
         Tags = InHandCraft;Cooking,
         category = Preservation,
         xpAward = Cooking:5;Butchering:5,
@@ -55,7 +56,8 @@ module Base
         }
         outputs
         {
-            item 8 Skittles.Tallow,
+            item 1 Base.Tallow,
+            item 1 LTPE.MeatScraps,
         }
     }
 }

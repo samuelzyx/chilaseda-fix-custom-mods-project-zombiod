@@ -62,7 +62,10 @@ test("LTP fat routes use the exact rabbit and pork inputs and preserve native po
   assert.match(steak, /Time = 30/);
   assert.match(steak, /xpAward = Cooking:5;Butchering:5/);
   assert.match(steak, /item 1 \[Base\.Steak\] flags\[ItemCount\]/);
-  assert.match(steak, /item 8 Skittles\.Tallow,/);
+  assert.match(steak, /OnCreate\s*=\s*RecipeCodeOnCreate\.ChilaSedaReduceSteakTallow/);
+  assert.match(steak, /item 1 Base\.Tallow,/);
+  assert.match(steak, /item 1 LTPE\.MeatScraps,/);
+  assert.doesNotMatch(steak, /Skittles\.Tallow/);
   assert.match(steak, /base:dullknife;base:sharpknife;base:meatcleaver/);
   assert.match(steak, /Base\.PanForged;Base\.Pan;Base\.Saucepan;Base\.SaucepanCopper;Base\.Pot;Base\.PotForged/);
 
@@ -70,7 +73,7 @@ test("LTP fat routes use the exact rabbit and pork inputs and preserve native po
   assert.match(luaSource, /fallback=source-not-found/);
   assert.match(luaSource, /fallback=output-write-failed/);
   assert.match(luaSource, /stage=install result=ready/);
-  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.65[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
+  assert.match(fs.readFileSync(modInfoPath, "utf8"), /versionMin=42\.20[\s\S]*?modversion=1\.0\.71[\s\S]*?loadModAfter=.*LongTermPreservationExtended/);
 });
 
 test("recipe translations parse and contain unique names in English and Spanish", () => {
@@ -113,7 +116,11 @@ local menuRecipes = {}
 print = function(message) traces[#traces + 1] = message end
 require = function(_) end
 ChilaSedaAccessibleActions = { isModActive = function(id) return id == "LongTermPreservationExtended" end }
-RecipeCodeOnCreate = {}
+RecipeCodeOnCreate = {
+    ReduceTallow = function() end,
+    FillTallow = function() end,
+    ExtractTallow = function() end,
+}
 ISBaseTimedAction = { derive = function(self, name) return {} end, stop = function(self) end }
 ISInventoryPaneContextMenu = {
     addNewCraftingDynamicalContextMenu = function() end,
@@ -180,9 +187,10 @@ ZombRandFloat = function(minimum, maximum) return (minimum + maximum) / 2 end
         get = function(self, index) return items[index + 1] end,
     }
 end
-local function food(fullType, calories, carbs, lipids, proteins, hunger)
+local function food(fullType, calories, carbs, lipids, proteins, hunger, weight)
     local item = { kind = "Food", fullType = fullType, calories = calories,
-        carbs = carbs, lipids = lipids, proteins = proteins, hunger = hunger }
+        carbs = carbs, lipids = lipids, proteins = proteins, hunger = hunger,
+        weight = weight or 0.3, modData = {} }
     function item:getFullType() return self.fullType end
     function item:getContainer() return self.container end
     function item:getDisplayName() return self.fullType end
@@ -192,19 +200,25 @@ local function food(fullType, calories, carbs, lipids, proteins, hunger)
     function item:getLipids() return self.lipids end
     function item:getProteins() return self.proteins end
     function item:getHungChange() return self.hunger end
+    function item:getActualWeight() return self.weight end
+    function item:getModData() return self.modData end
     function item:setCalories(value) self.calories = value end
     function item:setCarbohydrates(value) self.carbs = value end
     function item:setLipids(value) self.lipids = value end
     function item:setProteins(value) self.proteins = value end
     function item:setHungChange(value) self.hunger = value end
+    function item:setCustomWeight(value) self.customWeight = value end
+    function item:setActualWeight(value) self.weight = value end
+    function item:setWeight(value) self.scriptWeight = value end
     function item:setOffAge(value) self.offAge = value end
     function item:setOffAgeMax(value) self.offAgeMax = value end
     return item
 end
 local function recipeData(source, output)
+    local outputs = output and output.kind and { output } or (output or {})
     return {
         getAllConsumedItems = function(self) return collection(source and { source } or {}) end,
-        getAllCreatedItems = function(self) return collection(output and { output } or {}) end,
+        getAllCreatedItems = function(self) return collection(outputs) end,
     }
 end
 local function hasTrace(fragment)
@@ -230,6 +244,40 @@ assert(lard.offAge == 180 and lard.offAgeMax == 365)
 assert(math.abs(lard.calories - 50) < 0.0001)
 assert(math.abs(lard.lipids - 7.5) < 0.0001)
 assert(hasTrace("recipe=ChilaSedaReducePorkChopLard stage=oncreate result=success input=Base.PorkChop output=Base.Lard"))
+
+local mutton = food("Base.MuttonChop", 198, 0.08, 9.89, 28, -37, 0.29)
+local rawTallow = food("LTPE.RawTallow", 0, 0, 0, 0, 0, 0.3)
+local meatScraps = food("LTPE.MeatScraps", 0, 0, 0, 0, 0, 0.1)
+RecipeCodeOnCreate.ReduceTallow(recipeData(mutton, { rawTallow, meatScraps }), nil)
+assert(math.abs(rawTallow.weight - 0.00989) < 0.00001,
+    "native tallow yield follows the source food's lipid mass, not 40-65 percent of its full weight")
+assert(math.abs(rawTallow.lipids - 9.89) < 0.00001,
+    "rendered tallow receives the source's actual lipid nutrition")
+assert(math.abs(rawTallow.calories - 89.01) < 0.00001)
+assert(math.abs(meatScraps.weight - (0.29 - 0.00989)) < 0.00001)
+assert(math.abs(meatScraps.lipids) < 0.00001)
+assert(math.abs(rawTallow.weight + meatScraps.weight - mutton.weight) < 0.00001,
+    "native tallow and scraps conserve the source weight")
+
+local steak = food("Base.Steak", 200, 0, 6.24, 22, -30, 0.22)
+local steakTallow = food("Base.Tallow", 95, 0, 5.4, 0, -2, 0.3)
+local steakScraps = food("LTPE.MeatScraps", 0, 0, 0, 0, 0, 0.1)
+RecipeCodeOnCreate.ChilaSedaReduceSteakTallow(recipeData(steak, { steakTallow, steakScraps }), nil)
+assert(math.abs(steakTallow.weight - 0.00624) < 0.00001)
+assert(math.abs(steakTallow.lipids - 6.24) < 0.00001)
+assert(math.abs(steakScraps.weight - (0.22 - 0.00624)) < 0.00001)
+assert(steakTallow.modData.ChilaSedaDynamicFatWeight == true,
+    "custom-weight tallow is marked so the general weight rebalance preserves its yield")
+
+local filledTallow = food("LTPE.TallowPan", 0, 0, 0, 0, 0, 0.6)
+RecipeCodeOnCreate.FillTallow(recipeData(rawTallow, { filledTallow }), nil)
+assert(math.abs(filledTallow.modData.ChilaSedaFatYieldWeight - rawTallow.weight) < 0.00001,
+    "filling tallow stores its lipid-based yield for the extract step")
+local extractedTallow = food("Base.Tallow", 95, 0, 5.4, 0, -2, 0.3)
+RecipeCodeOnCreate.ExtractTallow(recipeData(filledTallow, { extractedTallow }), nil)
+assert(math.abs(extractedTallow.weight - rawTallow.weight) < 0.00001,
+    "extracting tallow restores the source-derived yield weight")
+assert(extractedTallow.modData.ChilaSedaDynamicFatWeight == true)
 
 local beforeFallback = #traces
 RecipeCodeOnCreate.ChilaSedaReduceDeadRabbitFat(recipeData(nil, rabbitFat), nil)

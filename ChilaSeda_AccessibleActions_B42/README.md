@@ -1,4 +1,30 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.65
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.71
+
+## Version 1.0.71
+
+- Corrects Long Term Preservation Extended tallow conversion: tallow mass follows the source food's lipid grams, and `LTPE.MeatScraps` receives the complementary meat mass and nutrition.
+- Replaces the stale eight `Skittles.Tallow` steak output with one current `Base.Tallow` and meat scraps.
+- Carries custom tallow weight through LTP's FillTallow and ExtractTallow steps. The bounded `[ChilaSeda_LTPFatRendering]` trace remains disabled by default and can be enabled with `TRACE_LTP_FAT_DIAGNOSTICS`.
+
+## Version 1.0.70
+
+- Keeps accessible washing actions loadable in Build 42.23, where vanilla no longer defines `ISCleanBandage`. The local fallback derives from `ISBaseTimedAction` and retains the water and inventory checks; `[ChilaSeda_AccessibleActions_B42] wash-base=fallback-ISBaseTimedAction` records the bounded fallback route.
+
+## Version 1.0.69
+
+- Waits for both inventory and loot UI panes before using vanilla `getContainers`; the background poster-weight pass can still rebalance the player's carried inventory while UI panes are unavailable. The bounded `[ChilaSeda_AccessibleCrafting] vanilla-containers` trace reports the waiting or ready state once each; disable `vanillaPaneTraceEnabled` after Jill confirms the result.
+
+## Version 1.0.68
+
+- Returns a reusable kitchen cloth or bath towel to its captured source container when vanilla stops `Secarse` after the character becomes fully dry. Still-wet interruptions, depleted items, and unavailable sources keep the vanilla fallback. The bounded drying trace records the stop reason and return result.
+
+## Version 1.0.67
+
+- Allows walking while sharpening weapons with the vanilla `SharpenBlade` and `SharpenBladePoorlyWithFile` recipes, matching the recipe-specific movement allowance used by AutoCook. Running remains disallowed, characters with Awkward Hands keep the vanilla walking restriction, and other recipes such as `FixSaw` and grindstone sharpening are unchanged. Bounded `[ChilaSeda_InventoryWorkResume] sharpen-walk` diagnostics report the recipe and result (16 lines maximum); keep `SHARPEN_TRACE_ENABLED` on for Jill validation, then disable it after confirmation.
+
+## Version 1.0.66
+
+- After `Secarse` (`ISDryMyself`) completes, returns a reusable kitchen cloth or bath towel to the container it came from before vanilla transfers it into the player inventory. Items already in the main inventory stay there; consumed or removed towels are not recreated. Bounded `[ChilaSeda_InventoryWorkResume] drying` diagnostics record source capture, action setup, successful return, and fallback, with a 24-line session limit. Leave `DRYING_TRACE_ENABLED` on for Jill validation, then turn it off after Chila confirms the result.
 
 ## Version 1.0.65
 
@@ -45,7 +71,7 @@
 
 ## Version 1.0.54
 
-- Completes the water volume reserved when an in-progress container fill makes the character inventory full. The guard still cancels if the item leaves its container or the source runs out before the reserved amount is reached. Bounded diagnostics can be toggled with `TRACE_WATER_FILL_COMPLETION_GUARD`.
+- Completes the water volume reserved when an in-progress container fill makes the character inventory full. The guard still cancels if the item leaves its container or the source runs out before the reserved amount is reached. Its 24-line diagnostic trace is enabled for Jill validation and can be turned off with `TRACE_WATER_FILL_COMPLETION_GUARD = false` afterward.
 
 ## Version 1.0.53
 

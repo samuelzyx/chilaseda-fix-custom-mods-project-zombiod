@@ -110,7 +110,169 @@ function RecipeCodeOnCreate.ChilaSedaReducePorkChopLard(data, character)
 		180, 365, 0.20, 0.30)
 end
 
-traceReduction("stage=install result=ready recipes=Base.ChilaSedaReduceDeadRabbitFat,Base.ChilaSedaReducePorkChopLard")
+local function findRecipeFoodFromTypes(items, allowedTypes)
+	if not items then return nil end
+	local ok, size = pcall(function() return items:size() end)
+	if not ok or type(size) ~= "number" then return nil end
+	for index = 0, size - 1 do
+		local itemOK, item = pcall(function() return items:get(index) end)
+		if itemOK and item then
+			local typeOK, fullType = pcall(function() return item:getFullType() end)
+			local foodOK, isFood = pcall(function() return instanceof(item, "Food") end)
+			if typeOK and allowedTypes[fullType] and foodOK and isFood then return item end
+		end
+	end
+	return nil
+end
+
+local function setFoodWeight(item, weight)
+	if not item or type(weight) ~= "number" or weight < 0 then return false end
+	return pcall(function()
+		item:setCustomWeight(true)
+		item:setActualWeight(weight)
+		item:setWeight(weight)
+	end)
+end
+
+local function splitFatFromLipids(data, recipeName, inputTypes, fatType, scrapsType)
+	local consumedOK, consumed = pcall(function() return data:getAllConsumedItems() end)
+	local createdOK, created = pcall(function() return data:getAllCreatedItems() end)
+	if not consumedOK or not createdOK or not consumed or not created then
+		traceReduction("recipe=" .. recipeName .. " stage=oncreate result=skipped fallback=recipe-data-unavailable")
+		return
+	end
+	local source = findRecipeFoodFromTypes(consumed, inputTypes)
+	local fat = findRecipeItem(created, fatType)
+	local scraps = findRecipeItem(created, scrapsType)
+	if not source or not fat or not scraps then
+		traceReduction("recipe=" .. recipeName .. " stage=oncreate result=skipped fallback=source-or-output-not-found")
+		return
+	end
+
+	local sourceWeight = tonumber(source:getActualWeight()) or 0
+	local sourceLipids = math.max(0, tonumber(source:getLipids()) or 0)
+	local fatWeight = math.min(sourceWeight, sourceLipids / 1000)
+	local fatLipids = math.min(sourceLipids, fatWeight * 1000)
+	local scrapsWeight = math.max(0, sourceWeight - fatWeight)
+	local fatCalories = math.min(math.max(0, tonumber(source:getCalories()) or 0), fatLipids * 9)
+	local writeOK, writeError = pcall(function()
+		fat:setCarbohydrates(0)
+		fat:setLipids(fatLipids)
+		fat:setProteins(0)
+		fat:setCalories(fatCalories)
+		fat:setHungChange(0)
+		scraps:setCarbohydrates(source:getCarbohydrates())
+		scraps:setLipids(math.max(0, sourceLipids - fatLipids))
+		scraps:setProteins(source:getProteins())
+		scraps:setCalories(math.max(0, (tonumber(source:getCalories()) or 0) - fatCalories))
+		scraps:setHungChange(source:getHungChange())
+	end)
+	local fatWeightOK = setFoodWeight(fat, fatWeight)
+	local scrapsWeightOK = setFoodWeight(scraps, scrapsWeight)
+	if fatType == "Base.Tallow" and fatWeightOK then
+		local markerOK, marker = pcall(function() return fat:getModData() end)
+		if markerOK and marker then marker.ChilaSedaDynamicFatWeight = true end
+	end
+	if not writeOK or not fatWeightOK or not scrapsWeightOK then
+		traceReduction("recipe=" .. recipeName .. " stage=oncreate result=partial input="
+			.. tostring(source:getFullType()) .. " fatWeight=" .. tostring(fatWeight)
+			.. " scrapsWeight=" .. tostring(scrapsWeight) .. " fallback=output-write-failed error="
+			.. tostring(writeError or "weight-write-failed"))
+		return
+	end
+	traceReduction("recipe=" .. recipeName .. " stage=oncreate result=success input="
+		.. tostring(source:getFullType()) .. " sourceWeight=" .. tostring(sourceWeight)
+		.. " sourceLipids=" .. tostring(sourceLipids) .. " fatWeight=" .. tostring(fatWeight)
+		.. " scrapsWeight=" .. tostring(scrapsWeight))
+end
+
+function RecipeCodeOnCreate.ChilaSedaReduceSteakTallow(data, character)
+	splitFatFromLipids(data, "ChilaSedaReduceSteakTallow", { ["Base.Steak"] = true },
+		"Base.Tallow", "LTPE.MeatScraps")
+end
+
+local function findTallowVessel(items)
+	return findRecipeFoodFromTypes(items, {
+		["LTPE.TallowPan"] = true, ["LTPE.TallowPanForged"] = true,
+		["LTPE.TallowSaucepan"] = true, ["LTPE.TallowSaucepanCopper"] = true,
+		["LTPE.TallowPot"] = true, ["LTPE.TallowPotForged"] = true,
+	})
+end
+
+local function storeTallowYieldWeight(callback, label)
+	if type(callback) ~= "function" then return end
+	local original = callback
+	return function(recipeData, character)
+		local inputWeight
+		if label == "FillTallow" then
+			local ok, inputs = pcall(function() return recipeData:getAllConsumedItems() end)
+			local raw = ok and findRecipeItem(inputs, "LTPE.RawTallow") or nil
+			if raw then
+				local weightOK, weight = pcall(function() return raw:getActualWeight() end)
+				if weightOK then inputWeight = tonumber(weight) end
+			end
+		else
+			local ok, inputs = pcall(function() return recipeData:getAllConsumedItems() end)
+			local filled = ok and findTallowVessel(inputs) or nil
+			if filled then
+				local modOK, modData = pcall(function() return filled:getModData() end)
+				if modOK and modData then inputWeight = tonumber(modData.ChilaSedaFatYieldWeight) end
+			end
+		end
+
+		local ok, result = pcall(original, recipeData, character)
+		if not ok then error(result, 0) end
+		if not inputWeight or inputWeight <= 0 then
+			traceReduction("recipe=" .. label .. " stage=weight-transfer result=skipped fallback=yield-weight-unavailable")
+			return result
+		end
+
+		local listOK, outputs = pcall(function() return recipeData:getAllCreatedItems() end)
+		local output = nil
+		if listOK and outputs then
+			if label == "FillTallow" then output = findTallowVessel(outputs)
+			else output = findRecipeItem(outputs, "Base.Tallow") end
+		end
+		if not output then
+			traceReduction("recipe=" .. label .. " stage=weight-transfer result=skipped fallback=output-not-found")
+			return result
+		end
+
+		local setOK = true
+		if label == "FillTallow" then
+			local modOK, modData = pcall(function() return output:getModData() end)
+			if modOK and modData then modData.ChilaSedaFatYieldWeight = inputWeight else setOK = false end
+		else
+			setOK = setFoodWeight(output, inputWeight)
+			if setOK then
+				local modOK, modData = pcall(function() return output:getModData() end)
+				if modOK and modData then modData.ChilaSedaDynamicFatWeight = true end
+			end
+		end
+		traceReduction("recipe=" .. label .. " stage=weight-transfer result="
+			.. (setOK and "success" or "failed") .. " weight=" .. tostring(inputWeight))
+		return result
+	end
+end
+
+if RecipeCodeOnCreate and not RecipeCodeOnCreate._ChilaSedaLTPFatYieldPatch then
+	if type(RecipeCodeOnCreate.ReduceTallow) == "function" then
+		RecipeCodeOnCreate.ReduceTallow = function(data, character)
+			splitFatFromLipids(data, "ReduceTallow", {
+				["Base.Beef"] = true, ["Base.MuttonChop"] = true, ["Base.Venison"] = true,
+			}, "LTPE.RawTallow", "LTPE.MeatScraps")
+		end
+	end
+	if type(RecipeCodeOnCreate.FillTallow) == "function" then
+		RecipeCodeOnCreate.FillTallow = storeTallowYieldWeight(RecipeCodeOnCreate.FillTallow, "FillTallow")
+	end
+	if type(RecipeCodeOnCreate.ExtractTallow) == "function" then
+		RecipeCodeOnCreate.ExtractTallow = storeTallowYieldWeight(RecipeCodeOnCreate.ExtractTallow, "ExtractTallow")
+	end
+	RecipeCodeOnCreate._ChilaSedaLTPFatYieldPatch = true
+end
+
+traceReduction("stage=install result=ready recipes=Base.ChilaSedaReduceDeadRabbitFat,Base.ChilaSedaReducePorkChopLard,Base.ChilaSedaReduceSteakTallow fat_basis=lipid-weight")
 
 -- LTP 42.20 references a global `pork` in ReduceMeatLard after it has already
 -- found the input as a local `meat`. Supply that input during the callback.

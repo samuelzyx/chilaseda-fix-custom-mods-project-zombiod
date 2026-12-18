@@ -15,6 +15,35 @@ local M = ChilaSedaAccessibleConsolidation
 -- consume reachable ingredients even when their bag is not open in a pane.
 local vanillaGetContainers = ISInventoryPaneContextMenu.getContainers
 if vanillaGetContainers then
+	local vanillaPaneTraceEnabled = true
+	local vanillaPaneTraceStates = {}
+	local function traceVanillaPaneState(state)
+		if not vanillaPaneTraceEnabled or vanillaPaneTraceStates[state] then return end
+		vanillaPaneTraceStates[state] = true
+		print("[ChilaSeda_AccessibleCrafting] vanilla-containers state=" .. state)
+	end
+	local function getReadyVanillaContainers(character)
+		if not character then return nil, "no-character" end
+		local ok, panesReady = pcall(function()
+			local playerNum = character:getPlayerNum()
+			local inventoryUI = getPlayerInventory(playerNum)
+			local lootUI = getPlayerLoot(playerNum)
+			local inventoryPage = inventoryUI and inventoryUI.inventoryPane
+				and inventoryUI.inventoryPane.inventoryPage
+			local lootPage = lootUI and lootUI.inventoryPane
+				and lootUI.inventoryPane.inventoryPage
+			return inventoryPage and type(inventoryPage.backpacks) == "table"
+				and lootPage and type(lootPage.backpacks) == "table"
+		end)
+		if not ok or not panesReady then
+			return nil, "waiting-for-inventory-and-loot-panes"
+		end
+
+		local containersOk, containers = pcall(vanillaGetContainers, character)
+		if not containersOk or not containers then return nil, "lookup-failed" end
+		return containers, "ready"
+	end
+
     ISInventoryPaneContextMenu.getContainers = function(character, selectedItem)
         local result, visited = ArrayList.new(), {}
         local function addTree(container)
@@ -57,11 +86,12 @@ if vanillaGetContainers then
         end
 
         if character then
-            local ok, vanillaContainers = pcall(vanillaGetContainers, character)
-            if ok and vanillaContainers then
-                for i = 0, vanillaContainers:size() - 1 do
-                    addTree(vanillaContainers:get(i))
-                end
+			local vanillaContainers, state = getReadyVanillaContainers(character)
+			traceVanillaPaneState(state)
+			if vanillaContainers then
+				for i = 0, vanillaContainers:size() - 1 do
+					addTree(vanillaContainers:get(i))
+				end
             end
         end
         return result
