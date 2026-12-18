@@ -1,4 +1,4 @@
-ChilaSeda - Hide Sandbox Options Context Entry (B42) 1.0.0
+ChilaSeda - Hide Sandbox Options Context Entry (B42) 1.0.1
 
 <div align="center">
 
@@ -9,7 +9,7 @@ ChilaSeda - Hide Sandbox Options Context Entry (B42) 1.0.0
 ---
 
 
-Requires the Workshop mod [[B42+] Sandbox Options](https://steamcommunity.com/sharedfiles/filedetails/?id=3386906181) (`SandboxSettings`) and loads after it.
+SandboxSettings is optional. If it is absent, the callback safely leaves the menu unchanged. When present, `loadModAfter` keeps this patch after the provider so it can remove its context-menu entry.
 This patch removes the Sandbox Options entry from every world-object right-click menu.
 It does not change the mod's configurable hotkey or its opening behavior.
 

@@ -6,7 +6,7 @@ Evita el cierre del menú de opciones de NeatUI Core causado por los signos de p
 
 ## Dependencias y alcance
 
-Requiere [NeatUI - Grid Inventory](https://steamcommunity.com/sharedfiles/filedetails/?id=3818729237) y se carga después de su página de opciones y de los hooks de opciones de Viewpoint. No modifica el mod de Workshop ni los datos del mundo.
+La integracion con [NeatUI - Grid Inventory](https://steamcommunity.com/sharedfiles/filedetails/?id=3818729237) es opcional. Si NeatUI Core no esta cargado, el parche termina sin modificar opciones; si esta presente, `loadModAfter` conserva el orden despues de su pagina de opciones y de los hooks de opciones de Viewpoint. No modifica el mod de Workshop ni los datos del mundo.
 
 ---
 
