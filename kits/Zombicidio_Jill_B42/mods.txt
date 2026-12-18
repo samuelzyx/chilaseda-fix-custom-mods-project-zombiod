@@ -25,7 +25,6 @@ mods
     mod = ViewpointAdvancedThrowables,
     mod = ViewpointBinoculars,
     mod = ViewpointTrueBallistics,
-    mod = ViewpointLivingProps,
     mod = ViewpointBarricade,
     mod = ViewpointForaging,
     mod = ViewpointCropVisibility,
@@ -220,6 +219,7 @@ mods
     mod = ViewpointTactical,
     mod = Wilderness QoL,
     mod = Expanded_Belt_B42,
+    mod = ViewpointLivingProps,
     mod = ChilaSeda_IngameLuaReload_B42,
     mod = ChilaSeda_InventoryTetrisSizeCap_B42,
     mod = ChilaSeda_TIYLReadOpensJournal_B42,
@@ -268,6 +268,9 @@ mods
     mod = ChilaSeda_Fix_WayMoreCars_B42,
     mod = ChilaSeda_Fix_Project_Zomboid_MeleeDamage_B42_Vanilla,
     mod = ChilaSeda_Fix_StatsWidgetsSync_B42,
+    mod = MexicanMeleeAncientWepons,
+    mod = ChilaSeda_MexicanMeleeAncientWepons_B42,
+    mod = ChilaSeda_Fix_SantaHatGreen_Angle_B42,
     mod = ZeroWeightKeys_B42,
 }
 
