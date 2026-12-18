@@ -1,25 +1,37 @@
 # Mexican Ancient Armory - B42 and Viewpoint compatibility
 
-This local addon bridges the B41-only Workshop mod `MexicanMeleeAncientWepons` to the B42 foraging API. It does not contain Workshop source, textures, meshes, or other assets.
+This local addon supports Build 42.22 through 42.23 and bridges the B41-only Workshop mod `MexicanMeleeAncientWepons` to the B42 foraging API. It contains one tracked model correction for the Teputzopilli; all other Workshop source, textures, meshes, and assets remain in the subscribed mod.
 
 ## What it changes
 
-- Uses B42's forage tables as aliases for the legacy globals expected by the Workshop mod before its Lua files load.
+- Uses B42's forage tables as aliases for the legacy globals expected by the Workshop mod. The copied forage definitions also establish these aliases locally if load order differs.
+- Makes the copied legacy foraging definitions establish those B42 aliases themselves and safely skip optional B41 default-item hand tables when the B42 defaults are not initialized yet. This prevents the load-order `defaultItemDef` exception.
 - Converts the legacy `zoneChance` field and the old `Nav` zone name before B42 builds its forage definitions.
 - Restores B42's native client `ISForageAction.new` and `start` after the Workshop mod replaces them with B41 signatures, and removes the B41-only `forage` method. B42's `perform` and `complete` remain native, including its normal found-item halo.
-- Aliases the B41 loot distribution key `BedroomSideTable` to B42's `BedroomSidetable` before the Workshop server distribution script loads.
-- The Workshop weapon definitions, loot entries, recipes, clothing, textures, and meshes remain supplied by the original subscribed mod.
+- Declares `loadModBefore=MexicanMeleeAncientWepons` using the B42 mod ID so the addon captures the native constructor before the Workshop script replaces it; the constructor contract verifies that a restored forage action retains the player character.
+- Aliases the B41 loot distribution key `BedroomSideTable` to B42's `BedroomSidetable` inside the copied Workshop script before its first insertion, so it remains safe even when the B42 bridge loads later.
+- Replaces the B41 `recipe` block with 12 B42 `craftRecipe` definitions. The recipe IDs match the Codice's `TeachedRecipes` list, including the previously mismatched Macuahuitl name; duplicate Xnut definitions are collapsed to one.
+- Converts all 16 legacy `Type = Weapon` definitions to Build 42's `ItemType = base:weapon`. B42 uses this field to instantiate hand weapons; without it the inventory can display/equip the item icon while combat resolves the character as unarmed. Weapon balance values remain in the tracked local copy of the Workshop weapon script.
+- Converts the 2 material items, the Codice, and all 18 wearable items to B42 `ItemType` values. The local contract checks every wearable XML model and texture path and verifies its GUID registration.
+- Gives all 18 dropped clothing items explicit, valid ground-model bindings. Adds missing mask models, points the Tlacochcalcatl helmet at its installed mesh, removes a duplicate model definition, and validates every model/texture file.
+- Fixes outfit metadata used by zombie spawns: `Guerrero_tlacochcalcatl` now has matching case across spawn, hair, and clothing definitions, the two outfit GUIDs are unique, and all outfit item GUIDs resolve.
+- Corrects eight stale loot references to the undefined `mazoquahololli` ID to the existing, modeled `cuauhololli` item. The installer checks the exact source count and rejects any leftover stale ID.
+- Removes the Codice's dangling `WorldStaticModel=revista3d` entry because the Workshop ships no mesh or model definition for it; the magazine uses its regular item icon on the floor.
+- Converts all 12 B41 repair blocks to B42 `Require =` and `Fixer =` syntax with fully-qualified module item types. The focused contract instantiates B42 `Fixing` objects and verifies each required weapon and repair material resolves to a local item definition.
+- Restores the missing `world` and `Bip01_Prop2` attachment transforms on all 16 weapon models, using matching Build 42 vanilla weapon-model transforms. Model IDs match each item's `WeaponSprite`; each weapon now also names that model as `WorldStaticModel` so B42 can render the dropped object in the world.
+- Corrects the Teputzopilli mesh basis: its long axis pointed opposite to the vanilla spear mesh while using the same held attachment transform, making the equipped model stretch sideways through Jill. A local root rotation aligns the mesh with the vanilla spear basis. The media-copy installer overlays only this tracked model file into the local mirror; the Workshop asset stays untouched.
+- Workshop loot entries, clothing/outfit assets, textures, and meshes remain supplied by the original subscribed mod. Local overlays are tracked in this addon; the Workshop originals stay untouched.
 
 ## Load order
 
-The Workshop item has only a root `mod.info`, which B42 does not scan. `MexicanMeleeAncientWepons_B42Shim` supplies versioned `42/mod.info` with the original ID and links its `common/media` to the installed Workshop media folder without copying or editing Workshop files. Run the shim's `Install-MediaLink.ps1` once if the junction is missing.
+The Workshop item has only a root `mod.info`, which B42 does not scan. `MexicanMeleeAncientWepons_B42Shim` supplies versioned `42/mod.info` with the original ID and a local `common/media` mirror. B42.23 rejects the old external junction because it escapes the mod folder. Run `MexicanMeleeAncientWepons_B42Shim/Install-MediaCopy.ps1` after a Workshop update or fresh checkout; it copies the Workshop media locally, overlays the tracked B42 recipes and weapon weights, and applies checked compatibility edits to the two legacy Lua files without changing Workshop files.
 
-Activate Workshop ID `2861943662` / mod ID `MexicanMeleeAncientWepons`, Project Viewpoint, ZombieBuddy, this bridge, and the local shim. The bridge requires Viewpoint and ZombieBuddy, loads after both, and declares `loadModBefore=MexicanMeleeAncientWepons` so it runs before the shim's linked Workshop Lua. Keep the local bridge at the end of Jill's local mods in `mods.txt`; `loadModBefore` determines runtime script order.
+Activate Workshop ID `2861943662` / mod ID `MexicanMeleeAncientWepons`, Project Viewpoint, ZombieBuddy, this bridge, and the local shim. The bridge requires Viewpoint and ZombieBuddy and loads after both. The Lua compatibility edits are also applied directly to the local shim copy, so their correctness does not depend on the bridge's scripts loading before the Workshop files.
 
 ## Traces
 
-The bounded `[ChilaSeda_MexicanMeleeAncientWepons_B42]` trace is off by default and capped at 24 messages per Lua file per load. To enable it for diagnosis, set `ChilaSedaMexicanArmoryB42TraceEnabled = true` at the top of `42/media/lua/shared/Foraging/ChilaSedaMexicanArmoryB42.lua`. The markers report bootstrap, zone normalization, action restoration, loot-key aliasing, and explicit fallback conditions.
+The bounded `[ChilaSeda_MexicanMeleeAncientWepons_B42]` trace is enabled for Jill validation and capped at 40 messages per Lua file per load. The weapon audit reports each item's resolved `WorldStaticModel` and `WeaponSprite`, both meshes and textures, and the floor/hand attachments; missing script or attachment bindings get explicit fallback markers. After Chila confirms the fixes, turn it off by setting `ChilaSedaMexicanArmoryB42TraceEnabled = false` at the top of `42/media/lua/shared/Foraging/ChilaSedaMexicanArmoryB42.lua`. Other markers report bootstrap, zone normalization, action restoration, loot-key aliasing, and explicit fallback conditions.
 
 ## Limits and validation
 
-The bridge covers confirmed B41/B42 foraging and loot-key mismatches. B42 item loading, loot generation, clothing rendering, and first-person weapon meshes still need a full Jill load and in-game confirmation. The contract compares Java method visibility/signatures against the installed B42 JAR and checks the Workshop action and loot calls against B42 Lua. Check Error Magnifier, `console.txt`, `DebugLog.txt`, and the trace marker after that load.
+The focused contract compiles the B42 bridge, parses all copied scripts and XML, compiles the copied Lua with Kahlua, checks all weapon mesh/texture and clothing model/texture/GUID references, verifies the Teputzopilli mesh-axis correction is installed into the local media mirror, and loads each converted repair definition with the installed B42 API. B42 item loading, loot generation, clothing rendering, weapon collision, and held/world weapon rendering still need a full Jill load and in-game confirmation. Manifests support B42.22 through 42.23. Check Error Magnifier, `console.txt`, `DebugLog.txt`, and the trace marker after that load.

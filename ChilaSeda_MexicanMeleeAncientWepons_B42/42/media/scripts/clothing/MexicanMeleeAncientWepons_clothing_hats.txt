@@ -1,0 +1,113 @@
+module MexicanMeleeAncientWepons
+{
+	imports
+	{
+		Base
+	}
+item jaguar_mascara
+	{
+		DisplayCategory = Accessory,
+		ItemType = base:clothing,
+		DisplayName = Casco Jaguar,
+		ClothingItem = jaguar_mascara,
+		BodyLocation = Hat,
+		Icon = jaguar_mascara,
+		CanHaveHoles = false,
+		ChanceToFall = 1,
+		BloodLocation = Head,
+		ScratchDefense = 80,
+        BiteDefense = 40,
+		Insulation = 0.75,
+        WindResistance = 0.75,
+        WaterResistance = 0.75,
+		WorldStaticModel = jaguar_mascara,
+	}
+item pantera_mascara
+	{
+		DisplayCategory = Accessory,
+		ItemType = base:clothing,
+		DisplayName = Casco Pantera,
+		ClothingItem = pantera_mascara,
+		BodyLocation = Hat,
+		Icon = pantera_mascara,
+		CanHaveHoles = false,
+		ChanceToFall = 1,
+		BloodLocation = Head,
+		ScratchDefense = 80,
+        BiteDefense = 40,
+		Insulation = 0.75,
+        WindResistance = 0.75,
+        WaterResistance = 0.75,
+		WorldStaticModel = pantera_mascara,
+	}
+item aguila_mascara
+	{
+		DisplayCategory = Accessory,
+		ItemType = base:clothing,
+		DisplayName = Casco Aguila,
+		ClothingItem = aguila_mascara,
+		BodyLocation = Hat,
+		Icon = aguila_mascara,
+		CanHaveHoles = false,
+		ChanceToFall = 1,
+		BloodLocation = Head,
+		ScratchDefense = 70,
+        BiteDefense = 40,
+		Insulation = 0.75,
+        WindResistance = 0.75,
+        WaterResistance = 0.75,
+		WorldStaticModel = aguila_mascara,
+	}
+item cuextecalt_casco
+	{
+		DisplayCategory = Accessory,
+		ItemType = base:clothing,
+		DisplayName = Casco Cuextecatl,
+		ClothingItem = cuextecalt_casco,
+		BodyLocation = Hat,
+		Icon = cuextecalt_casco,
+		CanHaveHoles = false,
+		ChanceToFall = 80,
+		BloodLocation = Head,
+		ScratchDefense = 50,
+		Insulation = 0.3,
+        WindResistance = 0.5,
+        WaterResistance = 0.2,
+		WorldStaticModel = cuextecalt_casco,
+	}
+item zitla_casco
+	{
+		DisplayCategory = Accessory,
+		ItemType = base:clothing,
+		DisplayName = Casco ZitlaCuextecatl,
+		ClothingItem = zitla_casco,
+		BodyLocation = Hat,
+		Icon = zitla_casco,
+		CanHaveHoles = false,
+		ChanceToFall = 80,
+		BloodLocation = Head,
+		ScratchDefense = 50,
+		Insulation = 0.3,
+        WindResistance = 0.5,
+        WaterResistance = 0.2,
+		WorldStaticModel = zitla_casco,
+	}
+item tlacochcalcatl_casco
+	{
+		DisplayCategory = Accessory,
+		ItemType = base:clothing,
+		DisplayName = Casco Tlacochcalcatl,
+		ClothingItem = tlacochcalcatl_casco,
+		BodyLocation = Hat,
+		Icon = tlacochcalcatl_casco,
+		CanHaveHoles = false,
+		ChanceToFall = 1,
+		BloodLocation = Head,
+		ScratchDefense = 90,
+        BiteDefense = 50,
+		Insulation = 0.75,
+        WindResistance = 0.75,
+        WaterResistance = 0.75,
+		WorldStaticModel = tlacochcalcatl_casco,
+	}
+}

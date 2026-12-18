@@ -1,0 +1,205 @@
+module MexicanMeleeAncientWepons
+{
+	imports
+	{
+		Base
+	}
+	
+    item jaguarcuerpo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Vestimenta guerrero Jaguar,
+        ClothingItem = jaguarcuerpo,
+        BodyLocation = Boilersuit,
+        BloodLocation = Trousers;Jumper,
+        Icon = jaguarcuerpo,
+        RunSpeedModifier = 70,
+        ScratchDefense = 80,
+        BiteDefense = 80,
+	    BulletDefense = 0,
+        Insulation = 0.5,
+        WindResistance = 0.7,
+        WorldStaticModel = jaguarcuerpo,
+    }
+
+    item pantera_cuerpo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Vestimenta guerrero Pantera,
+        ClothingItem = pantera_cuerpo,
+        BodyLocation = Boilersuit,
+        BloodLocation = Trousers;Jumper,
+        Icon = pantera_cuerpo,
+        RunSpeedModifier = 70,
+        ScratchDefense = 80,
+        BiteDefense = 80,
+	    BulletDefense = 0,
+        Insulation = 0.5,
+        WindResistance = 0.7,
+        WorldStaticModel = pantera_cuerpo,
+    }
+
+    item aguilacuerpo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Vestimenta guerrero Aguila,
+        ClothingItem = aguilacuerpo,
+        BodyLocation = Boilersuit,
+        BloodLocation = Trousers;Jumper,
+        Icon = aguilacuerpo,
+        RunSpeedModifier = 70,
+        ScratchDefense = 90,
+        BiteDefense = 90,
+	    BulletDefense = 0,
+        Insulation = 0.5,
+        WindResistance = 0.7,
+        WorldStaticModel = aguilacuerpo,
+    }
+
+    item cuextecaltcuerpo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Vestimenta Cuextecaltl,
+        ClothingItem = cuextecaltcuerpo,
+        BodyLocation = Boilersuit,
+        BloodLocation = Trousers;Jumper,
+        Icon = cuextecaltcuerpo,
+        RunSpeedModifier = 1,
+        ScratchDefense = 60,
+        BiteDefense = 60,
+	    BulletDefense = 0,
+        Insulation = 0.5,
+        WindResistance = 0.7,
+        WorldStaticModel = cuextecaltcuerpo,
+    }
+
+    item zitla_cuerpo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Vestimenta ZitlaCuextecaltl,
+        ClothingItem = zitla_cuerpo,
+        BodyLocation = Boilersuit,
+        BloodLocation = Trousers;Jumper,
+        Icon = zitla_cuerpo,
+        RunSpeedModifier = 1,
+        ScratchDefense = 60,
+        BiteDefense = 60,
+	    BulletDefense = 0,
+        Insulation = 0.5,
+        WindResistance = 0.7,
+        WorldStaticModel = zitla_cuerpo,
+    }
+
+    item tlacochcalcatlcuerpo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Vestimenta Tlacochcalcatl,
+        ClothingItem = tlacochcalcatlcuerpo,
+        BodyLocation = Boilersuit,
+        BloodLocation = Trousers;Jumper,
+        Icon = tlacochcalcatlcuerpo,
+        RunSpeedModifier = 100,
+        ScratchDefense = 65,
+        BiteDefense = 70,
+	    BulletDefense = 0,
+        Insulation = 0.5,
+        WindResistance = 0.7,
+        WorldStaticModel = tlacochcalcatlcuerpo,
+    }
+
+    item tlamanicuerpo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Armadura de Tlamani,
+        ClothingItem = tlamanicuerpo,
+        BodyLocation = Sweater,
+        BloodLocation = JumperNoSleeves,
+        Icon = tlamanicuerpo,
+        RunSpeedModifier = 50,
+        ScratchDefense = 40,
+        BiteDefense = 40,
+	    BulletDefense = 0,
+        Insulation = 0.2,
+        WindResistance = 0.5,
+        WorldStaticModel = tlamanisuelo,
+    }
+
+    item quachicquehcuerpo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Armadura Quachicqueh,
+        ClothingItem = quachicquehcuerpo,
+        BodyLocation = Sweater,
+        BloodLocation = JumperNoSleeves,
+        Icon = quachicquehcuerpo,
+        RunSpeedModifier = 65,
+        ScratchDefense = 70,
+        BiteDefense = 60,
+	    BulletDefense = 0,
+        Insulation = 0.5,
+        WindResistance = 0.7,
+        WorldStaticModel = quachicquehcuerpo,
+    }
+
+    item tapa_raboz
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Taparrabos,
+        ClothingItem = tapa_raboz,
+        BodyLocation = Skirt,
+        BloodLocation = Trousers,
+        Icon = tapa_raboz,
+        RunSpeedModifier = 0,
+        ScratchDefense = 10,
+        BiteDefense = 0,
+	    BulletDefense = 0,
+        Insulation = 0.2,
+        WindResistance = 0.2,
+        WorldStaticModel = tapa_raboz_suelo,
+    }
+	
+    item taparabozrojo
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Taparrabos,
+        ClothingItem = taparabozrojo,
+        BodyLocation = Skirt,
+        BloodLocation = Trousers,
+        Icon = taparabozrojo,
+        RunSpeedModifier = 0,
+        ScratchDefense = 10,
+        BiteDefense = 0,
+	    BulletDefense = 0,
+        Insulation = 0.2,
+        WindResistance = 0.2,
+        WorldStaticModel = tapa_raboz_suelo_rojo,
+    }
+
+    item taparabozverde
+    {
+        DisplayCategory = Clothing,
+        ItemType = base:clothing,
+        DisplayName = Taparrabos,
+        ClothingItem = taparabozverde,
+        BodyLocation = Skirt,
+        BloodLocation = Trousers,
+        Icon = taparabozverde,
+        RunSpeedModifier = 0,
+        ScratchDefense = 10,
+        BiteDefense = 0,
+	    BulletDefense = 0,
+        Insulation = 0.2,
+        WindResistance = 0.2,
+        WorldStaticModel = tapa_raboz_suelo_verde,
+    }
+}

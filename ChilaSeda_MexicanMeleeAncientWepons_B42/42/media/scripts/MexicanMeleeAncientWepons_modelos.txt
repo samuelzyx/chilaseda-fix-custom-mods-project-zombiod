@@ -1,0 +1,411 @@
+module Base
+{
+
+	model espadamacuahuitl
+	{
+		mesh = weapons/2handed/espadamacuahuitl,
+		texture = weapons/2handed/espadamacuahuitl,
+	
+		attachment world
+		{
+			offset = -0.0285 0.2419 0.0,
+			rotate = 0.0 0.0 0.1866,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0067 -0.0091 -0.0022,
+			rotate = 0.0 0.0 0.0,
+		}
+	}
+
+	model bateconobsidiana
+	{
+		mesh = weapons/2handed/bateconobsidiana,
+		texture = weapons/2handed/bateconobsidiana,
+	
+		attachment world
+		{
+			offset = -0.0285 0.2419 0.0,
+			rotate = 0.0 0.0 0.1866,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0067 -0.0091 -0.0022,
+			rotate = 0.0 0.0 0.0,
+		}
+	}
+
+	model bateconsilex
+	{
+		mesh = weapons/2handed/bateconsilex,
+		texture = weapons/2handed/bateconsilex,
+	
+		attachment world
+		{
+			offset = -0.0285 0.2419 0.0,
+			rotate = 0.0 0.0 0.1866,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0067 -0.0091 -0.0022,
+			rotate = 0.0 0.0 0.0,
+		}
+	}
+
+	model lanzateputzopilli
+	{
+		mesh = weapons/2handed/lanzateputzopilli,
+		texture = weapons/2handed/lanzateputzopilli,
+	
+		attachment world
+		{
+			offset = -0.01 0.315 0.0,
+			rotate = 0.0 0.0 0.0,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = 0.0 0.0 0.0,
+			rotate = 180.0 -88.7733 -178.5756,
+		}
+	}
+
+	model espadaezilacatzin
+	{
+		mesh = weapons/2handed/espadaezilacatzin,
+		texture = weapons/2handed/espadaezilacatzin,
+	
+		attachment world
+		{
+			offset = -0.0285 0.2419 0.0,
+			rotate = 0.0 0.0 0.1866,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0067 -0.0091 -0.0022,
+			rotate = 0.0 0.0 0.0,
+		}
+	}
+
+    model lanzadenamor
+	{
+		mesh = weapons/2handed/lanzadenamor,
+		texture = weapons/2handed/lanzadenamor,
+	
+		attachment world
+		{
+			offset = -0.01 0.315 0.0,
+			rotate = 0.0 0.0 0.0,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = 0.0 0.0 0.0,
+			rotate = 180.0 -88.7733 -178.5756,
+		}
+	}
+
+	model espadaderosita
+	{
+		mesh = weapons/2handed/espadaderosita,
+		texture = weapons/2handed/espadaderosita,
+	
+		attachment world
+		{
+			offset = -0.0285 0.2419 0.0,
+			rotate = 0.0 0.0 0.1866,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0067 -0.0091 -0.0022,
+			rotate = 0.0 0.0 0.0,
+		}
+	}
+
+	model cuauhololli
+	{
+		mesh = weapons/2handed/cuauhololli,
+		texture = weapons/2handed/cuauhololli,
+	
+		attachment world
+		{
+			offset = -0.0285 0.2419 0.0,
+			rotate = 0.0 0.0 0.1866,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0067 -0.0091 -0.0022,
+			rotate = 0.0 0.0 0.0,
+		}
+	}
+
+	model hachadesilex
+	{
+		mesh = weapons/1handed/hachadesilex,
+		texture = weapons/1handed/hachadesilex,
+	
+		attachment world
+		{
+			offset = 0.012 0.125 0.0,
+			rotate = 180.0 0.0 180.0,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0106 -0.0321 -0.0001,
+			rotate = 180.0 -89.459 180.0,
+		}
+	}
+
+    model cuchillotecpal
+	{
+		mesh = weapons/1handed/cuchillotecpal,
+		texture = weapons/1handed/cuchillotecpal,
+	
+		attachment world
+		{
+			offset = 0.0022 0.115 -0.0089,
+			rotate = 180.0 0.0 180.0,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0166 -0.0017 0.0064,
+			rotate = 0.0 -82.5857 2.9014,
+		}
+	}
+
+	model macuahitultdemano
+	{	
+		mesh = weapons/1handed/macuahitultdemano,
+		texture = weapons/1handed/macuahitultdemano,
+	
+		attachment world
+		{
+			offset = 0.0061 0.1401 0.0,
+			rotate = -180.0 0.0 179.1843,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0228 -0.0018 0.0048,
+			rotate = -36.0446 -81.1798 -34.2812,
+		}
+	}
+
+	model masodeplebeyo
+	{
+		mesh = weapons/1handed/masodeplebeyo,
+		texture = weapons/1handed/masodeplebeyo,
+	
+		attachment world
+		{
+			offset = -0.0142 0.153 0.0,
+			rotate = 0.0 0.0 0.0,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0167 -0.022 0.0015,
+			rotate = -7.1601 -77.2061 -6.9841,
+		}
+	}
+
+	model garrotedeguerrero
+	{
+		mesh = weapons/1handed/garrotedeguerrero,
+		texture = weapons/1handed/garrotedeguerrero,
+	
+		attachment world
+		{
+			offset = -0.0142 0.153 0.0,
+			rotate = 0.0 0.0 0.0,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0167 -0.022 0.0015,
+			rotate = -7.1601 -77.2061 -6.9841,
+		}
+	}
+
+	model armamaya
+	{
+		mesh = weapons/1handed/armamaya,
+		texture = weapons/1handed/armamaya,
+	
+		attachment world
+		{
+			offset = 0.0061 0.1401 0.0,
+			rotate = -180.0 0.0 179.1843,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0228 -0.0018 0.0048,
+			rotate = -36.0446 -81.1798 -34.2812,
+		}
+	}
+
+	model hachadecobre
+	{
+		mesh = weapons/1handed/hachadecobre,
+		texture = weapons/1handed/hachadecobre,
+	
+		attachment world
+		{
+			offset = 0.012 0.125 0.0,
+			rotate = 180.0 0.0 180.0,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0106 -0.0321 -0.0001,
+			rotate = 180.0 -89.459 180.0,
+		}
+	}
+
+	model hachaobsidiana
+	{
+		mesh = weapons/1handed/hachaobsidiana,
+		texture = weapons/1handed/hachaobsidiana,
+	
+		attachment world
+		{
+			offset = 0.012 0.125 0.0,
+			rotate = 180.0 0.0 180.0,
+		}
+		attachment Bip01_Prop2
+		{
+			offset = -0.0106 -0.0321 -0.0001,
+			rotate = 180.0 -89.459 180.0,
+		}
+	}
+
+	model obsidiana
+	{
+		mesh = obsidiana,
+		texture = Worlditems/obsidiana,
+	}
+
+	model silex
+	{
+		mesh = silex,
+		texture = Worlditems/silex,
+	}
+
+	model chanclasprehispanicas
+	{
+		mesh = WorldItems/Clothing/chanclasuelo,
+		texture = Clothes/chanclasprehispanicas,
+	}
+
+	model jaguar_mascara
+	{
+		mesh = WorldItems/Clothing/jaguar_mascara,
+		texture = Clothes/jaguar_mascara,
+		scale = 0.4,
+	}
+
+	model aguila_mascara
+	{
+		mesh = WorldItems/Clothing/aguila_mascara,
+		texture = Clothes/aguila_mascara,
+		scale = 0.4,
+	}
+
+	model cuextecalt_casco
+	{
+		mesh = WorldItems/Clothing/cuextecalt_casco,
+		texture = Clothes/cuextecalt_casco,
+		scale = 0.4,
+	}
+
+	model tlacochcalcatl_casco
+	{
+		mesh = Static/Clothes/tlacochcalcatl_casco,
+		texture = Clothes/tlacochcalcatl_casco,
+		scale = 0.4,
+	}
+
+	model cuextecaltcuerpo
+	{
+		mesh = WorldItems/Clothing/cuerposuelo,
+		texture = Clothes/cuextecaltcuerpo,
+		scale = 0.4,
+	}
+
+	model zitla_cuerpo
+	{
+		mesh = WorldItems/Clothing/cuerposuelo,
+		texture = Clothes/zitla_cuerpo,
+		scale = 0.4,
+	}
+
+	model tlacochcalcatlcuerpo
+	{
+		mesh = WorldItems/Clothing/cuerposuelo,
+		texture = Clothes/tlacochcalcatlcuerpo,
+		scale = 0.4,
+	}
+
+	model jaguarcuerpo
+	{
+		mesh = WorldItems/Clothing/cuerposuelo,
+		texture = Clothes/jaguarcuerpo,
+		scale = 0.4,
+	}
+
+	model pantera_cuerpo
+	{
+		mesh = WorldItems/Clothing/cuerposuelo,
+		texture = Clothes/pantera_cuerpo,
+		scale = 0.4,
+	}
+
+	model aguilacuerpo
+	{
+		mesh = WorldItems/Clothing/cuerposuelo,
+		texture = Clothes/aguilacuerpo,
+		scale = 0.4,
+	}
+
+	model tlamanisuelo
+	{
+		mesh = WorldItems/Clothing/tlamanisuelo,
+		texture = Clothes/tlamanicuerpo,
+		scale = 0.4,
+	}
+
+	model quachicquehcuerpo
+	{
+		mesh = WorldItems/Clothing/cuerposuelo,
+		texture = Clothes/quachicquehcuerpo,
+		scale = 0.4,
+	}
+
+	model tapa_raboz_suelo
+	{
+		mesh = WorldItems/Clothing/taparabozsuelo,
+		texture = Clothes/tapa_raboz,
+		scale = 0.4,
+	}
+	model tapa_raboz_suelo_rojo
+	{
+		mesh = WorldItems/Clothing/taparabozsuelo,
+		texture = Clothes/taparabozrojo,
+		scale = 0.4,
+	}
+
+	model tapa_raboz_suelo_verde
+	{
+		mesh = WorldItems/Clothing/taparabozsuelo,
+		texture = Clothes/taparabozverde,
+		scale = 0.4,
+	}
+
+	model pantera_mascara
+	{
+		mesh = WorldItems/Clothing/jaguar_mascara,
+		texture = Clothes/pantera_mascara,
+		scale = 0.4,
+	}
+
+	model zitla_casco
+	{
+		mesh = WorldItems/Clothing/tzitzimitlt_casco,
+		texture = Clothes/zitla_casco,
+		scale = 0.4,
+	}
+}

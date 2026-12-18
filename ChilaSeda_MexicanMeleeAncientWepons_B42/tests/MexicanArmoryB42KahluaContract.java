@@ -3,8 +3,16 @@ import java.nio.file.Path;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.stream.Stream;
+import java.util.ArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import zombie.ZomboidFileSystem.PZModFolder;
+import zombie.scripting.ScriptParser;
+import zombie.scripting.ScriptParser.Block;
+import zombie.scripting.objects.Fixing;
 import se.krka.kahlua.j2se.J2SEPlatform;
 import se.krka.kahlua.luaj.compiler.LuaCompiler;
 import se.krka.kahlua.vm.KahluaTable;
@@ -12,6 +20,85 @@ import se.krka.kahlua.vm.KahluaThread;
 import se.krka.kahlua.vm.LuaClosure;
 
 public final class MexicanArmoryB42KahluaContract {
+    private static int countBlocks(Block parent, String type) {
+        int count = 0;
+        for (Block child : parent.children) {
+            if (type.equals(child.type)) count++;
+            count += countBlocks(child, type);
+        }
+        return count;
+    }
+
+    private static Block findBlock(Block parent, String type, String id) {
+        for (Block child : parent.children) {
+            if (type.equals(child.type) && id.equals(child.id)) return child;
+            Block nested = findBlock(child, type, id);
+            if (nested != null) return nested;
+        }
+        return null;
+    }
+
+    private static void collectBlocks(Block parent, String type, ArrayList<Block> found) {
+        for (Block child : parent.children) {
+            if (type.equals(child.type)) found.add(child);
+            collectBlocks(child, type, found);
+        }
+    }
+
+    private static String value(Block block, String key) {
+        if (block == null) return null;
+        for (ScriptParser.Value value : block.values) {
+            if (key.equalsIgnoreCase(value.getKey().trim())) return value.getValue().trim();
+        }
+        return null;
+    }
+
+    private static void assertItemType(Block script, String id, String expected) {
+        Block item = findBlock(script, "item", id);
+        String actual = value(item, "ItemType");
+        if (!expected.equalsIgnoreCase(actual)) {
+            throw new AssertionError("B42 item type missing or invalid: " + id + "=" + actual
+                    + " expected=" + expected);
+        }
+    }
+
+    private static void parseAllMedia(Path mediaRoot, KahluaTable environment) throws Exception {
+        Path scriptsRoot = mediaRoot.resolve("scripts");
+        if (Files.isDirectory(scriptsRoot)) {
+            try (Stream<Path> files = Files.walk(scriptsRoot)) {
+                for (Path script : files.filter(Files::isRegularFile)
+                        .filter(path -> path.toString().toLowerCase().endsWith(".txt")).toList()) {
+                    if (ScriptParser.parse(Files.readString(script)) == null) {
+                        throw new AssertionError("B42 ScriptParser returned null for " + script);
+                    }
+                }
+            }
+        }
+        Path sandbox = mediaRoot.resolve("sandbox-options.txt");
+        if (Files.isRegularFile(sandbox) && ScriptParser.parse(Files.readString(sandbox)) == null) {
+            throw new AssertionError("B42 ScriptParser returned null for " + sandbox);
+        }
+        try (Stream<Path> files = Files.walk(mediaRoot)) {
+            for (Path xml : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().toLowerCase().endsWith(".xml")).toList()) {
+                DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+                factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+                factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+                factory.newDocumentBuilder().parse(xml.toFile());
+            }
+        }
+        Path luaRoot = mediaRoot.resolve("lua");
+        if (Files.isDirectory(luaRoot)) {
+            try (Stream<Path> files = Files.walk(luaRoot)) {
+                for (Path lua : files.filter(Files::isRegularFile)
+                        .filter(path -> path.toString().toLowerCase().endsWith(".lua")).toList()) {
+                    LuaCompiler.loadstring(Files.readString(lua), lua.toString(), environment);
+                }
+            }
+        }
+    }
+
     private static void assertPublicMethod(String className, String methodName, Class<?>... parameters)
             throws Exception {
         Method method = Class.forName(className).getMethod(methodName, parameters);
@@ -21,6 +108,12 @@ public final class MexicanArmoryB42KahluaContract {
     }
 
     private static void verifyB42PublicApi() throws Exception {
+        assertPublicMethod("zombie.scripting.objects.Item", "getWorldStaticModel");
+        assertPublicMethod("zombie.scripting.objects.Item", "getWeaponSprite");
+        assertPublicMethod("zombie.scripting.ScriptManager", "getModelScript", String.class);
+        assertPublicMethod("zombie.scripting.objects.ModelScript", "getMeshName");
+        assertPublicMethod("zombie.scripting.objects.ModelScript", "getTextureName");
+        assertPublicMethod("zombie.scripting.objects.ModelScript", "getAttachmentById", String.class);
         assertPublicMethod("zombie.inventory.ItemContainer", "AddItems", String.class, int.class);
         assertPublicMethod("zombie.characters.IsoGameCharacter", "getOutfitName");
         assertPublicMethod("zombie.characters.IsoGameCharacter", "getInventory");
@@ -72,15 +165,113 @@ public final class MexicanArmoryB42KahluaContract {
         Path versionMediaPath = Path.of(args[2]);
         modFolder.setWithCatch(commonMediaPath.toFile(), versionMediaPath.toFile());
         if (modFolder.common.canonicalFile == null
-                || !modFolder.common.canonicalFile.toPath().equals(commonMediaPath.toRealPath())) {
-            throw new AssertionError("B42 did not resolve the common/media junction");
+                || !modFolder.common.canonicalFile.toPath().toAbsolutePath().normalize()
+                        .equals(commonMediaPath.toAbsolutePath().normalize())) {
+            throw new AssertionError("B42 did not resolve the local common/media copy");
+        }
+        if (Files.isSymbolicLink(commonMediaPath)) {
+            throw new AssertionError("common/media must not escape the shim folder through a link");
         }
         if (!new File(modFolder.common.canonicalFile, "scripts/MexicanMeleeAncientWepons_items.txt").isFile()) {
-            throw new AssertionError("B42 media path cannot see the Workshop item scripts");
+            throw new AssertionError("B42 media path cannot see the copied Workshop item scripts");
         }
+        Path recipePath = commonMediaPath.resolve("scripts/MexicanMeleeAncientWepons_recetas.txt");
+        Block recipeScript = ScriptParser.parse(Files.readString(recipePath));
+        if (recipeScript == null || countBlocks(recipeScript, "craftRecipe") != 12) {
+            throw new AssertionError("B42 parser did not read all 12 converted craft recipes");
+        }
+        Path weaponPath = commonMediaPath.resolve("scripts/MexicanMeleeAncientWepons_armas.txt");
+        Block weaponScript = ScriptParser.parse(Files.readString(weaponPath));
+        if (weaponScript == null || countBlocks(weaponScript, "item") != 16) {
+            throw new AssertionError("B42 parser did not read all 16 adjusted weapon definitions");
+        }
+        String[] weaponIds = {
+                "macuahitultdemano", "hachadesilex", "hachadecobre", "hachaobsidiana",
+                "espadamacuahuitl", "cuchillotecpal", "lanzateputzopilli", "espadaezilacatzin",
+                "lanzadenamor", "espadaderosita", "masodeplebeyo", "garrotedeguerrero",
+                "cuauhololli", "bateconobsidiana", "bateconsilex", "armamaya"
+        };
+        for (String weaponId : weaponIds) {
+            assertItemType(weaponScript, weaponId, "base:weapon");
+            Block weapon = findBlock(weaponScript, "item", weaponId);
+            if (!weaponId.equals(value(weapon, "WeaponSprite"))
+                    || !weaponId.equals(value(weapon, "WorldStaticModel"))) {
+                throw new AssertionError("B42 weapon model bindings are incomplete for floor/held rendering: "
+                        + weaponId);
+            }
+        }
+        Path[] convertedItems = {
+                commonMediaPath.resolve("scripts/MexicanMeleeAncientWepons_items.txt"),
+                commonMediaPath.resolve("scripts/MexicanMeleeAncientWepons_literature.txt"),
+                commonMediaPath.resolve("scripts/clothing/MexicanMeleeAncientWepons_clothing_hats.txt"),
+                commonMediaPath.resolve("scripts/clothing/MexicanMeleeAncientWepons_clothing_shoes.txt"),
+                commonMediaPath.resolve("scripts/clothing/MexicanMeleeAncientWepons_clothing_suits.txt")
+        };
+        String[][] convertedIds = {
+                {"obsidiana", "silex"}, {"revista"},
+                {"jaguar_mascara", "pantera_mascara", "aguila_mascara", "cuextecalt_casco", "zitla_casco", "tlacochcalcatl_casco"},
+                {"chanclasprehispanicas"},
+                {"jaguarcuerpo", "pantera_cuerpo", "aguilacuerpo", "cuextecaltcuerpo", "zitla_cuerpo", "tlacochcalcatlcuerpo", "tlamanicuerpo", "quachicquehcuerpo", "tapa_raboz", "taparabozrojo", "taparabozverde"}
+        };
+        String[] convertedTypes = {"base:normal", "base:literature", "base:clothing", "base:clothing", "base:clothing"};
+        for (int i = 0; i < convertedItems.length; i++) {
+            Block parsed = ScriptParser.parse(Files.readString(convertedItems[i]));
+            for (String id : convertedIds[i]) assertItemType(parsed, id, convertedTypes[i]);
+        }
+        Path repairPath = commonMediaPath.resolve("scripts/MexicanMeleeAncientWepons_reparado.txt");
+        String repairText = Files.readString(repairPath);
+        int repairBodyStart = repairText.indexOf('{');
+        int repairBodyEnd = repairText.lastIndexOf('}');
+        if (repairBodyStart < 0 || repairBodyEnd <= repairBodyStart) {
+            throw new AssertionError("B42 repair script module wrapper is malformed");
+        }
+        ScriptParser.parse(repairText);
+        Matcher repairMatcher = Pattern.compile("(?s)fixing\\s+([^,{]+),\\s*\\{([^}]*)}").matcher(repairText);
+        ArrayList<Fixing> loadedFixings = new ArrayList<>();
+        while (repairMatcher.find()) {
+            Fixing fixing = new Fixing();
+            fixing.Load(repairMatcher.group(1).trim(), "{" + repairMatcher.group(2) + "}");
+            if (fixing.getRequiredItem() == null || fixing.getRequiredItem().size() != 1
+                    || fixing.getFixers().size() != 1) {
+                throw new AssertionError("B42 did not load required item and fixer for " + repairMatcher.group(1));
+            }
+            String required = fixing.getRequiredItem().get(0);
+            if (!required.startsWith("MexicanMeleeAncientWepons.")) {
+                throw new AssertionError("B42 repair required item is not fully qualified: " + required);
+            }
+            String requiredId = required.substring("MexicanMeleeAncientWepons.".length());
+            if (findBlock(weaponScript, "item", requiredId) == null) {
+                throw new AssertionError("B42 repair points to an undefined weapon item: " + required);
+            }
+            String fixerType = fixing.getFixers().get(0).getFixerName();
+            if (!fixerType.startsWith("MexicanMeleeAncientWepons.")) {
+                throw new AssertionError("B42 repair material is not fully qualified: " + fixerType);
+            }
+            String fixerId = fixerType.substring("MexicanMeleeAncientWepons.".length());
+            boolean materialExists = false;
+            for (Path convertedItem : convertedItems) {
+                Block itemScript = ScriptParser.parse(Files.readString(convertedItem));
+                if (findBlock(itemScript, "item", fixerId) != null) materialExists = true;
+            }
+            if (!materialExists) {
+                throw new AssertionError("B42 repair points to an undefined material item: " + fixerType);
+            }
+            loadedFixings.add(fixing);
+        }
+        if (loadedFixings.size() != 12) {
+            throw new AssertionError("B42 Fixing.Load did not load all 12 repairs; found=" + loadedFixings.size());
+        }
+        Path modelPath = commonMediaPath.resolve("scripts/MexicanMeleeAncientWepons_modelos.txt");
+        Block modelScript = ScriptParser.parse(Files.readString(modelPath));
+        if (modelScript == null || countBlocks(modelScript, "model") < 16
+                || countBlocks(modelScript, "attachment") < 32) {
+            throw new AssertionError("B42 parser did not read weapon models with world and held attachments");
+        }
+        parseAllMedia(commonMediaPath, environment);
+        parseAllMedia(versionMediaPath, environment);
         verifyB42PublicApi();
         System.out.println("Mexican Armory B42 Kahlua contract passed");
-        System.out.println("B42 PZModFolder resolves the original Workshop media junction");
+        System.out.println("B42 PZModFolder resolves local media and parses 12 recipes and repairs, 16 weapons, and attached weapon models");
         System.out.println("All audited B42 Java methods are public with the expected parameters");
         Object diagnostics = environment.rawget("CONTRACT_DIAGNOSTICS");
         if (diagnostics instanceof String text && !text.isEmpty()) {

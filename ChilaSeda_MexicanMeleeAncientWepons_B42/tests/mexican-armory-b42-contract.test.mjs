@@ -19,34 +19,327 @@ const distributionLuaPath = path.join(
   modRoot,
   "42/media/lua/server/Items/ChilaSedaMexicanArmoryB42Distributions.lua",
 );
-const lua = `${fs.readFileSync(luaPath, "utf8")}\n${fs.readFileSync(actionLuaPath, "utf8")}\n${fs.readFileSync(distributionLuaPath, "utf8")}`;
+const bootstrapLua = fs.readFileSync(luaPath, "utf8");
+const actionLua = fs.readFileSync(actionLuaPath, "utf8");
+const distributionLua = fs.readFileSync(distributionLuaPath, "utf8");
+const lua = `${bootstrapLua}\n${actionLua}\n${distributionLua}`;
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const shimInfo = fs.readFileSync(path.join(shimRoot, "42/mod.info"), "utf8");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const workshopModRoot = process.env.PZ_MEXICAN_WORKSHOP_MOD ?? "J:/SteamLibrary/steamapps/workshop/content/108600/2861943662/mods/Mexiox's - Mexican Melee Ancient Weapons";
 const gameLuaRoot = path.join(gameRoot, "media/lua");
+const vanillaHotbarAttach = fs.readFileSync(path.join(gameLuaRoot, "client/Hotbar/ISHotbarAttachDefinition.lua"), "utf8");
+const vanillaAttachedLocations = fs.readFileSync(path.join(gameLuaRoot, "shared/NPCs/AttachedLocations.lua"), "utf8");
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+
+function scriptBlock(source, type, name) {
+  const match = new RegExp(`\\b${type}\\s+${name}\\s*\\{`, "m").exec(source);
+  if (!match) return null;
+  const open = source.indexOf("{", match.index);
+  let depth = 1;
+  for (let index = open + 1; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    if (source[index] === "}") depth -= 1;
+    if (depth === 0) return source.slice(match.index, index + 1);
+  }
+  return null;
+}
 
 test("B42 bootstrap restores native foraging and normalizes legacy definitions", () => {
   assert.match(modInfo, /^id=ChilaSeda_MexicanMeleeAncientWepons_B42$/m);
   assert.match(modInfo, /^require=ZombieBuddy,Viewpoint$/m);
-  assert.match(modInfo, /^loadModBefore=\\MexicanMeleeAncientWepons$/m);
+  assert.match(modInfo, /^loadModBefore=MexicanMeleeAncientWepons$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
+  assert.match(modInfo, /^versionMax=42\.23$/m);
+  assert.match(modInfo, /^modversion=0\.1\.10$/m);
   assert.match(shimInfo, /^id=MexicanMeleeAncientWepons$/m);
-  assert.match(shimInfo, /^versionMin=42\.22$/m);
-  assert.match(shimInfo, /^versionMax=42\.22\.2$/m);
+  assert.match(shimInfo, /^versionMin=42.22$/m);
+  assert.match(shimInfo, /^versionMax=42\.23$/m);
+  assert.match(shimInfo, /^modversion=0\.1\.3$/m);
   assert.match(shimInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
-  assert.match(lua, /ChilaSedaMexicanArmoryB42TraceEnabled = false/);
+  assert.match(lua, /ChilaSedaMexicanArmoryB42TraceEnabled = true/);
+  assert.match(lua, /weapon audit result=ready itemType=base:weapon/);
+  assert.match(lua, /weapon model result=ready item=/);
+  assert.match(lua, /weapon model fallback=missing-model-script item=/);
+  assert.match(lua, /weapon model fallback=incomplete-model-script item=/);
+  assert.match(lua, /weapon model audit result=ready count=/);
+  assert.match(lua, /ScriptManager and ScriptManager\.instance/);
+  assert.match(lua, /FindItem\("MexicanMeleeAncientWepons\." \.\. id\)/);
+  assert.match(lua, /item:isItemType\(ItemType\.WEAPON\)/);
+  assert.match(lua, /item:getWorldStaticModel\(\)/);
+  assert.match(lua, /item:getWeaponSprite\(\)/);
   assert.match(lua, /traceLimit = 24/);
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
   const workshopInfo = path.join(workshopModRoot, "mod.info");
-  const linkedMedia = path.join(shimRoot, "common/media");
+  const copiedMedia = path.join(shimRoot, "common/media");
   assert.match(fs.readFileSync(workshopInfo, "utf8"), /^id=MexicanMeleeAncientWepons$/m);
   assert.equal(fs.existsSync(path.join(workshopModRoot, "42/mod.info")), false);
-  assert.equal(fs.realpathSync(linkedMedia), fs.realpathSync(path.join(workshopModRoot, "media")));
-  assert.ok(fs.existsSync(path.join(linkedMedia, "scripts/MexicanMeleeAncientWepons_items.txt")));
-  assert.ok(fs.existsSync(path.join(linkedMedia, "lua/shared/Foraging/MexicanMeleeAncientWepons_forageDefinitions.lua")));
+  assert.equal(fs.lstatSync(copiedMedia).isSymbolicLink(), false);
+  assert.ok(fs.realpathSync(copiedMedia).startsWith(`${fs.realpathSync(shimRoot)}${path.sep}`));
+  assert.ok(fs.existsSync(path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_items.txt")));
+  assert.ok(fs.existsSync(path.join(copiedMedia, "lua/shared/Foraging/MexicanMeleeAncientWepons_forageDefinitions.lua")));
+  const recipeOverride = path.join(
+    modRoot,
+    "42/media/scripts/MexicanMeleeAncientWepons_recetas.txt",
+  );
+  const copiedRecipes = fs.readFileSync(
+    path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_recetas.txt"),
+    "utf8",
+  );
+  assert.equal(copiedRecipes, fs.readFileSync(recipeOverride, "utf8"));
+  assert.match(copiedRecipes, /craftRecipe Craft Hacha de Silex/);
+  assert.doesNotMatch(copiedRecipes, /\brecipe Craft /);
+  const book = fs.readFileSync(
+    path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_literature.txt"),
+    "utf8",
+  );
+  const taughtNames = book.match(/TeachedRecipes\s*=\s*([^,]+),/)?.[1].split(";") ?? [];
+  const craftNames = [...copiedRecipes.matchAll(/craftRecipe\s+(.+?)\s*\{/g)]
+    .map((match) => match[1].trim());
+  assert.equal(craftNames.length, 12);
+  assert.equal(new Set(craftNames).size, craftNames.length);
+  assert.deepEqual([...craftNames].sort(), [...taughtNames].sort());
+  const repairOverride = path.join(
+    modRoot,
+    "42/media/scripts/MexicanMeleeAncientWepons_reparado.txt",
+  );
+  const copiedRepairs = fs.readFileSync(
+    path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_reparado.txt"),
+    "utf8",
+  );
+  assert.equal(copiedRepairs, fs.readFileSync(repairOverride, "utf8"));
+  assert.equal([...copiedRepairs.matchAll(/\bfixing\s+[^,{]+,/g)].length, 12);
+  assert.equal([...copiedRepairs.matchAll(/\bRequire\s*=\s*MexicanMeleeAncientWepons\.[A-Za-z0-9_]+\s*,/g)].length, 12);
+  assert.equal([...copiedRepairs.matchAll(/\bFixer\s*=\s*MexicanMeleeAncientWepons\.(?:silex|obsidiana)=2;\s*Woodwork=2\s*,/g)].length, 12);
+  assert.doesNotMatch(copiedRepairs, /\b(?:Require|Fixer)\s*:/);
+  const literature = fs.readFileSync(
+    path.join(modRoot, "42/media/scripts/MexicanMeleeAncientWepons_literature.txt"),
+    "utf8",
+  );
+  assert.doesNotMatch(literature, /WorldStaticModel\s*=\s*revista3d\b/i,
+    "Codice does not point to a missing 3D mesh");
+  const weaponOverridePath = path.join(
+    modRoot,
+    "42/media/scripts/MexicanMeleeAncientWepons_armas.txt",
+  );
+  const weaponOverride = fs.readFileSync(weaponOverridePath, "utf8");
+  const copiedWeapons = fs.readFileSync(
+    path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_armas.txt"),
+    "utf8",
+  );
+  assert.equal(copiedWeapons, weaponOverride);
+  const convertedItemScripts = [
+    ["MexicanMeleeAncientWepons_items.txt", "base:normal", 2],
+    ["MexicanMeleeAncientWepons_literature.txt", "base:literature", 1],
+    ["clothing/MexicanMeleeAncientWepons_clothing_hats.txt", "base:clothing", 6],
+    ["clothing/MexicanMeleeAncientWepons_clothing_shoes.txt", "base:clothing", 1],
+    ["clothing/MexicanMeleeAncientWepons_clothing_suits.txt", "base:clothing", 11],
+  ];
+  for (const [relativePath, itemType, expectedCount] of convertedItemScripts) {
+    const source = fs.readFileSync(path.join(modRoot, "42/media/scripts", relativePath), "utf8");
+    const copied = fs.readFileSync(path.join(copiedMedia, "scripts", relativePath), "utf8");
+    assert.equal(copied, source, `${relativePath} B42 overlay is installed in the shim`);
+    const blocks = [...source.matchAll(/\bitem\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)\n\s*\}/g)];
+    assert.equal(blocks.length, expectedCount, `${relativePath} item count`);
+    for (const [, id, block] of blocks) {
+      assert.match(block, new RegExp(`ItemType\\s*=\\s*${itemType.replace(":", "\\:")}\\s*,`, "i"), `${id} item type`);
+      assert.doesNotMatch(block, /\bType\s*=\s*(Normal|Literature|Clothing)\b/i, `${id} has no legacy item type`);
+    }
+  }
+  const weaponTargets = {
+    macuahitultdemano: 0.75,
+    hachadesilex: 1.20,
+    hachadecobre: 1.30,
+    hachaobsidiana: 1.10,
+    espadamacuahuitl: 1.50,
+    cuchillotecpal: 0.35,
+    lanzateputzopilli: 1.80,
+    espadaezilacatzin: 1.30,
+    lanzadenamor: 1.80,
+    espadaderosita: 1.30,
+    masodeplebeyo: 0.75,
+    garrotedeguerrero: 1.30,
+    cuauhololli: 1.60,
+    bateconobsidiana: 1.50,
+    bateconsilex: 1.40,
+    armamaya: 1.20,
+  };
+  const vanillaBackBlock = vanillaHotbarAttach.match(/local Back = \{([\s\S]*?)\n\}/)?.[1];
+  const vanillaBackAttachments = vanillaBackBlock?.match(/attachments\s*=\s*\{([\s\S]*?)\n\s*\},/)?.[1];
+  assert.ok(vanillaBackAttachments, "B42 vanilla Back hotbar attachment map exists");
+  const backAttachmentNames = new Map(
+    [...vanillaBackAttachments.matchAll(/^\s*([A-Za-z0-9_]+)\s*=\s*"([^"]+)"/gm)]
+      .map(([, type, location]) => [type, location]),
+  );
+  const vanillaBackReplacements = vanillaHotbarAttach.match(/local BackReplacement = \{([\s\S]*?)\n\}/)?.[1];
+  const backReplacementNames = new Map(
+    [...(vanillaBackReplacements?.match(/replacement\s*=\s*\{([\s\S]*?)\n\s*\},/)?.[1] ?? "")
+      .matchAll(/^\s*([A-Za-z0-9_]+)\s*=\s*"([^"]+)"/gm)]
+      .map(([, type, location]) => [type, location]),
+  );
+  for (const [id, target] of Object.entries(weaponTargets)) {
+    const block = weaponOverride.match(new RegExp(`item\\s+${id}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`))?.[1];
+    assert.ok(block, `weapon item block exists: ${id}`);
+    assert.match(block, /ItemType\s*=\s*base:weapon\s*,/i, `${id} uses the B42 HandWeapon item type`);
+    assert.doesNotMatch(block, /\bType\s*=\s*Weapon\b/i, `${id} has no legacy B41 item type`);
+    assert.match(block, new RegExp(`Weight\\s*=\\s*${target.toFixed(2)}\\b`), `${id} weight target`);
+    assert.match(block, new RegExp(`WeaponSprite\\s*=\\s*${id}\\b`, "i"), `${id} resolves its 3D weapon model`);
+    assert.match(block, new RegExp(`WorldStaticModel\\s*=\\s*${id}\\b`, "i"), `${id} uses its 3D model when dropped on the floor`);
+    const attachmentType = block.match(/AttachmentType\s*=\s*([A-Za-z0-9_]+)\s*,/i)?.[1];
+    assert.ok(attachmentType, `${id} has a body attachment category`);
+    for (const location of [backAttachmentNames.get(attachmentType), backReplacementNames.get(attachmentType)].filter(Boolean)) {
+      assert.ok(vanillaAttachedLocations.includes(`getOrCreateLocation("${location}")`),
+        `${id} back attachment resolves to vanilla body location ${location}`);
+    }
+  }
+  const modelOverridePath = path.join(
+    modRoot,
+    "42/media/scripts/MexicanMeleeAncientWepons_modelos.txt",
+  );
+  const modelOverride = fs.readFileSync(modelOverridePath, "utf8");
+  const copiedModels = fs.readFileSync(
+    path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_modelos.txt"),
+    "utf8",
+  );
+  assert.equal(copiedModels, modelOverride);
+  for (const id of Object.keys(weaponTargets)) {
+    const block = scriptBlock(modelOverride, "model", id);
+    assert.ok(block, `3D model definition exists: ${id}`);
+    assert.match(block, /attachment\s+world\s*\{[\s\S]*?offset\s*=[^,]+,[\s\S]*?rotate\s*=[^,]+,/,
+      `${id} has a world/floor transform`);
+    assert.match(block, /attachment\s+Bip01_Prop2\s*\{[\s\S]*?offset\s*=[^,]+,[\s\S]*?rotate\s*=[^,]+,/,
+      `${id} has a held-weapon transform`);
+    const mesh = block.match(/mesh\s*=\s*([^,]+),/)?.[1].trim();
+    const texture = block.match(/texture\s*=\s*([^,]+),/)?.[1].trim();
+    assert.ok(mesh && fs.existsSync(path.join(workshopModRoot, "media/models_x", `${mesh}.x`)),
+      `${id} mesh exists in the subscribed Workshop assets`);
+    assert.ok(texture && fs.existsSync(path.join(workshopModRoot, "media/textures", `${texture}.png`)),
+      `${id} texture exists in the subscribed Workshop assets`);
+  }
+  const teputzopilliModelPath = path.join(
+    modRoot,
+    "42/media/models_x/weapons/2handed/lanzateputzopilli.x",
+  );
+  const teputzopilliModel = fs.readFileSync(teputzopilliModelPath, "utf8");
+  const rootNodeMatrix = teputzopilliModel.match(
+    /Frame RootNode\s*\{\s*FrameTransformMatrix\s*\{([\s\S]*?)\}\s*Frame Cylinder/,
+  )?.[1];
+  assert.ok(rootNodeMatrix, "Teputzopilli root transform exists");
+  const matrixValues = [...rootNodeMatrix.matchAll(/-?\d+\.\d+/g)].map(([value]) => Number(value));
+  assert.equal(matrixValues.length, 16, "Teputzopilli root transform has 16 matrix values");
+  assert.deepEqual(matrixValues, [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    "Teputzopilli mesh longitudinal axis is flipped to match the vanilla spear model basis");
+  const hatIds = ["jaguar_mascara", "pantera_mascara", "aguila_mascara", "cuextecalt_casco", "zitla_casco", "tlacochcalcatl_casco"];
+  const hatScript = fs.readFileSync(
+    path.join(modRoot, "42/media/scripts/clothing/MexicanMeleeAncientWepons_clothing_hats.txt"),
+    "utf8",
+  );
+  const modelNames = [...modelOverride.matchAll(/\bmodel\s+([A-Za-z0-9_]+)\s*\{/g)].map(([, name]) => name);
+  assert.equal(new Set(modelNames).size, modelNames.length, "model script IDs are unique");
+  for (const id of hatIds) {
+    const block = hatScript.match(new RegExp(`item\\s+${id}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`))?.[1];
+    assert.ok(block, `wearable hat item block exists: ${id}`);
+    assert.match(block, new RegExp(`ItemType\\s*=\\s*base:clothing\\b`, "i"), `${id} uses B42 clothing type`);
+    assert.match(block, new RegExp(`WorldStaticModel\\s*=\\s*${id}\\b`, "i"), `${id} uses a ground model`);
+    const modelBlock = scriptBlock(modelOverride, "model", id);
+    assert.ok(modelBlock, `${id} has a dedicated ground model definition`);
+    const mesh = modelBlock.match(/mesh\s*=\s*([^,]+),/)?.[1].trim();
+    const texture = modelBlock.match(/texture\s*=\s*([^,]+),/)?.[1].trim();
+    assert.ok(mesh && [".x", ".fbx", ".glb"].some((extension) =>
+      fs.existsSync(path.join(workshopModRoot, "media/models_x", `${mesh}${extension}`))),
+    `${id} ground mesh exists`);
+    assert.ok(texture && fs.existsSync(path.join(workshopModRoot, "media/textures", `${texture}.png`)),
+      `${id} ground texture exists`);
+  }
+  let clothingGroundModelCount = 0;
+  for (const [relativePath] of convertedItemScripts.filter(([relativePath]) =>
+    relativePath.startsWith("clothing/"))) {
+    const source = fs.readFileSync(path.join(modRoot, "42/media/scripts", relativePath), "utf8");
+    for (const [, id, block] of source.matchAll(/\bitem\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)\n\s*\}/g)) {
+      const worldModel = block.match(/WorldStaticModel\s*=\s*([A-Za-z0-9_]+)\s*,/i)?.[1];
+      assert.ok(worldModel, `${id} has a B42 dropped-clothing model`);
+      const modelBlock = scriptBlock(modelOverride, "model", worldModel);
+      assert.ok(modelBlock, `${id} points to a registered clothing ground model ${worldModel}`);
+      const mesh = modelBlock.match(/mesh\s*=\s*([^,]+),/)?.[1].trim();
+      const texture = modelBlock.match(/texture\s*=\s*([^,]+),/)?.[1].trim();
+      assert.ok(mesh && [".x", ".fbx", ".glb"].some((extension) =>
+        fs.existsSync(path.join(workshopModRoot, "media/models_x", `${mesh}${extension}`))),
+      `${id} ground mesh exists`);
+      assert.ok(texture && fs.existsSync(path.join(workshopModRoot, "media/textures", `${texture}.png`)),
+        `${id} ground texture exists`);
+      clothingGroundModelCount += 1;
+    }
+  }
+  assert.equal(clothingGroundModelCount, 18, "every clothing item has a resolvable ground model");
+  for (const script of [weaponOverride, ...convertedItemScripts.map(([relativePath]) =>
+    fs.readFileSync(path.join(modRoot, "42/media/scripts", relativePath), "utf8"))]) {
+    for (const [, id, block] of script.matchAll(/\bitem\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)\n\s*\}/g)) {
+      const worldModel = block.match(/WorldStaticModel\s*=\s*([A-Za-z0-9_]+)\s*,/i)?.[1];
+      if (worldModel) assert.ok(scriptBlock(modelOverride, "model", worldModel),
+        `${id} resolves WorldStaticModel ${worldModel}`);
+    }
+  }
+  const clothingItemsRoot = path.join(copiedMedia, "clothing/clothingitems");
+  const clothingXmlFiles = fs.readdirSync(clothingItemsRoot).filter((file) => file.endsWith(".xml"));
+  assert.equal(clothingXmlFiles.length, 18, "all Workshop clothing definitions are present");
+  const guidTable = fs.readFileSync(path.join(copiedMedia, "fileGuidTable.xml"), "utf8");
+  const guidTableEntries = [...guidTable.matchAll(/<path>media\/clothing\/clothingItems\/([^<]+)<\/path>\s*<guid>([^<]+)<\/guid>/gi)];
+  assert.equal(guidTableEntries.length, clothingXmlFiles.length, "B42 clothing fileGuidTable covers each clothing definition");
+  const guidPaths = new Set(guidTableEntries.map(([, file]) => file.toLowerCase()));
+  const guids = guidTableEntries.map(([, , guid]) => guid.toLowerCase());
+  assert.equal(new Set(guids).size, guids.length, "clothing file GUIDs are unique");
+  const outfitXml = fs.readFileSync(path.join(copiedMedia, "clothing/clothing.xml"), "utf8");
+  const outfitOverride = fs.readFileSync(path.join(modRoot, "42/media/clothing/clothing.xml"), "utf8");
+  assert.equal(outfitXml, outfitOverride, "B42 outfit name/GUID overlay is installed in the shim");
+  const outfitNames = [...outfitXml.matchAll(/<m_Name>([^<]+)<\/m_Name>/gi)].map(([, name]) => name);
+  const outfitGuids = [...outfitXml.matchAll(/<m_Guid>([^<]+)<\/m_Guid>/gi)].map(([, guid]) => guid.toLowerCase());
+  assert.equal(outfitNames.length, 8);
+  assert.equal(new Set(outfitNames).size, outfitNames.length, "outfit names are unique");
+  assert.equal(new Set(outfitGuids).size, outfitGuids.length, "outfit GUIDs are unique");
+  for (const [, itemGuid] of outfitXml.matchAll(/<itemGUID>([^<]+)<\/itemGUID>/gi)) {
+    assert.ok(guids.includes(itemGuid.toLowerCase()), `outfit clothing GUID resolves: ${itemGuid}`);
+  }
+  assert.ok(outfitNames.includes("Guerrero_tlacochcalcatl"), "outfit case matches the B42 spawn and hair definitions");
+  for (const filename of clothingXmlFiles) {
+    const xml = fs.readFileSync(path.join(clothingItemsRoot, filename), "utf8");
+    assert.ok(guidPaths.has(filename.toLowerCase()), `${filename} is registered in fileGuidTable.xml`);
+    const guid = xml.match(/<m_GUID>([^<]+)<\/m_GUID>/i)?.[1]?.toLowerCase();
+    assert.ok(guid && guids.includes(guid), `${filename} GUID resolves in fileGuidTable.xml`);
+    for (const model of [...xml.matchAll(/<m_(?:Male|Female)Model>([^<]+)<\/m_(?:Male|Female)Model>/gi)].map(([, value]) => value.trim()).filter(Boolean)) {
+      const modelBase = path.join(workshopModRoot, "media/models_x", model.replaceAll("\\", "/"));
+      assert.ok(fs.existsSync(`${modelBase}.x`) || fs.existsSync(`${modelBase}.fbx`),
+        `${filename} model path exists: ${model}`);
+    }
+    const textureChoices = xml.match(/<textureChoices>([^<]+)<\/textureChoices>/i)?.[1];
+    assert.ok(textureChoices, `${filename} has texture choices`);
+    for (const texture of textureChoices.split(";").map((entry) => entry.trim()).filter(Boolean)) {
+      assert.ok(fs.existsSync(path.join(workshopModRoot, "media/textures", `${texture}.png`)),
+        `${filename} texture exists: ${texture}`);
+    }
+  }
+  const mediaInstaller = fs.readFileSync(
+    path.join(shimRoot, "Install-MediaCopy.ps1"),
+    "utf8",
+  );
+  assert.match(mediaInstaller, /MexicanMeleeAncientWepons_armas\.txt/);
+  assert.match(mediaInstaller, /MexicanMeleeAncientWepons_reparado\.txt/);
+  assert.match(mediaInstaller, /\$clothingOverrides = @\('clothing\.xml'\)/);
+  assert.match(mediaInstaller, /Local clothing override copy verification failed/);
+  assert.match(mediaInstaller, /MexicanMeleeAncientWepons_modelos\.txt/);
+  assert.match(mediaInstaller, /\$modelOverrides = @\('weapons\\2handed\\lanzateputzopilli\.x'\)/);
+  assert.match(mediaInstaller, /Local model override copy verification failed/);
+  assert.match(mediaInstaller, /MexicanMeleeAncientWepons\.mazoquahololli/);
+  assert.match(mediaInstaller, /MexicanMeleeAncientWepons\.cuauhololli/);
+  assert.match(mediaInstaller, /ExpectedCount = 8/);
+  assert.match(mediaInstaller, /RejectMarker = 'MexicanMeleeAncientWepons\.mazoquahololli'/);
+  for (const [relativePath] of convertedItemScripts) {
+    assert.ok(mediaInstaller.includes(relativePath.replaceAll("/", "\\")),
+      `installer overlays B42 item script ${relativePath}`);
+  }
+  assert.match(mediaInstaller, /Copy-Item -LiteralPath \$override/);
+  assert.match(mediaInstaller, /Final media path escapes the shim folder/);
+  assert.match(mediaInstaller, /luaCompatibilityPatches/);
   const vanillaAction = fs.readFileSync(
     path.join(gameLuaRoot, "shared/Foraging/ISForageAction.lua"),
     "utf8",
@@ -56,13 +349,81 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     "utf8",
   );
   const workshopAction = fs.readFileSync(
-    path.join(linkedMedia, "lua/client/Foraging/MexicanMeleeAncientWeponsBaseIcon.lua"),
+    path.join(copiedMedia, "lua/client/Foraging/MexicanMeleeAncientWeponsBaseIcon.lua"),
     "utf8",
   );
   const workshopDistributions = fs.readFileSync(
-    path.join(linkedMedia, "lua/server/items/MexicanMeleeAncientWepons_Distributions.lua"),
+    path.join(copiedMedia, "lua/server/items/MexicanMeleeAncientWepons_Distributions.lua"),
     "utf8",
   );
+  assert.doesNotMatch(workshopDistributions, /MexicanMeleeAncientWepons\.mazoquahololli/,
+    "loot no longer references the undefined stale weapon ID");
+  const workshopForageDefinitions = fs.readFileSync(
+    path.join(copiedMedia, "lua/shared/Foraging/MexicanMeleeAncientWepons_forageDefinitions.lua"),
+    "utf8",
+  );
+  const workshopDeathDistribution = fs.readFileSync(
+    path.join(copiedMedia, "lua/server/MexicanMeleeAncientWepons_OnDeathDistribution.lua"),
+    "utf8",
+  );
+  const workshopZombieDefinitions = fs.readFileSync(
+    path.join(copiedMedia, "lua/shared/NPC's/MexicanMeleeAncientWepons_ZombieDefinition.lua"),
+    "utf8",
+  );
+  const workshopHairDefinitions = fs.readFileSync(
+    path.join(copiedMedia, "lua/shared/Definitions/MexicanMeleeAncientWepons_HairOutfitDefinitions.lua"),
+    "utf8",
+  );
+  const sandboxOptions = fs.readFileSync(path.join(copiedMedia, "sandbox-options.txt"), "utf8");
+  const sandboxTranslations = fs.readFileSync(
+    path.join(copiedMedia, "lua/shared/Translate/EN/Sandbox_EN.txt"),
+    "utf8",
+  );
+  const optionBlocks = [...sandboxOptions.matchAll(/option\s+([A-Za-z0-9_.]+)\s*=\s*\{([\s\S]*?)\n\s*\}/g)];
+  assert.equal(optionBlocks.length, 8, "all eight spawn-rate sandbox options are defined");
+  for (const [, optionId, optionBlock] of optionBlocks) {
+    const [, moduleName, optionName] = optionId.match(/^([^.]+)\.(.+)$/) ?? [];
+    assert.ok(moduleName && optionName, `sandbox option ID has one module: ${optionId}`);
+    const translation = optionBlock.match(/translation\s*=\s*([^,]+),/)?.[1].trim();
+    const page = optionBlock.match(/page\s*=\s*([^,]+),/)?.[1].trim();
+    assert.ok(translation && sandboxTranslations.includes(`Sandbox_${translation} =`),
+      `${optionId} has a B42 label translation`);
+    assert.ok(sandboxTranslations.includes(`Sandbox_${page} =`), `${optionId} has a B42 page translation`);
+    assert.match(workshopZombieDefinitions, new RegExp(`SandboxVars\\.${moduleName}\\.${optionName}\\b`),
+      `${optionId} is read by its spawn definition`);
+  }
+  const spawnOutfits = [...workshopZombieDefinitions.matchAll(/name\s*=\s*"([^"]+)"/g)]
+    .map(([, name]) => name);
+  const hairOutfits = [...workshopHairDefinitions.matchAll(/cat\.outfit\s*=\s*"([^"]+)"/g)]
+    .map(([, name]) => name);
+  assert.deepEqual([...new Set(spawnOutfits)].sort(), [...outfitNames].sort(),
+    "every B42 spawn outfit has one matching clothing outfit name");
+  assert.deepEqual([...new Set(hairOutfits)].sort(), [...outfitNames].sort(),
+    "every B42 hair definition matches a clothing outfit name");
+  const localItemIds = new Set();
+  for (const script of [weaponOverride, ...convertedItemScripts.map(([relativePath]) =>
+    fs.readFileSync(path.join(modRoot, "42/media/scripts", relativePath), "utf8"))]) {
+    for (const [, id] of script.matchAll(/\bitem\s+([A-Za-z0-9_]+)\s*\{/g)) localItemIds.add(id);
+  }
+  for (const [label, source] of [
+    ["recipes", copiedRecipes],
+    ["loot distributions", workshopDistributions],
+    ["zombie death loot", workshopDeathDistribution],
+    ["foraging definitions", workshopForageDefinitions],
+  ]) {
+    const uncommented = source.replace(/--[^\r\n]*/g, "");
+    for (const [, itemId] of uncommented.matchAll(/MexicanMeleeAncientWepons\.([A-Za-z0-9_]+)/g)) {
+      assert.ok(localItemIds.has(itemId), `${label} references a defined B42 item: ${itemId}`);
+    }
+  }
+  assert.match(workshopForageDefinitions, /forageDefaultDefs = forageDefaultDefs or forageSystem\.defaultDefinitions/);
+  assert.match(workshopForageDefinitions, /forageCategories = forageCategories or forageSystem\.categoryDefinitions/);
+  assert.match(workshopForageDefinitions, /forageDefs = forageDefs or forageSystem\.forageDefinitions/);
+  assert.match(workshopForageDefinitions, /if forageDefaultDefs and forageDefaultDefs\.defaultItemDef and not forageDefaultDefs\.defaultItemDef\.itemHands then/);
+  assert.match(workshopForageDefinitions, /if forageDefaultDefs and forageDefaultDefs\.defaultItemDef and not forageDefaultDefs\.defaultItemDef\.weaponHands then/);
+  const bedroomAlias = workshopDistributions.indexOf("distributionLists.BedroomSideTable = distributionLists.BedroomSidetable");
+  const firstBedroomUse = workshopDistributions.indexOf('ProceduralDistributions["list"]["BedroomSideTable"]');
+  assert.ok(bedroomAlias >= 0 && firstBedroomUse > bedroomAlias, "B42 renamed loot list is aliased before Workshop insertion");
   const vanillaDistributions = fs.readFileSync(
     path.join(gameLuaRoot, "server/Items/ProceduralDistributions.lua"),
     "utf8",
@@ -115,6 +476,13 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     );
   }
 
+  const distributionListNames = [...new Set(
+    [...workshopDistributions.matchAll(/ProceduralDistributions\["list"\]\["([^"]+)"\]/g)]
+      .map((match) => match[1] === "BedroomSideTable" ? "BedroomSidetable" : match[1]),
+  )];
+  const distributionTables = distributionListNames
+    .map((name) => `[${JSON.stringify(name)}] = { items = {} }`)
+    .join(", ");
   const prelude = String.raw`
 require = function() return true end
 local function event()
@@ -127,8 +495,31 @@ Events = {
   preAddItemDefs = event(),
   OnGameBoot = event(),
 }
-ProceduralDistributions = { list = { BedroomSidetable = { items = {} } } }
-local nativeNew = function() return "B42-new" end
+ItemType = { WEAPON = {} }
+CONTRACT_TRACES = {}
+print = function(...) CONTRACT_TRACES[#CONTRACT_TRACES + 1] = table.concat({...}, " ") end
+ScriptManager = {
+  instance = {
+    FindItem = function(_, fullType)
+      local id = fullType:match("%.([^.]+)$")
+      return {
+        isItemType = function(_, itemType) return itemType == ItemType.WEAPON end,
+        getWorldStaticModel = function() return id end,
+        getWeaponSprite = function() return id end,
+      }
+    end,
+    getModelScript = function(_, modelId)
+      return {
+        getMeshName = function() return "weapons/contract/" .. modelId end,
+        getTextureName = function() return "weapons/contract/" .. modelId end,
+        getAttachmentById = function() return {} end,
+      }
+    end,
+  },
+}
+scavenges = {}
+ProceduralDistributions = { list = { ${distributionTables} } }
+local nativeNew = function(_, character) return { character = character, marker = "B42-new" } end
 local nativeStart = function() return "B42-start" end
 local nativePerform = function() return "B42-perform" end
 local nativeComplete = function() return "B42-complete" end
@@ -138,7 +529,7 @@ ISForageAction = {
 }
 CONTRACT_NATIVE = { nativeNew, nativeStart, nativePerform, nativeComplete }
 forageSystem = {
-  defaultDefinitions = { defaultItemDef = {} },
+  defaultDefinitions = {},
   categoryDefinitions = {},
   forageDefinitions = {},
   zoneDefinitions = { DeepForest = {}, ForagingNav = {} },
@@ -149,10 +540,10 @@ forageSystem = {
 assert(forageDefaultDefs == forageSystem.defaultDefinitions)
 assert(forageCategories == forageSystem.categoryDefinitions)
 assert(forageDefs == forageSystem.forageDefinitions)
-assert(ChilaSedaMexicanArmoryB42TraceEnabled == false)
+assert(ChilaSedaMexicanArmoryB42TraceEnabled == true)
 assert(#Events.preAddCatDefs.callbacks == 1)
 assert(#Events.preAddItemDefs.callbacks == 1)
-assert(#Events.OnGameBoot.callbacks == 1)
+assert(#Events.OnGameBoot.callbacks == 2)
 assert(ProceduralDistributions.list.BedroomSideTable == ProceduralDistributions.list.BedroomSidetable)
 
 forageCategories.CraftStones = {
@@ -191,20 +582,45 @@ assert(forageSystem.forageDefinitions.Obsidiana.zones.UnknownZone == nil)
 assert(forageSystem.forageDefinitions.Silex.zones.Nav == nil)
 
 Events.OnGameBoot.callbacks[1]()
+Events.OnGameBoot.callbacks[2]()
+local resolvedWeaponModels = 0
+for _, message in ipairs(CONTRACT_TRACES) do
+  if message:find("weapon model result=ready item=", 1, true) then resolvedWeaponModels = resolvedWeaponModels + 1 end
+end
+assert(resolvedWeaponModels == 16)
+local modelAuditReady = false
+for _, message in ipairs(CONTRACT_TRACES) do
+  if message:find("weapon model audit result=ready count=16", 1, true) then modelAuditReady = true end
+end
+assert(modelAuditReady)
 assert(ISForageAction.new == CONTRACT_NATIVE[1])
 assert(ISForageAction.start == CONTRACT_NATIVE[2])
 assert(ISForageAction.forage == nil)
 assert(ISForageAction.perform == CONTRACT_NATIVE[3])
 assert(ISForageAction.complete == CONTRACT_NATIVE[4])
+local expectedCharacter = { marker = "player" }
+local restoredAction = ISForageAction:new(expectedCharacter, "pin-id", {}, {}, "Base.Stone")
+assert(restoredAction.character == expectedCharacter)
+assert(restoredAction.marker == "B42-new")
 `;
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "mexican-armory-b42-"));
   try {
     const harness = path.join(modRoot, "tests/MexicanArmoryB42KahluaContract.java");
     const fixturePath = path.join(tempDir, "MexicanArmoryB42Fixture.lua");
+    const runChunk = (name, source) => `local chunkOk, chunkError = pcall(function()\n${source}\nend)\nif not chunkOk then error(${JSON.stringify(`${name}: `)} .. tostring(chunkError)) end`;
+    const fixture = [
+      runChunk("prelude", prelude),
+      runChunk("Workshop forage definitions", workshopForageDefinitions),
+      runChunk("B42 forage bridge", bootstrapLua),
+      runChunk("forage action bridge", actionLua),
+      runChunk("Workshop distributions", workshopDistributions),
+      runChunk("B42 distribution bridge", distributionLua),
+      `local contractOk, contractError = pcall(function()\n${assertions}\nend)\nCONTRACT_RESULT = contractOk\nCONTRACT_ERROR = contractError and tostring(contractError) or ""\nCONTRACT_DIAGNOSTICS = "B42 forage defaults, legacy distribution ordering, zones, and native client action restoration verified"`,
+    ].join("\n");
     fs.writeFileSync(
       fixturePath,
-      `${prelude}\n${lua}\nlocal contractOk, contractError = pcall(function()\n${assertions}\nend)\nCONTRACT_RESULT = contractOk\nCONTRACT_ERROR = contractError and tostring(contractError) or ""\nCONTRACT_DIAGNOSTICS = "B42 forage aliases, zones, and native client action restoration verified"`,
+      fixture,
       "utf8",
     );
     execFileSync(

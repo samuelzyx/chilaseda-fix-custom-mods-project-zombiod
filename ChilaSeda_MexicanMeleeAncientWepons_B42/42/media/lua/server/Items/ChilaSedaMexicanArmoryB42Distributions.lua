@@ -1,6 +1,6 @@
 -- The Workshop file uses a B41 distribution key renamed by B42.
--- This mod loads before MexicanMeleeAncientWepons, so alias the B42 table
--- before its server distribution script appends loot entries.
+-- Its local copied script aliases the key before inserting loot, independent
+-- of load order; this late alias remains a fallback for other consumers.
 
 local traceCount = 0
 local traceLimit = 24

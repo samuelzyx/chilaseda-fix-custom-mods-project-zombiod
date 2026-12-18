@@ -1,11 +1,11 @@
 -- Independent compatibility bridge for the B41 Workshop mod.
--- Keep this mod before MexicanMeleeAncientWepons via loadModBefore so the
--- legacy file can see the B42 backing tables it expects.
+-- The copied legacy definitions also establish their own B42 table aliases,
+-- since the observed script load order may run them before this bridge.
 
-ChilaSedaMexicanArmoryB42TraceEnabled = false
+ChilaSedaMexicanArmoryB42TraceEnabled = true
 
 local traceCount = 0
-local traceLimit = 24
+local traceLimit = 40
 
 local function trace(message)
 	if not ChilaSedaMexicanArmoryB42TraceEnabled or traceCount >= traceLimit then
@@ -13,6 +13,84 @@ local function trace(message)
 	end
 	traceCount = traceCount + 1
 	print("[ChilaSeda_MexicanMeleeAncientWepons_B42] " .. tostring(message))
+end
+
+local weaponItemIds = {
+	"macuahitultdemano", "hachadesilex", "hachadecobre", "hachaobsidiana",
+	"espadamacuahuitl", "cuchillotecpal", "lanzateputzopilli", "espadaezilacatzin",
+	"lanzadenamor", "espadaderosita", "masodeplebeyo", "garrotedeguerrero",
+	"cuauhololli", "bateconobsidiana", "bateconsilex", "armamaya",
+}
+
+local function auditWeaponItemTypes()
+	local manager = ScriptManager and ScriptManager.instance
+	if not manager or not ItemType or not ItemType.WEAPON then
+		trace("weapon audit fallback=missing-script-manager-or-weapon-type")
+		return
+	end
+
+	local valid = 0
+	local invalid = {}
+	local invalidModels = {}
+	for _, id in ipairs(weaponItemIds) do
+		local item = manager:FindItem("MexicanMeleeAncientWepons." .. id)
+		if item and item:isItemType(ItemType.WEAPON) then
+			valid = valid + 1
+			local worldModel = item:getWorldStaticModel()
+			local weaponSprite = item:getWeaponSprite()
+			local worldScript = worldModel and manager:getModelScript(worldModel)
+			local weaponScript = weaponSprite and manager:getModelScript(weaponSprite)
+			if worldScript and weaponScript then
+				local worldMesh = worldScript:getMeshName()
+				local worldTexture = worldScript:getTextureName()
+				local heldMesh = weaponScript:getMeshName()
+				local heldTexture = weaponScript:getTextureName()
+				local worldAttachment = worldScript:getAttachmentById("world")
+				local handAttachment = weaponScript:getAttachmentById("Bip01_Prop2")
+				if worldMesh and worldTexture and heldMesh and heldTexture and worldAttachment and handAttachment then
+					trace("weapon model result=ready item=" .. id .. " world=" .. tostring(worldModel)
+						.. " worldMesh=" .. tostring(worldMesh) .. " worldTexture=" .. tostring(worldTexture)
+						.. " weaponSprite=" .. tostring(weaponSprite)
+						.. " heldMesh=" .. tostring(heldMesh) .. " heldTexture=" .. tostring(heldTexture)
+						.. " worldAttachment=ready handAttachment=ready")
+				else
+					invalidModels[#invalidModels + 1] = id .. "=incomplete-model-script"
+					trace("weapon model fallback=incomplete-model-script item=" .. id
+						.. " world=" .. tostring(worldModel) .. " worldMesh=" .. tostring(worldMesh)
+						.. " weaponSprite=" .. tostring(weaponSprite) .. " heldMesh=" .. tostring(heldMesh)
+						.. " worldAttachment=" .. tostring(worldAttachment ~= nil)
+						.. " handAttachment=" .. tostring(handAttachment ~= nil))
+				end
+			else
+				invalidModels[#invalidModels + 1] = id .. "=" .. tostring(worldModel)
+					.. "/" .. tostring(weaponSprite)
+				trace("weapon model fallback=missing-model-script item=" .. id
+					.. " world=" .. tostring(worldModel) .. " weaponSprite=" .. tostring(weaponSprite)
+					.. " worldScript=" .. tostring(worldScript ~= nil)
+					.. " weaponScript=" .. tostring(weaponScript ~= nil))
+			end
+		else
+			invalid[#invalid + 1] = id
+		end
+	end
+	if valid == #weaponItemIds then
+		trace("weapon audit result=ready itemType=base:weapon count=" .. tostring(valid))
+	else
+		trace("weapon audit fallback=invalid-item-type valid=" .. tostring(valid)
+			.. " missing=" .. table.concat(invalid, ","))
+	end
+	if #invalidModels > 0 then
+		trace("weapon model audit fallback=unresolved count=" .. tostring(#invalidModels)
+			.. " items=" .. table.concat(invalidModels, ","))
+	else
+		trace("weapon model audit result=ready count=" .. tostring(valid))
+	end
+end
+
+if Events.OnGameBoot then
+	Events.OnGameBoot.Add(auditWeaponItemTypes)
+else
+	trace("weapon audit fallback=OnGameBoot-unavailable")
 end
 
 require "Foraging/forageSystem"

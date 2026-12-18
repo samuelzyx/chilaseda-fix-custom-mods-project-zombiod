@@ -1,0 +1,26 @@
+module MexicanMeleeAncientWepons
+    {
+        imports
+        {
+            Base
+        }
+            item obsidiana
+            {
+            DisplayCategory = Material,
+            Weight = 0.5,
+            ItemType = base:normal,
+            DisplayName = Obsidiana,
+            Icon = obsidiana,
+            WorldStaticModel = obsidiana,
+            }
+
+            item silex
+            {
+            DisplayCategory = Material,
+            Weight = 0.5,
+            ItemType = base:normal,
+            DisplayName = Silex,
+            Icon = silex,
+            WorldStaticModel = silex,
+            }
+    }

@@ -1,0 +1,14 @@
+module MexicanMeleeAncientWepons
+{
+    item revista
+        {
+            DisplayCategory = SkillBook,
+            Weight	=	0.1,
+            ItemType = base:literature,
+            DisplayName	=	Codice de Huitzilopochtli,
+            Icon	=	revista,
+            TeachedRecipes  =   Craft Cuahololli;Craft Hacha con obsidiana;Craft Xnut;Craft Bate con obsidiana;Craft Bate con silex;Craft Hacha de Silex;Craft Macuahuitl;Craft Cuchillo Tecpal;Craft Lanza Teputzopilli;Craft Macuahuitl de Mano;Craft Maso de Plebeyo;Craft Garrote de Guerrero,
+            ReplaceOnUse    =   revista,
+            StaticModel = Magazine,
+        }
+}

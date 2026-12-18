@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<outfitManager>
+
+	<m_MaleOutfits>
+		<m_Name>Guerrero_Jaguar</m_Name>
+		<m_Guid>67e59fc1-d9d6-4ace-a0f1-eb4f469b9496</m_Guid>
+		<m_Top>false</m_Top>
+		<m_Pants>false</m_Pants>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_AllowTopTint>false</m_AllowTopTint>
+		<m_AllowTShirtDecal>false</m_AllowTShirtDecal>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_items> <!-- Cuerpo de Jaguar -->
+			<itemGUID>4dd93eec-bc0f-4644-865a-2607147fe973</itemGUID>
+		</m_items>
+		<m_items> <!-- Casco Jaguar -->
+			<itemGUID>9efe0e09-aa55-489e-9ea3-98df3955346b</itemGUID>
+		</m_items>
+		<m_items> <!-- Chanclas Prehispanicas -->
+			<itemGUID>267b5df6-6049-4274-ac1f-ea9c50e3f60d</itemGUID>
+		</m_items>
+	</m_MaleOutfits>
+
+	<m_MaleOutfits>
+		<m_Name>Guerrero_Pantera</m_Name>
+		<m_Guid>adbc7d92-1d3d-4fc4-ac26-340e8e132d9f</m_Guid>
+		<m_Top>false</m_Top>
+		<m_Pants>false</m_Pants>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_AllowTopTint>false</m_AllowTopTint>
+		<m_AllowTShirtDecal>false</m_AllowTShirtDecal>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_items> <!-- Cuerpo de Pantera -->
+			<itemGUID>501c0054-6af9-49c5-a842-06881291f49f</itemGUID>
+		</m_items>
+		<m_items> <!-- Casco Pantera -->
+			<itemGUID>3039c6c9-7251-4927-bf58-23762772f091</itemGUID>
+		</m_items>
+		<m_items> <!-- Chanclas Prehispanicas -->
+			<itemGUID>267b5df6-6049-4274-ac1f-ea9c50e3f60d</itemGUID>
+		</m_items>
+	</m_MaleOutfits>
+
+	<m_MaleOutfits>
+		<m_Name>Guerrero_Aguila</m_Name>
+		<m_Guid>a74df8fa-686b-41a0-ab0f-ec857ff9530e</m_Guid>
+		<m_Top>false</m_Top>
+		<m_Pants>false</m_Pants>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_AllowTopTint>false</m_AllowTopTint>
+		<m_AllowTShirtDecal>false</m_AllowTShirtDecal>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_items> <!-- Cuerpo de Aguila -->
+			<itemGUID>d4bba1e2-0d2e-4849-ae03-4859bdb080eb</itemGUID>
+		</m_items>
+		<m_items> <!-- Casco Aguila -->
+			<itemGUID>155c8cd4-3741-42c0-aea6-5ddef6cefca2</itemGUID>
+		</m_items>
+		<m_items> <!-- Chanclas Prehispanicas -->
+			<itemGUID>267b5df6-6049-4274-ac1f-ea9c50e3f60d</itemGUID>
+		</m_items>
+	</m_MaleOutfits>
+
+	<m_MaleOutfits>
+		<m_Name>Guerrero_Quachicqueh</m_Name>
+		<m_Guid>e995049b-11de-41b4-8893-69854be734f3</m_Guid>
+		<m_Top>false</m_Top>
+		<m_Pants>false</m_Pants>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_AllowTopTint>false</m_AllowTopTint>
+		<m_AllowTShirtDecal>false</m_AllowTShirtDecal>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_items> <!-- Cuerpo de Quachicqueh -->
+			<itemGUID>8e9bdc12d779489f9bc597a9690a1690</itemGUID>
+		</m_items>
+		<m_items> <!-- Chanclas Quachicqueh -->
+			<itemGUID>267b5df6-6049-4274-ac1f-ea9c50e3f60d</itemGUID>
+		</m_items>
+	</m_MaleOutfits>
+
+	<m_MaleOutfits>
+		<m_Name>Guerrero_Cuextecalt</m_Name>
+		<m_Guid>e6cad91e-758a-4b1f-b82d-334ab0a54956</m_Guid>
+		<m_Top>false</m_Top>
+		<m_Pants>false</m_Pants>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_AllowTopTint>false</m_AllowTopTint>
+		<m_AllowTShirtDecal>false</m_AllowTShirtDecal>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_items> <!-- Cuerpo de Cuextecalt -->
+			<itemGUID>08a04ca8-4fc7-4e2d-9b2f-7f2d70080afc</itemGUID>
+		</m_items>
+		<m_items> <!-- Casco Cuextecalt -->
+			<itemGUID>e920456d-2361-422d-bc07-568f165a5899</itemGUID>
+		</m_items>
+		<m_items> <!-- Chanclas Prehispanicas -->
+			<itemGUID>267b5df6-6049-4274-ac1f-ea9c50e3f60d</itemGUID>
+		</m_items>
+	</m_MaleOutfits>
+
+	<m_MaleOutfits>
+		<m_Name>Guerrero_ZitlaCuextecalt</m_Name>
+		<m_Guid>73e8c58b-a803-4206-afe8-a0e20236dd25</m_Guid>
+		<m_Top>false</m_Top>
+		<m_Pants>false</m_Pants>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_AllowTopTint>false</m_AllowTopTint>
+		<m_AllowTShirtDecal>false</m_AllowTShirtDecal>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_items> <!-- Cuerpo de ZitlaCuextecalt -->
+			<itemGUID>6e1cd453-b077-4ea0-8e97-1c938b25e444</itemGUID>
+		</m_items>
+		<m_items> <!-- Casco ZitlaCuextecalt -->
+			<itemGUID>58c7de81-1543-4266-9deb-47656e4e0769</itemGUID>
+		</m_items>
+		<m_items> <!-- Chanclas Prehispanicas -->
+			<itemGUID>267b5df6-6049-4274-ac1f-ea9c50e3f60d</itemGUID>
+		</m_items>
+	</m_MaleOutfits>
+
+	<m_MaleOutfits>
+		<m_Name>Guerrero_tlacochcalcatl</m_Name>
+		<m_Guid>8ea034f9-3897-48f9-a33c-412d99e7a6df</m_Guid>
+		<m_Top>false</m_Top>
+		<m_Pants>false</m_Pants>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_AllowTopTint>false</m_AllowTopTint>
+		<m_AllowTShirtDecal>false</m_AllowTShirtDecal>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_items> <!-- Cuerpo de Tlacochcalcatl -->
+			<itemGUID>1c677da3-496d-476b-873c-485515a8ad29</itemGUID>
+		</m_items>
+		<m_items> <!-- Casco Tlacochcalcatl -->
+			<itemGUID>f1d584b9-aef6-4587-a92c-add3dd1d9c49</itemGUID>
+		</m_items>
+		<m_items> <!-- Chanclas Prehispanicas -->
+			<itemGUID>267b5df6-6049-4274-ac1f-ea9c50e3f60d</itemGUID>
+		</m_items>
+	</m_MaleOutfits>
+
+	<m_MaleOutfits>
+		<m_Name>Guerrero_Tlamani</m_Name>
+		<m_Guid>41cd4239-de23-40ae-8731-a86680bdd80d</m_Guid>
+		<m_Top>false</m_Top>
+		<m_Pants>false</m_Pants>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_AllowTopTint>false</m_AllowTopTint>
+		<m_AllowTShirtDecal>false</m_AllowTShirtDecal>
+		<m_AllowPantsHue>false</m_AllowPantsHue>
+		<m_items> <!-- Cuerpo de Tlamani -->
+			<itemGUID>10629346-6b24-43a0-8024-9f16b7565317</itemGUID>
+		</m_items>
+		<m_items> <!-- Taparrabos Blanco -->
+			<probability>0.5</probability>
+			<itemGUID>bf20354c-903f-4fda-947b-69adee70cbc9</itemGUID>
+		</m_items>
+		<m_items> <!-- Taparrabos Rojo -->
+			<probability>0.5</probability>
+			<itemGUID>f78d17b5-53ea-4633-a303-6fb385c53e3e</itemGUID>
+		</m_items>
+		<m_items> <!-- Taparrabos Verde -->
+			<probability>0.5</probability>
+			<itemGUID>3afbc2f0-2477-42f6-bcd5-392bccf696be</itemGUID>
+		</m_items>
+		<m_items> <!-- Chanclas Prehispanicas -->
+			<itemGUID>267b5df6-6049-4274-ac1f-ea9c50e3f60d</itemGUID>
+		</m_items>
+	</m_MaleOutfits>
+
+</outfitManager>

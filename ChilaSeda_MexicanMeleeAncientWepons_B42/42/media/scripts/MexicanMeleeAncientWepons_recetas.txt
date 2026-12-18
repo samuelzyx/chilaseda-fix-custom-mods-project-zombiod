@@ -1,0 +1,218 @@
+module Base
+{
+    craftRecipe Craft Hacha de Silex
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:4,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 6 [MexicanMeleeAncientWepons.silex],
+            item 2 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.hachadesilex,
+        }
+    }
+
+    craftRecipe Craft Hacha con obsidiana
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:4,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 12 [MexicanMeleeAncientWepons.obsidiana],
+            item 2 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.hachaobsidiana,
+        }
+    }
+
+    craftRecipe Craft Xnut
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:4,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 4 [MexicanMeleeAncientWepons.obsidiana],
+            item 1 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.armamaya,
+        }
+    }
+
+    craftRecipe Craft Bate con obsidiana
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:4,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 5 [MexicanMeleeAncientWepons.obsidiana],
+            item 1 [Base.BaseballBat],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.bateconobsidiana,
+        }
+    }
+
+    craftRecipe Craft Bate con silex
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:4,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 5 [MexicanMeleeAncientWepons.silex],
+            item 1 [Base.BaseballBat],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.bateconsilex,
+        }
+    }
+
+    craftRecipe Craft Macuahuitl
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:7,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 12 [MexicanMeleeAncientWepons.obsidiana],
+            item 4 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.espadamacuahuitl,
+        }
+    }
+
+    craftRecipe Craft Lanza Teputzopilli
+    {
+        time = 100,
+        category = Survivalist,
+        SkillRequired = Woodwork:5,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 1 [Base.Plank;Base.TreeBranch],
+            item 8 [MexicanMeleeAncientWepons.obsidiana],
+            item 1 tags[base:sharpknife] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.lanzateputzopilli,
+        }
+    }
+
+    craftRecipe Craft Cuchillo Tecpal
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:1,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 2 [MexicanMeleeAncientWepons.obsidiana],
+            item 1 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.cuchillotecpal,
+        }
+    }
+
+    craftRecipe Craft Cuahololli
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:4,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 6 [MexicanMeleeAncientWepons.obsidiana],
+            item 4 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.cuauhololli,
+        }
+    }
+
+    craftRecipe Craft Macuahuitl de Mano
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:5,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 6 [MexicanMeleeAncientWepons.obsidiana],
+            item 2 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.macuahitultdemano,
+        }
+    }
+
+    craftRecipe Craft Maso de Plebeyo
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:2,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 6 [MexicanMeleeAncientWepons.silex],
+            item 2 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.masodeplebeyo,
+        }
+    }
+
+    craftRecipe Craft Garrote de Guerrero
+    {
+        time = 400,
+        category = Carpentry,
+        SkillRequired = Woodwork:6,
+        NeedToBeLearn = true,
+        inputs
+        {
+            item 12 [MexicanMeleeAncientWepons.silex],
+            item 2 [Base.Plank],
+            item 1 tags[base:hammer] mode:keep,
+        }
+        outputs
+        {
+            item 1 MexicanMeleeAncientWepons.garrotedeguerrero,
+        }
+    }
+}

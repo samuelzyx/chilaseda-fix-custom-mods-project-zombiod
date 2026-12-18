@@ -1,0 +1,74 @@
+module Base
+{
+	fixing Hacha de Silex,
+	{
+Require = MexicanMeleeAncientWepons.hachadesilex,
+Fixer = MexicanMeleeAncientWepons.silex=2; Woodwork=2,
+	}
+
+	fixing Hacha de Obsidiana,
+	{
+Require = MexicanMeleeAncientWepons.hachaobsidiana,
+Fixer = MexicanMeleeAncientWepons.obsidiana=2; Woodwork=2,
+	}
+
+	fixing Macuahuitl,
+	{
+Require = MexicanMeleeAncientWepons.espadamacuahuitl,
+Fixer = MexicanMeleeAncientWepons.obsidiana=2; Woodwork=2,
+	}
+
+	fixing Cuauhololli,
+	{
+Require = MexicanMeleeAncientWepons.cuauhololli,
+Fixer = MexicanMeleeAncientWepons.obsidiana=2; Woodwork=2,
+	}
+
+	fixing Bate con obsidiana,
+	{
+Require = MexicanMeleeAncientWepons.bateconobsidiana,
+Fixer = MexicanMeleeAncientWepons.obsidiana=2; Woodwork=2,
+	}
+
+	fixing Bate con silex,
+	{
+Require = MexicanMeleeAncientWepons.bateconsilex,
+Fixer = MexicanMeleeAncientWepons.silex=2; Woodwork=2,
+	}
+
+	fixing Xnut,
+	{
+Require = MexicanMeleeAncientWepons.armamaya,
+Fixer = MexicanMeleeAncientWepons.obsidiana=2; Woodwork=2,
+	}
+
+	fixing Cuchillo Tecpal,
+	{
+Require = MexicanMeleeAncientWepons.cuchillotecpal,
+Fixer = MexicanMeleeAncientWepons.obsidiana=2; Woodwork=2,
+	}
+
+    	fixing Lanza Teputzopilli,
+	{
+Require = MexicanMeleeAncientWepons.lanzateputzopilli,
+Fixer = MexicanMeleeAncientWepons.obsidiana=2; Woodwork=2,
+	}
+
+	fixing Macuahuitl de Mano,
+	{
+Require = MexicanMeleeAncientWepons.macuahitultdemano,
+Fixer = MexicanMeleeAncientWepons.obsidiana=2; Woodwork=2,
+	}
+
+	fixing Maso de Plebeyo,
+	{
+Require = MexicanMeleeAncientWepons.masodeplebeyo,
+Fixer = MexicanMeleeAncientWepons.silex=2; Woodwork=2,
+	}
+
+	fixing Garrote de Guerrero,
+	{
+Require = MexicanMeleeAncientWepons.garrotedeguerrero,
+Fixer = MexicanMeleeAncientWepons.silex=2; Woodwork=2,
+	}
+}
