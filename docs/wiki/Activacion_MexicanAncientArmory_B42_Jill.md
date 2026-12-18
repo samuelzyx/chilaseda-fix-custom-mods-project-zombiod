@@ -4,10 +4,10 @@
 
 - Workshop: `2861943662`, mod ID `MexicanMeleeAncientWepons`.
 - La copia instalada no declara `modversion` y no incluye una carpeta `42`; su Lua de foraging y `ISForageAction` usa el contrato de Build 41.
-- Parche local: `ChilaSeda_MexicanMeleeAncientWepons_B42`, version `0.1.1`, compatible con B42.22 a B42.22.2.
-- Shim local: `MexicanMeleeAncientWepons_B42Shim`, version `0.1.0`, aporta metadatos B42 para el ID original y enlaza su contenido Workshop instalado.
-- El parche no copia archivos ni assets del Workshop. Usa las tablas de foraging de B42, adapta las zonas antiguas y restaura el constructor/inicio cliente nativos; B42 mantiene `perform` y `complete`.
-- B42.22.2 busca `mod.info` dentro de `42/` o `common/` y omite el `mod.info` de raiz del Workshop. El shim proporciona `42/mod.info` con `id=MexicanMeleeAncientWepons` y el junction `common/media` hacia la carpeta `media` Workshop; no modifica ni copia el original.
+- Parche local: `ChilaSeda_MexicanMeleeAncientWepons_B42`, version `0.1.3`, compatible con B42.22 a B42.23.
+- Shim local: `MexicanMeleeAncientWepons_B42Shim`, version `0.1.1`, compatible con B42.22 a B42.23 y aporta metadatos B42 para el ID original y enlaza su contenido Workshop instalado.
+- El parche local usa las tablas de foraging de B42, adapta las zonas antiguas y restaura el constructor/inicio cliente nativos; B42 mantiene `perform` y `complete`. Tambien incluye una conversion de las 12 recetas y una copia local del script de armas con masas ajustadas para sus 16 IDs.
+- B42.23 busca `mod.info` dentro de `42/` o `common/` y omite el `mod.info` de raiz del Workshop. El shim proporciona `42/mod.info` con `id=MexicanMeleeAncientWepons` y una copia fisica de `common/media` dentro del shim. `Install-MediaCopy.ps1` genera la copia y aplica los dos overrides; los archivos originales de Workshop quedan intactos.
 - Auditoria de API: el mod usa `ISForageAction:new` con 3 argumentos frente a los 5 de B42; su `forage()` llama `giveItemXP` (retirado) y `addOrDropItems` con 4 argumentos (B42 acepta 3). El puente restaura `new` y `start` nativos, quita `forage` y conserva `perform`/`complete`. La unica clave de loot renombrada entre sus 27 distribuciones es `BedroomSideTable` -> `BedroomSidetable`, ahora aliasada antes de cargar el Lua server del Workshop.
 - Se revisaron permisos publicos y parametros Java de `ItemContainer:AddItems(String,int)`, `IsoGameCharacter`, `InventoryItem`, `DrainableComboItem`, `Food`, `Texture` y `ArrayList` con el JAR instalado; todos los llamados activos del mod coinciden. Eventos de muerte/distribucion y las tablas de pelo/zombies existen en B42. El contrato Java/Kahlua verifica estas firmas y el mapeo de la clave de loot.
 - Dependencias: `ZombieBuddy` y `Viewpoint`; `loadModBefore=\MexicanMeleeAncientWepons` ordena el bootstrap antes del mod B41.
@@ -29,9 +29,9 @@ SHA-256 del original y del backup: `93B873B7F3C7BF1350E7A8CBDED8B5B08E340D9C5958
 
 ## Instalacion en el save
 
-La lista raiz y el save activo contienen `MexicanMeleeAncientWepons` y `ChilaSeda_MexicanMeleeAncientWepons_B42`; ambos IDs son unicos y `ZeroWeightKeys_B42` sigue al final. El save recibio la copia de Chila el 2026-12-08. El launcher de esa sesion ya estaba abierto desde las 16:58, antes de la copia, por lo que no habia descubierto el shim nuevo.
+El 2026-12-16 se activaron ambos IDs en la plantilla `kits/Zombicidio_Jill_B42/mods.txt` y el save activo `Jill_Valantine_15_12_2026_5PM/mods.txt`, despues de terceros y antes de `ZeroWeightKeys_B42`. Ambos archivos son UTF-8 sin BOM, conservan `VERSION = 1,` al inicio y tienen IDs unicos. Backups verificados: `backups/2026-12-16_09-52-06-0600/kits/Zombicidio_Jill_B42/mods.txt` (SHA-256 `DA7F1AC7A2B70664B37897E30C5CBC37508E942F393E23A9D70E374CDC7C1270`) y `backups/2026-12-16_09-52-06-0600/Saves/Sandbox/Jill_Valantine_15_12_2026_5PM/mods.txt` (SHA-256 `0A3FE82809BC071E633AAA0A38CA5485B6612BC5D41A9A2CAEC16E3B84F89EB3`). El contrato enfocado Kahlua/B42 pasa 1/1 e incluye la lectura de 12 recetas y 16 bloques de armas con ScriptParser. La traza acotada sigue activa para Jill. La carga de hoy rechazo la junction externa y recetas heredadas B41; el cambio local reemplaza la junction por copia fisica y convierte las recetas. No hubo `Error_2026-12-16_*.txt` ni DebugLog nuevo despues del cierre; `console.txt` muestra que Error Magnifier se cargo y que PZ salio del GameThread, pero no se confirmo el resultado runtime de los nuevos overrides.
 
-El enlace se repara desde el workspace con `MexicanMeleeAncientWepons_B42Shim/Install-MediaLink.ps1`. El script busca la carpeta Workshop por su `mod.info` ID, verifica que `media` exista y crea un junction local. Se verifico que la clase B42 `PZModFolder` resuelve ese junction y ve `MexicanMeleeAncientWepons_items.txt`.
+La copia se instala/refresca desde `MexicanMeleeAncientWepons_B42Shim/Install-MediaCopy.ps1`. El 16/12 copio 148 archivos y valido los dos overrides; `PZModFolder` resuelve `common/media` dentro del shim. No usar el junction externo: B42.23 lo rechazo con `leaves the folder`.
 
 ## Validacion runtime pendiente
 

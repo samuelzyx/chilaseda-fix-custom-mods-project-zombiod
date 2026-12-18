@@ -23,6 +23,8 @@ validación en Jill solo se considera confirmada cuando se comprueba dentro del 
 
 ### ChilaSeda Fix - Viewpoint Workshop Fixes
 
+- **2.0.226 (2026-12-10)** - Chila confirmo en Jill que Clean Appearance de Mirage mantiene la apariencia correcta en Viewpoint e isometrica, tambien al aplicar una mascara; sin glitch visual ni sobrecarga.
+
 - **2.0.178 (2026-11-30)** - Chila confirmo en Jill que la skin de Mirage aparece al entrar al mundo y se mantiene durante el cambio de mascara. La captura inicial queda lista antes del primer frame del mundo; si la normalizacion temporal de peso se difiere, Mirage conserva el puente visual y reintenta sin mostrar la apariencia vanilla.
 
 
