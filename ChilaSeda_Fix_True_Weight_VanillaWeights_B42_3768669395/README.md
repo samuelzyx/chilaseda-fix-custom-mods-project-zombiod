@@ -1,4 +1,26 @@
-# ChilaSeda Fix · pesos vanilla y overrides (B42) 2.1.6
+# ChilaSeda Fix · pesos vanilla y overrides (B42) 2.1.11
+
+## Version 2.1.11
+- Revises the empty 10 L red plastic PetrolCan tare from the vanilla 1.60 kg to 0.80 kg, rounded from a comparable red HDPE fuel can (0.82 kg). Fuel contents remain added separately by the game; Weight Monitor audits the same tare.
+
+## Version 2.1.10
+- Sets the two vanilla cotton tank tops (`Base.Vest_DefaultTEXTURE` and `_TINT`) to 0.15 kg and includes them in the bounded definition trace.
+- Keeps the Weight Monitor target aligned with the fix.
+
+## Version 2.1.9
+
+- PetrolCan actual weight remains the 1.60 kg empty-can tare. The game adds fluid contents to carried weight, so fuel is counted once (about 1 kg/L in game). Weight Monitor audits that tare separately.
+
+## Version 2.1.8
+
+- Preserves lipid-based custom weights for tallow created by the local LTP recipe integration; ordinary `Base.Tallow` remains targeted at 0.20 kg.
+- Weight Monitor treats marked conversion outputs as dynamic and checks their current custom weight.
+
+## Version 2.1.7
+
+- Sets the LTP edible animal-fat item `Base.Tallow` to 0.20 kg.
+- Sets `Base.HandAxe`, `Base.HandAxeForged`, and `Base.HandAxe_Old` to 0.75 kg each, matching a comparable 35-36 cm camping hatchet.
+- Keeps the Weight Monitor targets aligned and loads after Long Term Preservation Extended when it is active.
 
 ## Version 2.1.6
 

@@ -2,6 +2,41 @@
 -- Definitions are changed after True Weight. Existing accessible instances
 -- are rebalanced once per sleep episode when the player has full health.
 
+local VANILLA_TSHIRT_TRACE_ENABLED = true
+local vanillaTshirtTraceLogged = false
+local PETROL_CAN_WEIGHT_TRACE_ENABLED = true
+local petrolCanTraceCount = 0
+local function logPetrolCanWeight(item, previous, target)
+    if not PETROL_CAN_WEIGHT_TRACE_ENABLED or petrolCanTraceCount >= 12 then return end
+    petrolCanTraceCount = petrolCanTraceCount + 1
+    local contents, result = "unavailable", "fallback"
+    if item and type(item.getContentsWeight) == "function" then
+        local ok, value = pcall(item.getContentsWeight, item)
+        if ok and tonumber(value) then
+            contents = tostring(value)
+            result = "applied"
+        end
+    end
+    print("[ChilaSeda_PetrolCanWeight] result=" .. result
+        .. " tare_before=" .. tostring(previous)
+        .. " tare_after=" .. tostring(target)
+        .. " contents=" .. contents
+        .. (result == "applied" and (" carried=" .. tostring(target + tonumber(contents))) or ""))
+end
+local function logVanillaTshirtTrace(result, counts, reason)
+    if not VANILLA_TSHIRT_TRACE_ENABLED or vanillaTshirtTraceLogged then return end
+    vanillaTshirtTraceLogged = true
+    counts = counts or { total = 0, regular = 0, longSleeve = 0, polo = 0, tuxedo = 0, tankTop = 0 }
+    print("[ChilaSeda_VanillaWeightFix] event=tshirt-definitions result=" .. tostring(result)
+        .. " ids=" .. tostring(counts.total)
+        .. " regular=" .. tostring(counts.regular)
+        .. " long_sleeve=" .. tostring(counts.longSleeve)
+        .. " polo=" .. tostring(counts.polo)
+        .. " tuxedo=" .. tostring(counts.tuxedo)
+        .. " tank_top=" .. tostring(counts.tankTop)
+        .. (reason and (" reason=" .. tostring(reason)) or ""))
+end
+
 local TARGET_WEIGHTS = {
     AmmoStrap_Brown_Bullets = 0.40,
     AmmoStrap_Brown_Shells = 0.40,
@@ -10,6 +45,9 @@ local TARGET_WEIGHTS = {
     AmmoStrap_Shells = 0.40,
     Clipboard = 0.25,
     Newspaper_Recent = 0.13,
+    HandAxe = 0.75,
+    HandAxeForged = 0.75,
+    HandAxe_Old = 0.75,
     Magazine_Rich = 0.10,
     MagnifyingGlass = 0.15,
     TissueBox = 0.15,
@@ -88,7 +126,7 @@ local TARGET_WEIGHTS = {
     Bowl = 0.50,
     FishingRod = 1.00,
     RubberHose = 0.30,
-    PetrolCan = 1.60,
+    PetrolCan = 0.80,
     AlcoholWipes = 0.06,
     BlackSage = 0.05,
     CrushedPepper = 0.05,
@@ -244,6 +282,8 @@ local TARGET_WEIGHTS = {
 }
 
 local FULL_TYPE_TARGETS = {
+    -- Workshop LTP edible animal fat portion.
+    ["Base.Tallow"] = 0.20,
     -- Authentic Z upgrade duffels from the documented 1.00 kg targets.
     ["AuthenticZClothing.Bag_DuffelBag_Festive_Tier_1"] = 1.00,
     ["AuthenticZClothing.Bag_DuffelBag_Festive_Tier_2"] = 1.00,
@@ -291,6 +331,17 @@ local FULL_TYPE_TARGETS = {
 
 local function targetFor(fullType)
     if type(fullType) ~= "string" then return nil end
+    if fullType == "Base.Vest_DefaultTEXTURE" or fullType == "Base.Vest_DefaultTEXTURE_TINT" then
+        return 0.15
+    end
+    -- True Weight's name wildcard can be multiplied by Sandbox settings. Keep
+    -- ordinary vanilla T-shirts at a physical garment weight in every preset.
+    if string.match(fullType, "^Base%.Tshirt_") then
+        if string.match(fullType, "LongSleeve") then return 0.20 end
+        if fullType == "Base.Tshirt_Tuxedo" then return 0.25 end
+        if string.match(fullType, "Polo") then return 0.20 end
+        return 0.15
+    end
     if string.match(fullType, "^Base%.AMR_Hide_Rabbit_") and string.match(fullType, "Juvenile") then
         if string.match(fullType, "_Full$") or string.match(fullType, "_Fur$") then return 0.30 end
         if string.match(fullType, "_Fur_Tan_Wet$") then return 0.27 end
@@ -551,6 +602,13 @@ local function corpseAnimalType(item)
 end
 
 local function targetForItem(item, fullType)
+    if fullType == "Base.Tallow" and item and type(item.getModData) == "function" then
+        local ok, modData = pcall(function() return item:getModData() end)
+        if ok and modData and modData.ChilaSedaDynamicFatWeight == true then
+            local weightOK, weight = pcall(function() return item:getActualWeight() end)
+            if weightOK and tonumber(weight) then return tonumber(weight) end
+        end
+    end
     if fullType == "Base.Acorn" and item then
         local currentHunger, baseHunger = nil, nil
         if type(item.getHungerChange) == "function" then
@@ -584,17 +642,9 @@ local function targetForItem(item, fullType)
         return 0.80 + math.max(0, math.min(amount, 15.0))
     end
     if fullType == "Base.PetrolCan" and item then
-        local fluid = nil
-        if type(item.getFluidContainer) == "function" then
-            local ok, value = pcall(item.getFluidContainer, item)
-            if ok then fluid = value end
-        end
-        local amount = 0
-        if fluid and type(fluid.getAmount) == "function" then
-            local ok, value = pcall(fluid.getAmount, fluid)
-            if ok then amount = tonumber(value) or 0 end
-        end
-        return 1.60 + 0.75 * math.max(0, math.min(amount, 10.0))
+        -- InventoryItem.getContentsWeight already adds fluid liters to carried
+        -- weight. Keep actualWeight at the empty-can tare to avoid counting fuel twice.
+        return 0.80
     end
     if fullType == "Base.AlcoholWipes" and item then
         local usedDelta = 1
@@ -622,35 +672,57 @@ local function applyItemWeight(item)
     local current = item:getActualWeight()
     if type(current) == "number" and math.abs(current - target) < 0.001 then return false end
     item:setActualWeight(target)
+    if item:getFullType() == "Base.PetrolCan" then
+        logPetrolCanWeight(item, current, target)
+    end
     return true
 end
 
 local function rebalanceVanillaItems()
     if not ScriptManager or not ScriptManager.instance then
         print("[ChilaSeda_VanillaWeightFix] ScriptManager unavailable; vanilla weights unchanged")
+        logVanillaTshirtTrace("fallback", nil, "script-manager-unavailable")
         return
     end
 
     local allItems = ScriptManager.instance:getAllItems()
     if not allItems then
         print("[ChilaSeda_VanillaWeightFix] item registry unavailable; vanilla weights unchanged")
+        logVanillaTshirtTrace("fallback", nil, "item-registry-unavailable")
         return
     end
 
     local changed = 0
+    local tshirtCounts = { total = 0, regular = 0, longSleeve = 0, polo = 0, tuxedo = 0, tankTop = 0 }
     for i = 0, allItems:size() - 1 do
         local item = allItems:get(i)
         if item then
-            local targetWeight = targetFor(scriptItemType(item))
+            local fullType = scriptItemType(item)
+            local targetWeight = targetFor(fullType)
             if targetWeight then
                 item:setActualWeight(targetWeight)
                 changed = changed + 1
+                if fullType and string.match(fullType, "^Base%.Tshirt_") then
+                    tshirtCounts.total = tshirtCounts.total + 1
+                    if fullType == "Base.Tshirt_Tuxedo" then
+                        tshirtCounts.tuxedo = tshirtCounts.tuxedo + 1
+                    elseif string.match(fullType, "LongSleeve") then
+                        tshirtCounts.longSleeve = tshirtCounts.longSleeve + 1
+                    elseif string.match(fullType, "Polo") then
+                        tshirtCounts.polo = tshirtCounts.polo + 1
+                    else
+                        tshirtCounts.regular = tshirtCounts.regular + 1
+                    end
+                elseif fullType == "Base.Vest_DefaultTEXTURE" or fullType == "Base.Vest_DefaultTEXTURE_TINT" then
+                    tshirtCounts.tankTop = tshirtCounts.tankTop + 1
+                end
             end
         end
     end
 
     print("[ChilaSeda_VanillaWeightFix] adjusted " .. tostring(changed)
         .. " item definition(s) after True Weight key_targets=Base.Key1:0,Base.CarKey:0")
+    logVanillaTshirtTrace("applied", tshirtCounts)
 end
 
 local function newKeyRebalanceStats()
