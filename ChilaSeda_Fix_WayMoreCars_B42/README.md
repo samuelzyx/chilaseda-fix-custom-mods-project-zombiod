@@ -1,9 +1,10 @@
 # ChilaSeda Fix - WayMoreCars (B42)
 
-Removes animation channels for 23 helper bones that are not present in the
-Project Zomboid character skeleton from the two Chevalier D6 pickup bed entry
-animations supplied by WayMoreCars. The FBX model, mesh, bone hierarchy,
-deformers, and all other animation channels remain intact.
+Removes 23 helper-bone model nodes and their animation channels because those
+bones are not present in the Project Zomboid character skeleton. This applies
+to the two Chevalier D6 pickup bed entry animations supplied by WayMoreCars.
+The mesh, supported skeleton, deformers, and all other animation channels
+remain intact.
 
 The patch ships only local replacement assets under `42/media/anims_X/Bob` and
 loads after `WayMoreCars`. It does not modify the Workshop installation.

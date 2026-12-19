@@ -44,6 +44,22 @@ export function assertInjectedBooleanCallbackDelegatesPublicly(bytecode, callbac
     `${callbackName} must not read helper fields or call non-bridge methods`);
 }
 
+/** Return-value callback form: argument loads/stores are allowed, helper calls are not. */
+export function assertInjectedCallbackInvokesOnlyPublicBridge(bytecode, callbackName, bridgeName) {
+  const escapedCallback = callbackName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedBridge = bridgeName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const callback = bytecode.match(new RegExp(
+    `public static void ${escapedCallback}\\([^)]*\\);([\\s\\S]*?)(?=\\n  (?:public|protected|private) )`,
+  ))?.[1];
+  assert.ok(callback, `javap must expose callback ${callbackName}`);
+  const calls = [...callback.matchAll(/^\s*\d+:\s+(invoke[a-z]+)\b(.*)$/gm)];
+  assert.equal(calls.length, 1, `${callbackName} must contain exactly one method call`);
+  assert.equal(calls[0][1], "invokestatic", `${callbackName} must call a static bridge`);
+  assert.match(calls[0][2], new RegExp(`\\b${escapedBridge}[:(]`));
+  assert.doesNotMatch(callback, /getfield|putfield|getstatic|putstatic|invokevirtual|invokeinterface|invokespecial/,
+    `${callbackName} must not access helper state or call non-bridge methods`);
+}
+
 export function assertPublicBridge(api, bridgeName, descriptorPattern) {
   assert.match(api, new RegExp(`public static void ${bridgeName}\\(${descriptorPattern}\\);`));
 }

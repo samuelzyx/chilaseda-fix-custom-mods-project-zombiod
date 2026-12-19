@@ -218,7 +218,7 @@ export function sanitizeFbx(buffer) {
     throw new Error(`Expected ${EXPECTED_UNSUPPORTED_BONES * 9} unsupported curves, found ${curveIds.size}`);
   }
 
-  const removedIds = new Set([...curveNodeIds, ...curveIds]);
+  const removedIds = new Set([...curveNodeIds, ...curveIds, ...unsupportedIds]);
   objects.children = objects.children.filter((node) => !removedIds.has(node.properties[0]?.value));
   connections.children = connections.children.filter((node) => (
     node.name !== "C"
@@ -233,7 +233,7 @@ export function sanitizeFbx(buffer) {
 
   for (const objectType of definitions.children.filter((node) => node.name === "ObjectType")) {
     const typeName = objectType.properties[0]?.value;
-    if (typeName !== "AnimationCurveNode" && typeName !== "AnimationCurve") continue;
+    if (typeName !== "Model" && typeName !== "AnimationCurveNode" && typeName !== "AnimationCurve") continue;
     const typeCount = objectType.children.find((node) => node.name === "Count");
     if (!typeCount) throw new Error(`Missing definition count for ${typeName}`);
     setInt32(typeCount, objects.children.filter((node) => node.name === typeName).length);
@@ -250,16 +250,27 @@ export function sanitizeFbx(buffer) {
     && /^Lcl (Translation|Rotation|Scaling)$/.test(node.properties[3]?.value ?? "")
   ));
   if (remainingBadTracks.length !== 0) throw new Error("Unsupported bone animation tracks remain");
-  if (checkObjects.children.filter((node) => node.name === "Model").length !== models.length) {
-    throw new Error("Model skeleton changed while removing animation tracks");
+  const remainingUnsupportedModels = checkObjects.children.filter((node) => (
+    node.name === "Model" && UNSUPPORTED_BONE.test(node.properties[1]?.value ?? "")
+  ));
+  if (remainingUnsupportedModels.length !== 0) throw new Error("Unsupported helper-bone models remain");
+  if (checkObjects.children.filter((node) => node.name === "Model").length !== models.length - unsupportedModels.length) {
+    throw new Error("Unexpected model skeleton size after removing unsupported helper bones");
+  }
+  if (checkConnections.children.some((node) => (
+    node.name === "C"
+    && (unsupportedIds.has(node.properties[1]?.value) || unsupportedIds.has(node.properties[2]?.value))
+  ))) {
+    throw new Error("Connections to removed helper-bone models remain");
   }
 
   return {
     buffer: output,
     unsupportedBones: unsupportedModels.length,
+    removedModels: unsupportedModels.length,
     removedCurveNodes: curveNodeIds.size,
     removedCurves: curveIds.size,
-    preservedModels: models.length,
+    preservedModels: models.length - unsupportedModels.length,
   };
 }
 
@@ -279,7 +290,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, result.buffer);
     console.log(
-      `[WayMoreCarsSkeletonFix] ${path.basename(destination)}: removed ${result.removedCurveNodes} curve nodes and ${result.removedCurves} curves; preserved ${result.preservedModels} models`,
+      `[WayMoreCarsSkeletonFix] ${path.basename(destination)}: removed ${result.removedModels} unsupported models, ${result.removedCurveNodes} curve nodes, and ${result.removedCurves} curves; preserved ${result.preservedModels} models`,
     );
   }
 }

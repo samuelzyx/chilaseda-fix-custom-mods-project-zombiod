@@ -21,7 +21,7 @@ test("patch loads after WayMoreCars and its bounded runtime marker compiles", ()
   assert.match(modInfo, /^id=ChilaSeda_Fix_WayMoreCars_B42$/m);
   assert.match(modInfo, /^loadModAfter=WayMoreCars$/m);
   assert.match(modInfo, /^versionMin=42\.21$/m);
-  assert.match(lua, /local TRACE_ENABLED = false/);
+  assert.match(lua, /local TRACE_ENABLED = true/);
   assert.match(lua, /\[ChilaSeda_WayMoreCarsSkeletonFix\] loaded; sanitizedAssets=2/);
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "waymorecars-kahlua-"));
@@ -44,7 +44,7 @@ test("patch loads after WayMoreCars and its bounded runtime marker compiles", ()
 test("forage guard preserves valid rolls and recovers from malformed entries in Kahlua", () => {
   const lua = fs.readFileSync(forageGuardPath, "utf8");
   const modInfo = fs.readFileSync(modInfoPath, "utf8");
-  assert.match(modInfo, /^modversion=0\.2\.0$/m);
+  assert.match(modInfo, /^modversion=0\.3\.0$/m);
   assert.match(modInfo, /^loadModAfter=WayMoreCars$/m);
   assert.match(lua, /\[ChilaSeda_WayMoreCarsForageGuard\]/);
   assert.match(lua, /TRACE_LIMIT = 12/);

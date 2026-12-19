@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.264
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.265
+
+## Version 2.0.265
+
+- Updates the animal body picker patch for Viewpoint's `IsoMovingObject` return type and delegates the cross-package callback through a public bridge. The packaged bytecode contract checks the bridge call and compiles a caller from Viewpoint's package.
 
 ## Version 2.0.264
 

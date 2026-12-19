@@ -4,7 +4,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 import me.zed_0xff.zombie_buddy.Exposer;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoGridSquare;
-import zombie.iso.IsoObject;
+import zombie.iso.IsoMovingObject;
 import zombie.iso.objects.IsoDeadBody;
 
 /** Expands Viewpoint's fixed body-center pick to the animal's measured footprint. */
@@ -32,15 +32,27 @@ public final class ViewpointAnimalBodyFootprintTarget {
             @Patch.Argument(4) int tileX,
             @Patch.Argument(5) int tileY,
             @Patch.Argument(6) int tileZ,
-            @Patch.Return(readOnly = false) IsoObject result) {
-        if (result != null || cell == null) return;
+            @Patch.Return(readOnly = false) IsoMovingObject result) {
+        result = extendAnimalBodyTargetBridge(cell, x, y, z, tileX, tileY, tileZ, result);
+    }
+
+    /** Public entry point for the advice copied into Viewpoint's package. */
+    public static IsoMovingObject extendAnimalBodyTargetBridge(
+            IsoCell cell,
+            double x,
+            double y,
+            double z,
+            int tileX,
+            int tileY,
+            int tileZ,
+            IsoMovingObject result) {
+        if (result != null || cell == null) return result;
         long now = System.currentTimeMillis();
         if (tileX == cachedTileX && tileY == cachedTileY && tileZ == cachedTileZ) {
             if (cachedAnimalTarget != null && contains(cachedAnimalTarget, x, y, z)) {
-                result = cachedAnimalTarget;
-                return;
+                return cachedAnimalTarget;
             }
-            if (cachedAnimalTarget == null && now < cachedAnimalMissUntil) return;
+            if (cachedAnimalTarget == null && now < cachedAnimalMissUntil) return result;
         }
         cachedTileX = tileX;
         cachedTileY = tileY;
@@ -66,15 +78,16 @@ public final class ViewpointAnimalBodyFootprintTarget {
             }
         }
         if (best != null) {
-            result = best;
             cachedAnimalTarget = best;
             cachedAnimalMissUntil = 0;
             trace("event=animal-body-footprint target=" + best.getAnimalType()
                     + " size=" + best.getAnimalSize() + " radius="
                     + ViewpointModelFootprintTarget.animalRadius(best));
+            return best;
         } else {
             cachedAnimalMissUntil = now + 200;
         }
+        return result;
     }
 
     private static boolean contains(IsoDeadBody body, double x, double y, double z) {

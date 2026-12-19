@@ -27,7 +27,7 @@ function definitionCount(tree, typeName) {
 }
 
 for (const filename of expectedAnimations) {
-  test(`${filename} drops animation tracks for unsupported helper bones`, () => {
+  test(`${filename} removes unsupported helper-bone models and their animation tracks`, () => {
     const bytes = fs.readFileSync(path.join(assetDir, filename));
     const tree = parseFbx(bytes);
     const objects = findNode(tree, "Objects");
@@ -55,12 +55,13 @@ for (const filename of expectedAnimations) {
     )?.properties[0]?.value;
 
     assert.equal(tree.version, 7400);
-    assert.equal(unsupportedModels.length, 23);
+    assert.equal(unsupportedModels.length, 0, "remove helper-bone model nodes from the imported skeleton");
     assert.equal(remainingUnsupportedTracks.length, 0);
-    assert.equal(models.length, 60, "preserve the original character model skeleton");
+    assert.equal(models.length, 37, "retain the supported skeleton and mesh models");
     assert.equal(objects.children.filter((node) => node.name === "AnimationCurveNode").length, 108);
     assert.equal(objects.children.filter((node) => node.name === "AnimationCurve").length, 324);
-    assert.equal(definitionTotal, 616);
+    assert.equal(definitionTotal, 593);
+    assert.equal(definitionCount(tree, "Model"), 37);
     assert.equal(definitionCount(tree, "AnimationCurveNode"), 108);
     assert.equal(definitionCount(tree, "AnimationCurve"), 324);
 
@@ -68,6 +69,12 @@ for (const filename of expectedAnimations) {
       const modelId = [...modelNames].find(([, name]) => name === bone)?.[0];
       assert.ok(modelId, `expected model bone ${bone}`);
       assert.ok(connectedCoreBones.has(modelId), `expected animation tracks for ${bone}`);
+    }
+
+    const objectIds = new Set(objects.children.map((node) => node.properties[0]?.value).filter(Boolean));
+    for (const link of links) {
+      assert.ok(objectIds.has(link.properties[1]?.value) || link.properties[1]?.value === "0");
+      assert.ok(objectIds.has(link.properties[2]?.value) || link.properties[2]?.value === "0");
     }
   });
 }

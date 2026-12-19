@@ -6,6 +6,8 @@ public final class ModelFootprintContract {
     }
 
     public static void main(String[] args) {
+        check(viewpoint.interact.ModelFootprintBridgeAccessContract.callBridge() == null,
+                "public bridge is callable from Viewpoint's package and preserves null fallback");
         check(ViewpointModelFootprintTarget.containsGridTile(
                 10, 20, 0, 4, 3, 1, 0, 0, 0, 13, 22, 0),
                 "large sprite grid includes its far occupied tile");
@@ -41,6 +43,6 @@ public final class ModelFootprintContract {
         check(!ViewpointModelFootprintTarget.containsPoint(
                 10.0, 20.0, 0.0, 10.0, 20.0, 0.9, 2.0, 0.8),
                 "animal footprint rejects points on another elevation");
-        System.out.println("Viewpoint model-footprint contract passed (12 checks)");
+        System.out.println("Viewpoint model-footprint contract passed (13 checks)");
     }
 }
