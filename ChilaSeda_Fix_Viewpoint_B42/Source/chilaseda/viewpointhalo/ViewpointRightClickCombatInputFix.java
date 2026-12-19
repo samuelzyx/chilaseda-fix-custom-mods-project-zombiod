@@ -6,13 +6,14 @@ import viewpoint.core.View;
 import viewpoint.input.FreeCam;
 import zombie.debug.DebugLog;
 
-/** Keeps a physically held right-click available to vanilla combat in native Viewpoint. */
+/** Keeps a physically held right-click available only while the Viewpoint camera owns the cursor. */
 @Patch(className = "viewpoint.input.MouseButtons", methodName = "rightHeld", warmUp = true)
 public final class ViewpointRightClickCombatInputFix {
-    public static volatile boolean TRACE_ENABLED = false;
+    public static volatile boolean TRACE_ENABLED = true;
     private static final int MAX_TRACE_LINES = 32;
     private static int traceLines;
     private static boolean fallbackActive;
+    private static boolean releasedCursorBlocked;
 
     @Patch.OnExit
     public static void preserveHeldButton(
@@ -43,8 +44,15 @@ public final class ViewpointRightClickCombatInputFix {
         }
 
         boolean heldRightDown = cachedRightDown || physicalRightDown;
-        boolean result = resolve(originalResult, viewpointEnabled, freeCamera, heldRightDown, uiCaptured);
+        boolean result = resolve(originalResult, viewpointEnabled, lookCaptured, freeCamera,
+                heldRightDown, uiCaptured);
         boolean usedFallback = !originalResult && result;
+        boolean blockedForReleasedCursor = !originalResult && viewpointEnabled && !lookCaptured
+                && heldRightDown && !uiCaptured;
+        if (blockedForReleasedCursor && !releasedCursorBlocked) {
+            trace("event=guard-blocked result=original reason=cursor-released uiCaptured=" + uiCaptured);
+        }
+        releasedCursorBlocked = blockedForReleasedCursor;
         if (usedFallback && !fallbackActive) {
             trace("event=guard-restored result=held-right-click lookCaptured=" + lookCaptured
                     + " cached=" + cachedRightDown + " physical=" + physicalRightDown
@@ -57,9 +65,9 @@ public final class ViewpointRightClickCombatInputFix {
     }
 
     public static boolean resolve(boolean originalResult, boolean viewpointEnabled,
-            boolean freeCamera, boolean rightButtonHeld, boolean uiCaptured) {
+            boolean lookCaptured, boolean freeCamera, boolean rightButtonHeld, boolean uiCaptured) {
         if (originalResult) return true;
-        return viewpointEnabled && !freeCamera && rightButtonHeld && !uiCaptured;
+        return viewpointEnabled && lookCaptured && !freeCamera && rightButtonHeld && !uiCaptured;
     }
 
     private static void trace(String message) {

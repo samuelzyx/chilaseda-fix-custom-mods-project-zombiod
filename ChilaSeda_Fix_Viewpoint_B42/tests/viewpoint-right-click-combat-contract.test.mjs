@@ -16,7 +16,7 @@ const viewpointJar = path.join(viewpointRoot, "42/media/java/client/Viewpoint.ja
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 const classpath = [gameJar, zombieBuddyJar, viewpointJar].join(";");
 
-test("right-click combat fallback compiles and preserves the native input contract", () => {
+test("right-click combat fallback respects Viewpoint cursor capture and preserves its native input contract", () => {
   for (const dependency of [gameJar, zombieBuddyJar, viewpointJar]) {
     assert.ok(fs.existsSync(dependency), `required runtime archive not found: ${dependency}`);
   }
@@ -34,7 +34,7 @@ test("right-click combat fallback compiles and preserves the native input contra
       "-classpath", `${classpath};${tempDir}`,
       "chilaseda.viewpointhalo.ViewpointRightClickCombatInputContract",
     ], { cwd: path.dirname(gameJar), encoding: "utf8" });
-    assert.match(result, /Viewpoint right-click combat contracts passed: 8/);
+    assert.match(result, /Viewpoint right-click combat contracts passed: 10/);
 
     const javap = path.join(jdkBin, "javap.exe");
     const patchBytecode = execFileSync(javap, [
@@ -45,6 +45,14 @@ test("right-click combat fallback compiles and preserves the native input contra
     assert.match(patchBytecode, /invokestatic .*preserveHeldRightClick:\(Z\)Z/);
     assert.match(patchBytecode, /className="viewpoint\.input\.MouseButtons"/);
     assert.match(patchBytecode, /methodName="rightHeld"/);
+    assert.match(patchBytecode, /getstatic .*viewpoint\/input\/Look\.captured:Z/);
+
+    const viewpointInputBytecode = execFileSync(javap, [
+      "-classpath", viewpointJar,
+      "-c", "-p", "viewpoint.input.MouseButtons",
+    ], { encoding: "utf8" });
+    assert.match(viewpointInputBytecode,
+      /public static boolean rightHeld\(boolean\);[\s\S]*?getstatic .*Look\.captured:Z[\s\S]*?ifne[\s\S]*?ireturn/);
 
     const mouseBytecode = execFileSync(javap, [
       "-classpath", gameJar,
@@ -75,7 +83,7 @@ test("right-click combat fallback compiles and preserves the native input contra
       "-classpath", `${classpath};${selectedJar};${tempDir}`,
       "chilaseda.viewpointhalo.ViewpointRightClickCombatInputContract",
     ], { cwd: path.dirname(gameJar), encoding: "utf8" });
-    assert.match(packagedResult, /Viewpoint right-click combat contracts passed: 8/);
+    assert.match(packagedResult, /Viewpoint right-click combat contracts passed: 10/);
   } finally {
     const tempRoot = `${path.resolve(os.tmpdir())}${path.sep}`;
     assert.ok(path.resolve(tempDir).startsWith(tempRoot), "contract cleanup must remain under the OS temp directory");

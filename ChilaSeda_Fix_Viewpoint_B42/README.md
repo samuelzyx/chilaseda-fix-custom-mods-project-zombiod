@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.263
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.264
+
+## Version 2.0.264
+
+- Keeps the held-right-click combat fallback inside Viewpoint's captured-camera state. The previous fallback could report a held attack after Viewpoint released the cursor for interface input, interfering with the secondary context menu. The expanded Java contract covers cursor release, UI capture, free camera, vanilla pass-through, and combat input restoration.
 
 ## Version 2.0.263
 
