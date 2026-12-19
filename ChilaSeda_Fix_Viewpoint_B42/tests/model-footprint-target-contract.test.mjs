@@ -33,6 +33,14 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Viewpoint target picking follows model and sprite-grid footprints", () => {
   assert.match(targetSource, /methodName = "find"/);
   assert.match(bodySource, /methodName = "body"/);
+  assert.equal((targetSource.match(/^\s*@Patch\.(?:OnEnter|OnExit)\b/gm) ?? []).length, 1,
+    "enumerate every injected callback in the static target helper");
+  assert.equal((bodySource.match(/^\s*@Patch\.(?:OnEnter|OnExit)\b/gm) ?? []).length, 1,
+    "enumerate every injected callback in the animal target helper");
+  assert.match(targetSource, /TRACE_ENABLED = true/);
+  assert.match(targetSource, /event=static-target-bridge result=entered/);
+  assert.match(targetSource, /event=static-footprint result=extended/);
+  assert.match(targetSource, /event=static-footprint result=vanilla-fallback/);
   assert.match(targetSource, /sprite\.getSpriteGrid\(\)/);
   assert.match(targetSource, /modelScript\.loadedModel\.mesh/);
   assert.match(targetSource, /MAX_TILE_RADIUS = 5/);
@@ -61,7 +69,22 @@ test("Viewpoint target picking follows model and sprite-grid footprints", () => 
       "-classpath", `${tempDir};${gameJar};${viewpointJar};${zombieBuddyJar}`,
       "chilaseda.viewpointhalo.ModelFootprintContract",
     ], { encoding: "utf8" });
-    assert.match(output, /contract passed \(13 checks\)/);
+    assert.match(output, /contract passed \(14 checks\)/);
+    assert.match(output, /event=static-target-bridge result=entered/);
+
+    const targetClass = "chilaseda.viewpointhalo.ViewpointModelFootprintTarget";
+    const targetBytecode = execFileSync(path.join(jdkBin, "javap.exe"), [
+      "-classpath", tempDir, "-p", "-c", targetClass,
+    ], { encoding: "utf8" });
+    assertInjectedCallbackInvokesOnlyPublicBridge(
+      targetBytecode,
+      "extendStaticTarget",
+      "extendStaticTargetBridge",
+    );
+    const targetApi = execFileSync(path.join(jdkBin, "javap.exe"), [
+      "-classpath", tempDir, "-public", targetClass,
+    ], { encoding: "utf8" });
+    assert.match(targetApi, /public static zombie\.iso\.IsoObject extendStaticTargetBridge\(viewpoint\.render\.MousePick\$Hit, zombie\.iso\.IsoCell, zombie\.iso\.IsoObject\);/);
 
     const bodyClass = "chilaseda.viewpointhalo.ViewpointAnimalBodyFootprintTarget";
     const bodyBytecode = execFileSync(path.join(jdkBin, "javap.exe"), [
@@ -88,6 +111,7 @@ test("Viewpoint target picking follows model and sprite-grid footprints", () => 
 
   assert.ok(fs.existsSync(modJar), `packaged Viewpoint patch archive missing: ${modJar}`);
   const bodyClass = "chilaseda.viewpointhalo.ViewpointAnimalBodyFootprintTarget";
+  const targetClass = "chilaseda.viewpointhalo.ViewpointModelFootprintTarget";
   const externalDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-model-footprint-external-api-"));
   try {
     const packagedJarCopy = path.join(externalDir, "packaged-viewpoint.jar");
@@ -101,6 +125,10 @@ test("Viewpoint target picking follows model and sprite-grid footprints", () => 
       "-classpath", externalDir, "-public", bodyClass,
     ], { encoding: "utf8" });
     assert.match(packagedApi, /public static zombie\.iso\.IsoMovingObject extendAnimalBodyTargetBridge\(zombie\.iso\.IsoCell, double, double, double, int, int, int, zombie\.iso\.IsoMovingObject\);/);
+    const packagedTargetApi = execFileSync(path.join(jdkBin, "javap.exe"), [
+      "-classpath", externalDir, "-public", targetClass,
+    ], { encoding: "utf8" });
+    assert.match(packagedTargetApi, /public static zombie\.iso\.IsoObject extendStaticTargetBridge\(viewpoint\.render\.MousePick\$Hit, zombie\.iso\.IsoCell, zombie\.iso\.IsoObject\);/);
     const packagedBytecode = execFileSync(path.join(jdkBin, "javap.exe"), [
       "-classpath", externalDir, "-p", "-c", bodyClass,
     ], { encoding: "utf8" });
@@ -108,6 +136,14 @@ test("Viewpoint target picking follows model and sprite-grid footprints", () => 
       packagedBytecode,
       "extendAnimalBodyTarget",
       "extendAnimalBodyTargetBridge",
+    );
+    const packagedTargetBytecode = execFileSync(path.join(jdkBin, "javap.exe"), [
+      "-classpath", externalDir, "-p", "-c", targetClass,
+    ], { encoding: "utf8" });
+    assertInjectedCallbackInvokesOnlyPublicBridge(
+      packagedTargetBytecode,
+      "extendStaticTarget",
+      "extendStaticTargetBridge",
     );
 
     const externalCaller = path.join(
@@ -122,7 +158,7 @@ test("Viewpoint target picking follows model and sprite-grid footprints", () => 
       "-classpath", `${externalDir};${classPath}`,
       "viewpoint.interact.ModelFootprintBridgeAccessContract",
     ], { encoding: "utf8" });
-    assert.match(externalRun, /bridge access passed/);
+    assert.match(externalRun, /bridge access passed for both callbacks/);
   } finally {
     fs.rmSync(externalDir, { recursive: true, force: true });
   }

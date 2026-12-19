@@ -1,8 +1,13 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.265
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.266
+
+## Version 2.0.266
+
+- Routes both cross-package mouse target callbacks through public bridges. The packaged bytecode contract checks every injected callback for exactly one public static bridge call, verifies bridge visibility with `javap`, and compiles/runs a caller from Viewpoint's package. This keeps private helper methods inside the patch package and prevents `IllegalAccessError` during Viewpoint picking.
+- The bounded bridge trace is controlled by `TRACE_ENABLED` and reports entry, extended-target results and vanilla fallbacks as `[ChilaSeda_ViewpointModelFootprint]`.
 
 ## Version 2.0.265
 
-- Updates the animal body picker patch for Viewpoint's `IsoMovingObject` return type and delegates the cross-package callback through a public bridge. The packaged bytecode contract checks the bridge call and compiles a caller from Viewpoint's package.
+- Updates the animal body picker patch for Viewpoint's `IsoMovingObject` return type and delegates that callback through a public bridge.
 
 ## Version 2.0.264
 

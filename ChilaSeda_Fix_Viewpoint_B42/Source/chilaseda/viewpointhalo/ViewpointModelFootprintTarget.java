@@ -16,7 +16,9 @@ public final class ViewpointModelFootprintTarget {
     private static final int MAX_TILE_RADIUS = 5;
     private static final int MAX_ANIMAL_RADIUS = 4;
     private static final int MAX_TRACE_LINES = 16;
+    private static final boolean TRACE_ENABLED = true;
     private static volatile int traceLines;
+    private static volatile boolean bridgeEntryTraced;
     private static int cachedTileX = Integer.MIN_VALUE, cachedTileY, cachedTileZ;
     private static IsoObject cachedStaticTarget;
     private static boolean cachedStaticScan;
@@ -27,18 +29,26 @@ public final class ViewpointModelFootprintTarget {
             @Patch.Argument(0) MousePick.Hit hit,
             @Patch.Argument(1) IsoCell cell,
             @Patch.Return(readOnly = false) IsoObject result) {
-        if (hit == null || cell == null) return;
+        result = extendStaticTargetBridge(hit, cell, result);
+    }
+
+    /** Public entry point for the advice copied into Viewpoint's package. */
+    public static IsoObject extendStaticTargetBridge(MousePick.Hit hit, IsoCell cell, IsoObject result) {
+        if (!bridgeEntryTraced) {
+            bridgeEntryTraced = true;
+            trace("event=static-target-bridge result=entered");
+        }
+        if (hit == null || cell == null) return result;
         double x = hit.x(), y = hit.y(), z = hit.z();
-        if (covers(result, x, y, z)) return;
+        if (covers(result, x, y, z)) return result;
 
         int tileX = floor(x), tileY = floor(y), tileZ = floor(z);
         long now = System.currentTimeMillis();
         if (tileX == cachedTileX && tileY == cachedTileY && tileZ == cachedTileZ && cachedStaticScan) {
             if (cachedStaticTarget != null && covers(cachedStaticTarget, x, y, z)) {
-                result = cachedStaticTarget;
-                return;
+                return cachedStaticTarget;
             }
-            if (cachedStaticTarget == null && now < cachedStaticMissUntil) return;
+            if (cachedStaticTarget == null && now < cachedStaticMissUntil) return result;
         }
         cachedTileX = tileX;
         cachedTileY = tileY;
@@ -66,11 +76,14 @@ public final class ViewpointModelFootprintTarget {
             result = best;
             cachedStaticTarget = best;
             cachedStaticMissUntil = 0;
-            trace("event=static-footprint target=" + best.getClass().getSimpleName()
+            trace("event=static-footprint result=extended target=" + best.getClass().getSimpleName()
                     + " hit=" + tileX + "," + tileY + "," + tileZ);
         } else {
             cachedStaticMissUntil = now + 200;
+            trace("event=static-footprint result=vanilla-fallback reason=no-covered-target hit="
+                    + tileX + "," + tileY + "," + tileZ);
         }
+        return result;
     }
 
     static boolean containsGridTile(int objectX, int objectY, int objectZ,
@@ -160,6 +173,7 @@ public final class ViewpointModelFootprintTarget {
     private static int floor(double value) { return (int) Math.floor(value); }
 
     private static synchronized void trace(String message) {
+        if (!TRACE_ENABLED) return;
         if (traceLines >= MAX_TRACE_LINES) return;
         traceLines++;
         System.out.println("[ChilaSeda_ViewpointModelFootprint] " + message);
