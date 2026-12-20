@@ -1,5 +1,5 @@
--- Runs in client Lua after B42 has defined the foraging action and before the
--- Workshop mod's client files, due to loadModBefore in this mod's metadata.
+-- Runs at game boot after client mods have loaded. Reinstall the Build 42
+-- action contract even when the Workshop mod was loaded first from mods.txt.
 
 local traceCount = 0
 local traceLimit = 24
@@ -13,20 +13,47 @@ end
 
 require "Foraging/ISForageAction"
 
-local action = ISForageAction
-local b42New = action and action.new
-local b42Start = action and action.start
+local function b42New(self, character, iconID, itemDataList, targetContainer, itemType)
+	local o = ISBaseTimedAction.new(self, character)
+	o.targetContainer = targetContainer
+	o.itemType = itemType
+	o.itemDataList = itemDataList
+	if not isServer() then
+		o.manager = ISSearchManager.getManager(character)
+		o.forageIcon = o.manager.forageIcons[iconID]
+		o.zoneData = o.forageIcon.zoneData
+	end
+	o.iconID = iconID
+	o.itemDef = forageSystem.itemDefs[o.itemType]
+	o.stopOnWalk = false
+	o.stopOnRun = true
+	o.maxTime = o:getDuration()
+	o.currentTime = 0
+	o.started = false
+	return o
+end
+
+local function b42Start(self)
+	self.action:setUseProgressBar(false)
+	self:setActionAnim("Forage")
+	self:setOverrideHandModels(nil, nil)
+	self.character:playSound("ForagingPickup")
+end
 
 local function restoreB42ForageAction()
-	if not ISForageAction or not b42New or not b42Start then
-		trace("fallback: native B42 ISForageAction API missing; Workshop action left untouched")
+	if not ISForageAction or type(ISBaseTimedAction) ~= "table"
+			or type(ISBaseTimedAction.new) ~= "function"
+			or type(ISSearchManager) ~= "table"
+			or type(ISSearchManager.getManager) ~= "function"
+			or type(forageSystem) ~= "table" or type(forageSystem.itemDefs) ~= "table" then
+		trace("fallback: B42 forage action dependencies missing; Workshop action left untouched")
 		return
 	end
 
 	ISForageAction.new = b42New
 	ISForageAction.start = b42Start
 	ISForageAction.forage = nil -- B42 completes pickups through complete(), not legacy forage().
-	trace("forage action restored to native B42 constructor/start; removed legacy forage method")
+	trace("B42 forage constructor/start installed after mod load; removed legacy forage method")
 end
 
 if Events.OnGameBoot then

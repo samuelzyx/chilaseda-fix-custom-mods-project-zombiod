@@ -1,5 +1,9 @@
 # Mexican Ancient Armory - B42 and Viewpoint compatibility
 
+## Version 0.1.13
+
+- Reinstalls Build 42's five-argument forage action constructor and pickup animation at game boot, after all client mods load. The Workshop's B41 constructor no longer turns B42 forage clicks into actions with a null character, so native right-click pickup and Viewpoint forage pickup can reach the normal inventory transfer path.
+
 ## Version 0.1.12
 
 - Adds Build 42's native sharpening tag and vanilla starting sharpness to the 11 edged weapons, axes, and spears that have a cutting edge. They can use the normal whetstone, file, and grindstone recipes and weapon-sharpen keybind. Blunt clubs and bats remain ineligible.
@@ -12,6 +16,7 @@ This local addon supports Build 42.22 through 42.23 and bridges the B41-only Wor
 ## What it changes
 
 - Uses B42's forage tables as aliases for the legacy globals expected by the Workshop mod. The copied forage definitions also establish these aliases locally if load order differs.
+- Reinstalls B42's `ISForageAction` constructor/start after Workshop client scripts load and removes the legacy `forage` method. This protects vanilla right-click pickup and Viewpoint pickup even when the Workshop entry precedes the local compatibility addon in the active `mods.txt`.
 - Makes the copied legacy foraging definitions establish those B42 aliases themselves and safely skip optional B41 default-item hand tables when the B42 defaults are not initialized yet. This prevents the load-order `defaultItemDef` exception.
 - Converts the legacy `zoneChance` field and the old `Nav` zone name before B42 builds its forage definitions.
 - Restores B42's native client `ISForageAction.new` and `start` after the Workshop mod replaces them with B41 signatures, and removes the B41-only `forage` method. B42's `perform` and `complete` remain native, including its normal found-item halo.
@@ -31,7 +36,7 @@ This local addon supports Build 42.22 through 42.23 and bridges the B41-only Wor
 
 ## Load order
 
-The Workshop item has only a root `mod.info`, which B42 does not scan. `MexicanMeleeAncientWepons_B42Shim` supplies versioned `42/mod.info` with the original ID and a local `common/media` mirror. B42.23 rejects the old external junction because it escapes the mod folder. Run `MexicanMeleeAncientWepons_B42Shim/Install-MediaCopy.ps1` after a Workshop update or fresh checkout; it copies the Workshop media locally, overlays the tracked B42 recipes and weapon weights, and applies checked compatibility edits to the two legacy Lua files without changing Workshop files.
+The Workshop item has only a root `mod.info`, which B42 does not scan. `MexicanMeleeAncientWepons_B42Shim` supplies versioned `42/mod.info` with the original ID and a local `common/media` mirror. B42.23 rejects the old external junction because it escapes the mod folder. Run `MexicanMeleeAncientWepons_B42Shim/Install-MediaCopy.ps1` after a Workshop update or fresh checkout; it copies the Workshop media locally, overlays the tracked B42 recipes and weapon weights, and applies checked compatibility edits to the two legacy Lua files without changing Workshop files. The separate compatibility addon reinstalls B42's forage action at `OnGameBoot`, after Workshop Lua has loaded, so its behavior does not depend on `loadModBefore` changing the active list order.
 
 Activate Workshop ID `2861943662` / mod ID `MexicanMeleeAncientWepons`, Project Viewpoint, ZombieBuddy, this bridge, and the local shim. The bridge requires Viewpoint and ZombieBuddy and loads after both. The Lua compatibility edits are also applied directly to the local shim copy, so their correctness does not depend on the bridge's scripts loading before the Workshop files.
 

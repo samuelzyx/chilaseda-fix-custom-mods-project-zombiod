@@ -139,7 +139,7 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(modInfo, /^loadModBefore=MexicanMeleeAncientWepons$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(modInfo, /^versionMax=42\.23$/m);
-  assert.match(modInfo, /^modversion=0\.1\.12$/m);
+  assert.match(modInfo, /^modversion=0\.1\.13$/m);
   assert.match(shimInfo, /^id=MexicanMeleeAncientWepons$/m);
   assert.match(shimInfo, /^versionMin=42.22$/m);
   assert.match(shimInfo, /^versionMax=42\.23$/m);
@@ -562,6 +562,10 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     path.join(gameLuaRoot, "shared/Foraging/ISForageAction.lua"),
     "utf8",
   );
+  const vanillaForageIcon = fs.readFileSync(
+    path.join(gameLuaRoot, "client/Foraging/ISForageIcon.lua"),
+    "utf8",
+  );
   const vanillaForageSystem = fs.readFileSync(
     path.join(gameLuaRoot, "shared/Foraging/forageSystem.lua"),
     "utf8",
@@ -665,12 +669,18 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   const actionAdapter = fs.readFileSync(actionLuaPath, "utf8");
   assert.match(vanillaAction, /function ISForageAction:new\(character, iconID, itemDataList, targetContainer, itemType\)/);
   assert.doesNotMatch(vanillaAction, /function ISForageAction:forage\(/);
+  assert.match(vanillaForageIcon, /ISForageAction:new\(self\.character, self\.iconID, itemDataList, targetContainer, self\.itemType\)/,
+    "native right-click forage passes its character using the B42 action signature");
   assert.match(workshopAction, /function ISForageAction:new\(_forageIcon, _targetContainer, _discardItems\)/);
   assert.match(workshopAction, /forageSystem\.giveItemXP\(/);
   assert.match(workshopAction, /addOrDropItems\(self\.character, self\.targetContainer, self\.forageIcon\.itemList, self\.discardItems\)/);
   assert.match(vanillaForageSystem, /function forageSystem\.addOrDropItems\(_character, _inventory, _items\)/);
   assert.doesNotMatch(vanillaForageSystem, /^[ \t]*function forageSystem\.giveItemXP\(/m);
   assert.match(actionAdapter, /ISForageAction\.forage = nil/);
+  assert.match(actionAdapter, /local function b42New\(self, character, iconID, itemDataList, targetContainer, itemType\)/);
+  assert.match(actionAdapter, /ISBaseTimedAction\.new\(self, character\)/);
+  assert.doesNotMatch(actionAdapter, /local b42New = action and action\.new/,
+    "the bridge must remain correct when the legacy Workshop action loaded first");
   assert.match(vanillaForageSystem, /triggerEvent\("preAddCatDefs", forageSystem\)/);
   assert.match(vanillaForageSystem, /triggerEvent\("preAddItemDefs", forageSystem\)/);
   assert.match(vanillaForageSystem, /function forageSystem\.getPerkLevel\(_character, _itemDef\)/);
@@ -703,6 +713,13 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     .join(", ");
   const prelude = String.raw`
 require = function() return true end
+ISBaseIcon = {
+  derive = function(_, name)
+    local class = { Type = name }
+    class.__index = class
+    return class
+  end,
+}
 local function event()
   local value = { callbacks = {} }
   value.Add = function(callback) value.callbacks[#value.callbacks + 1] = callback end
@@ -744,12 +761,35 @@ local nativeComplete = function() return "B42-complete" end
 ISForageAction = {
   new = nativeNew, start = nativeStart,
   perform = nativePerform, complete = nativeComplete,
+  getDuration = function(self) return self.character:isTimedActionInstant() and 1 or 50 end,
 }
+ISForageAction.__index = ISForageAction
 CONTRACT_NATIVE = { nativeNew, nativeStart, nativePerform, nativeComplete }
+ISBaseTimedAction = {
+  new = function(class, character)
+    return setmetatable({ character = character }, class)
+  end,
+}
+local forageIcon = { zoneData = { marker = "zone" } }
+CONTRACT_FORAGE_ICON = forageIcon
+CONTRACT_MANAGER = { forageIcons = { ["pin-id"] = forageIcon } }
+ISSearchManager = { getManager = function(character) return CONTRACT_MANAGER end }
+isServer = function() return false end
+CONTRACT_FORAGE_SQUARE = { marker = "target-square" }
+getCell = function()
+  return { getGridSquare = function() return CONTRACT_FORAGE_SQUARE end }
+end
+luautils = { walkAdj = function(character, square)
+  assert(character ~= nil and square == CONTRACT_FORAGE_SQUARE)
+  return true
+end }
+instanceof = function() return false end
+ISTimedActionQueue = { add = function(action) CONTRACT_QUEUED_ACTION = action end }
 forageSystem = {
   defaultDefinitions = {},
   categoryDefinitions = {},
   forageDefinitions = {},
+  itemDefs = { ["Base.Stone"] = { marker = "definition" } },
   zoneDefinitions = { DeepForest = {}, ForagingNav = {} },
 }
 `;
@@ -779,13 +819,6 @@ forageDefs.Silex = {
   zones = { DeepForest = 60, Nav = 1 },
 }
 
-local legacyNew = function() return "B41-new" end
-local legacyStart = function() return "B41-start" end
-local legacyForage = function() return "B41-forage" end
-ISForageAction.new = legacyNew
-ISForageAction.start = legacyStart
-ISForageAction.forage = legacyForage
-
 Events.preAddCatDefs.callbacks[1](forageSystem)
 Events.preAddItemDefs.callbacks[1](forageSystem)
 local category = forageSystem.categoryDefinitions.CraftStones
@@ -811,15 +844,52 @@ for _, message in ipairs(CONTRACT_TRACES) do
   if message:find("weapon model audit result=ready count=16", 1, true) then modelAuditReady = true end
 end
 assert(modelAuditReady)
-assert(ISForageAction.new == CONTRACT_NATIVE[1])
-assert(ISForageAction.start == CONTRACT_NATIVE[2])
-assert(ISForageAction.forage == nil)
-assert(ISForageAction.perform == CONTRACT_NATIVE[3])
-assert(ISForageAction.complete == CONTRACT_NATIVE[4])
-local expectedCharacter = { marker = "player" }
-local restoredAction = ISForageAction:new(expectedCharacter, "pin-id", {}, {}, "Base.Stone")
-assert(restoredAction.character == expectedCharacter)
-assert(restoredAction.marker == "B42-new")
+assert(ISForageAction.new ~= CONTRACT_WORKSHOP_NEW,
+  "the B42 action constructor must replace the legacy Workshop constructor after load")
+assert(ISForageAction.start ~= CONTRACT_WORKSHOP_START,
+  "the B42 action start method must replace the legacy Workshop method after load")
+assert(ISForageAction.forage == nil, "the legacy forage method must be removed")
+assert(ISForageAction.perform == CONTRACT_NATIVE[3], "B42 perform must be preserved")
+assert(ISForageAction.complete == CONTRACT_NATIVE[4], "B42 complete must be preserved")
+local expectedCharacter = { marker = "player", isTimedActionInstant = function() return false end }
+local itemData = { { type = "Base.Stone" } }
+local targetContainer = { marker = "backpack" }
+targetContainer.isItemAllowed = function() return true end
+local restoredAction = ISForageAction:new(expectedCharacter, "pin-id", itemData, targetContainer, "Base.Stone")
+assert(restoredAction.character == expectedCharacter, "B42's player must survive the legacy override")
+assert(restoredAction.iconID == "pin-id", "B42 forage pin ID must be preserved")
+assert(restoredAction.itemDataList == itemData, "B42 item data must be preserved")
+assert(restoredAction.targetContainer == targetContainer, "the selected backpack must be preserved")
+assert(restoredAction.itemType == "Base.Stone", "the forage item type must be preserved")
+assert(restoredAction.itemDef == forageSystem.itemDefs["Base.Stone"], "the B42 item definition must be resolved")
+assert(restoredAction.manager == CONTRACT_MANAGER, "the action must retain the active search manager")
+assert(restoredAction.forageIcon == CONTRACT_FORAGE_ICON, "the action must resolve the active forage icon")
+assert(restoredAction.zoneData == CONTRACT_FORAGE_ICON.zoneData, "the action must retain the active forage zone")
+assert(restoredAction.maxTime == 50 and restoredAction.currentTime == 0,
+  "the native B42 action duration must be initialized")
+local pickedItem = { getFullType = function() return "Base.Stone" end }
+local rightClickIcon = {
+  character = expectedCharacter,
+  player = 0,
+  iconID = "pin-id",
+  itemType = "Base.Stone",
+  itemObj = pickedItem,
+  itemList = {
+    size = function() return 1 end,
+    get = function(_, index) assert(index == 0); return pickedItem end,
+  },
+  xCoord = 10,
+  yCoord = 20,
+  zCoord = 0,
+  getIsSeen = function() return true end,
+  getAlpha = function() return 1 end,
+}
+ISForageIcon.doForage(rightClickIcon, 0, 0, nil, targetContainer)
+assert(CONTRACT_QUEUED_ACTION ~= nil, "native right-click must enqueue the forage action")
+assert(CONTRACT_QUEUED_ACTION.character == expectedCharacter,
+  "native right-click must enqueue with Jill as the action character")
+assert(CONTRACT_QUEUED_ACTION.targetContainer == targetContainer,
+  "native right-click must preserve the selected backpack as the destination")
 `;
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "mexican-armory-b42-"));
@@ -831,7 +901,9 @@ assert(restoredAction.marker == "B42-new")
       runChunk("prelude", prelude),
       runChunk("Workshop forage definitions", workshopForageDefinitions),
       runChunk("B42 forage bridge", bootstrapLua),
+      runChunk("Workshop legacy forage action loaded first", `${workshopAction}\nCONTRACT_WORKSHOP_NEW = ISForageAction.new\nCONTRACT_WORKSHOP_START = ISForageAction.start`),
       runChunk("forage action bridge", actionLua),
+      runChunk("vanilla right-click forage icon", vanillaForageIcon),
       runChunk("Workshop distributions", workshopDistributions),
       runChunk("B42 distribution bridge", distributionLua),
       `local contractOk, contractError = pcall(function()\n${assertions}\nend)\nCONTRACT_RESULT = contractOk\nCONTRACT_ERROR = contractError and tostring(contractError) or ""\nCONTRACT_DIAGNOSTICS = "B42 forage defaults, legacy distribution ordering, zones, and native client action restoration verified"`,
