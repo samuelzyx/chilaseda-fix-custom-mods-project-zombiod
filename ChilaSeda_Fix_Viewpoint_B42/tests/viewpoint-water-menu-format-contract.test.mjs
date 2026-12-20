@@ -37,7 +37,7 @@ function assertNoDuplicateJsonKeys(json, file) {
 }
 
 test("Viewpoint water actions stay after object actions and keep vanilla options intact", () => {
-  assert.match(modInfo, /^modversion=2\.0\.262$/m);
+  assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.match(viewpointInfo, /^modversion=0\.1\.7\.2$/m);
   assert.match(readme, /Llenar: item/);

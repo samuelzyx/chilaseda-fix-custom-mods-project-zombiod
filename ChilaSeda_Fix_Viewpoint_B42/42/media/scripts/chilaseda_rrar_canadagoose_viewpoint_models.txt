@@ -1,0 +1,45 @@
+module Base {
+
+model ChilaSeda_RRARCanadaGoose_Gander_Model {
+    mesh = Skinned/AMR321_Goose_Embden_Gander,
+    texture = Body/RRARCanadaGoose783_Gander,
+    shader = animalEffect,
+    static = false,
+    scale = 0.97,
+    animationsMesh = AMR321_Greylag_Gander_Rig,
+    attachment head {
+        bone = Bip01_Head,
+        offset = 0 0 0,
+        rotate = 0 0 0,
+    }
+}
+
+model ChilaSeda_RRARCanadaGoose_Goose_Model {
+    mesh = Skinned/AMR321_Goose_Embden_Goose,
+    texture = Body/RRARCanadaGoose783_Goose,
+    shader = animalEffect,
+    static = false,
+    scale = 0.91,
+    animationsMesh = AMR321_Greylag_Goose_Rig,
+    attachment head {
+        bone = Bip01_Head,
+        offset = 0 0 0,
+        rotate = 0 0 0,
+    }
+}
+
+model ChilaSeda_RRARCanadaGoose_Gosling_Model {
+    mesh = Skinned/AMR321_Goose_Embden_Gosling,
+    texture = Body/RRARCanadaGoose783_Gosling,
+    shader = animalEffect,
+    static = false,
+    scale = 1,
+    animationsMesh = AMR321_Gosling_Rig,
+    attachment head {
+        bone = Bip01_Head,
+        offset = 0 0 0,
+        rotate = 0 0 0,
+    }
+}
+
+}

@@ -107,6 +107,10 @@ local function newCapturedContext(playerNum, root)
         return root.submenus[id]
     end
 
+    function context:isEmpty()
+        return self.numOptions == 1
+    end
+
     function context:removeLastOption()
         if #self.options > 0 then
             table.remove(self.options)

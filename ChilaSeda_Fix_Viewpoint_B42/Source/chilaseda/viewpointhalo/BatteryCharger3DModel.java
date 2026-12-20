@@ -10,7 +10,7 @@ import zombie.iso.objects.IsoCarBatteryCharger;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Supplies authored third-person models for empty and connected battery chargers. */
-@Patch(className = "viewpoint.packs.ModelPacks", methodName = "bind", warmUp = true, strictMatch = false)
+@Patch(className = "viewpoint.world.PackGather", methodName = "bind", warmUp = true, strictMatch = false)
 public final class BatteryCharger3DModel {
     // Viewpoint indexes this resource pack under pack.properties' id, not the owning PZ mod ID.
     private static final String PACK_ID = "chilaseda-battery-charger";
@@ -23,6 +23,11 @@ public final class BatteryCharger3DModel {
 
     @Patch.OnEnter(skipOn = true)
     public static boolean skipSpriteBindingForCharger(@Patch.Argument(0) IsoObject object) {
+        return skipSpriteBindingForChargerBridge(object);
+    }
+
+    /** Public bridge for the callback copied into Viewpoint's package. */
+    public static boolean skipSpriteBindingForChargerBridge(IsoObject object) {
         return object instanceof IsoCarBatteryCharger && bindFor((IsoCarBatteryCharger) object) != null;
     }
 
@@ -30,13 +35,19 @@ public final class BatteryCharger3DModel {
     public static void provideChargerModel(
             @Patch.Argument(0) IsoObject object,
             @Patch.Return(readOnly = false) PackBind result) {
-        if (object instanceof IsoCarBatteryCharger) {
-            PackBind bind = bindFor((IsoCarBatteryCharger) object);
-            if (bind != null) result = bind;
-        }
+        result = provideChargerModelBridge(object, result);
     }
 
-    // The patched ModelPacks.bind body calls this entry point from Viewpoint's package.
+    /** Public bridge for the callback copied into Viewpoint's package. */
+    public static PackBind provideChargerModelBridge(IsoObject object, PackBind result) {
+        if (object instanceof IsoCarBatteryCharger) {
+            PackBind bind = bindFor((IsoCarBatteryCharger) object);
+            if (bind != null) return bind;
+        }
+        return result;
+    }
+
+    // PackGather.bind is private and skips ModelPacks.provide for unregistered/null sprites.
     public static PackBind bindFor(IsoCarBatteryCharger charger) {
         boolean connected = charger.getBattery() != null;
         PackBind cached = connected ? connectedBind : emptyBind;

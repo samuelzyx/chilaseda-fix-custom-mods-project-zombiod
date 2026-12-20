@@ -4,6 +4,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import {
+  assertInjectedBooleanCallbackDelegatesPublicly,
+  assertInjectedCallbackInvokesOnlyPublicBridge,
+} from "./patch-injected-public-bridge-contract.mjs";
 
 const modRoot = path.resolve(import.meta.dirname, "..");
 const modInfoPath = path.join(modRoot, "42/mod.info");
@@ -31,6 +35,8 @@ assert.ok(javaJarRelativePath, "mod.info must select the active Java archive");
 const javaJarPath = path.resolve(modRoot, "42", javaJarRelativePath);
 const viewpointJar =
   "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar";
+const zombieBuddyJar =
+  "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
@@ -178,7 +184,9 @@ ViewpointInteract.collect = function(menu, depth, prefix, out, state)
         local option = menu.options[index]
         if option.subOption then
             local submenu = menu:getSubMenu(option.subOption)
-            if submenu then ViewpointInteract.collect(submenu, depth + 1, prefix, out, state) end
+            if submenu and not submenu:isEmpty() then
+                ViewpointInteract.collect(submenu, depth + 1, prefix, out, state)
+            end
         elseif option.onSelect then
             local args = { option.target, option.param1, option.param2, option.param3, option.param4,
                 option.param5, option.param6, option.param7, option.param8, option.param9, option.param10,
@@ -401,6 +409,83 @@ test("charger models resolve through the registered Viewpoint resource pack id",
   assert.match(viewpointApi, /public static viewpoint\.render\.PackModel model\(java\.lang\.String, java\.lang\.String\)/);
   assert.match(viewpointApi, /public static boolean register\(java\.lang\.String, java\.lang\.String\)/);
   assert.match(viewpointApi, /public static viewpoint\.packs\.PackBind bind\(zombie\.iso\.IsoObject, zombie\.iso\.sprite\.IsoSprite\)/);
+});
+
+test("sprite-less chargers bind through PackGather's private object-aware path", () => {
+  assert.match(javaSource, /@Patch\(className = "viewpoint\.world\.PackGather", methodName = "bind"/);
+  assert.match(javaSource, /skipSpriteBindingForChargerBridge\(IsoObject object\)/);
+  assert.match(javaSource, /provideChargerModelBridge\(IsoObject object, PackBind result\)/);
+
+  for (const archive of [gameJar, viewpointJar, zombieBuddyJar]) {
+    assert.ok(fs.existsSync(archive), `required archive missing: ${archive}`);
+  }
+  assert.ok(fs.existsSync(javaJarPath), `packaged charger patch missing: ${javaJarPath}`);
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-charger-bridge-contract-"));
+  try {
+    execFileSync(path.join(jdkBin, "javac.exe"), [
+      "-classpath", `${gameJar};${viewpointJar};${zombieBuddyJar}`,
+      "-d", tempDir, javaPath,
+    ]);
+    const compiled = execFileSync(path.join(jdkBin, "javap.exe"), [
+      "-classpath", tempDir, "-p", "-c", "chilaseda.viewpointhalo.BatteryCharger3DModel",
+    ], { encoding: "utf8" });
+    assertInjectedBooleanCallbackDelegatesPublicly(
+      compiled, "skipSpriteBindingForCharger", "skipSpriteBindingForChargerBridge",
+    );
+    assertInjectedCallbackInvokesOnlyPublicBridge(
+      compiled, "provideChargerModel", "provideChargerModelBridge",
+    );
+
+    const helperApi = execFileSync(path.join(jdkBin, "javap.exe"), [
+      "-classpath", tempDir, "-public", "chilaseda.viewpointhalo.BatteryCharger3DModel",
+    ], { encoding: "utf8" });
+    assert.match(helperApi, /public static boolean skipSpriteBindingForChargerBridge\(zombie\.iso\.IsoObject\);/);
+    assert.match(helperApi, /public static viewpoint\.packs\.PackBind provideChargerModelBridge\(zombie\.iso\.IsoObject, viewpoint\.packs\.PackBind\);/);
+
+    const privateTarget = execFileSync(path.join(jdkBin, "javap.exe"), [
+      "-classpath", viewpointJar, "-p", "viewpoint.world.PackGather",
+    ], { encoding: "utf8" });
+    assert.match(privateTarget, /private static viewpoint\.packs\.PackBind bind\(zombie\.iso\.IsoObject, zombie\.iso\.sprite\.IsoSprite\);/);
+
+    const packagedDir = path.join(tempDir, "packaged-classes");
+    fs.mkdirSync(packagedDir);
+    execFileSync(path.join(jdkBin, "jar.exe"), [
+      "xf", javaJarPath, "chilaseda/viewpointhalo/BatteryCharger3DModel.class",
+    ], { cwd: packagedDir });
+    const packagedBytecode = execFileSync(path.join(jdkBin, "javap.exe"), [
+      "-classpath", packagedDir, "-p", "-c", "chilaseda.viewpointhalo.BatteryCharger3DModel",
+    ], { encoding: "utf8" });
+    assertInjectedBooleanCallbackDelegatesPublicly(
+      packagedBytecode, "skipSpriteBindingForCharger", "skipSpriteBindingForChargerBridge",
+    );
+    assertInjectedCallbackInvokesOnlyPublicBridge(
+      packagedBytecode, "provideChargerModel", "provideChargerModelBridge",
+    );
+
+    const externalCaller = path.join(tempDir, "external", "contract", "BridgeCaller.java");
+    fs.mkdirSync(path.dirname(externalCaller), { recursive: true });
+    fs.writeFileSync(externalCaller, String.raw`
+package contract;
+import chilaseda.viewpointhalo.BatteryCharger3DModel;
+import viewpoint.packs.PackBind;
+import zombie.iso.IsoObject;
+public final class BridgeCaller {
+    public static boolean canBind(IsoObject object) {
+        return BatteryCharger3DModel.skipSpriteBindingForChargerBridge(object);
+    }
+    public static PackBind bind(IsoObject object, PackBind fallback) {
+        return BatteryCharger3DModel.provideChargerModelBridge(object, fallback);
+    }
+}
+`, "utf8");
+    execFileSync(path.join(jdkBin, "javac.exe"), [
+      "-classpath", `${gameJar};${viewpointJar};${zombieBuddyJar}`,
+      "-d", tempDir, javaPath, externalCaller,
+    ]);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
 });
 
 test("Viewpoint keeps native charger actions and can recover a same-square charger target", () => {

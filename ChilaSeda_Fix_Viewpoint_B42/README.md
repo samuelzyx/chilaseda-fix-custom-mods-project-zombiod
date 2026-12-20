@@ -1,4 +1,14 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.266
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.268
+
+## Version 2.0.268
+
+- Replaces the RRAR Canada goose live meshes with the proven Embden goose meshes while retaining the Canada goose textures and original scale. The gander now uses its matching gander rig; goose and gosling keep their corresponding goose rigs. This fixes the head and feet missing from the live model in Viewpoint and Animal Info without changing RRAR Workshop files.
+- Emits at most three `[ChilaSeda_RRARCanadaGooseModelFix] result=applied` or fallback messages during shared-definition setup. Disable `TRACE_ENABLED` after Chila confirms the model is complete.
+
+## Version 2.0.267
+
+- Mirrors `ISContextMenu:isEmpty()` in the captured vanilla charger menu, so Viewpoint can traverse the charger's nested battery/action submenus without a nil-method crash. The focused Kahlua contract now exercises nested menus using Viewpoint's empty-submenu check.
+- Binds empty and battery-connected chargers at Viewpoint's object-aware `PackGather.bind` path, including objects with a null sprite that skip the old `ModelPacks.provided` gate. That target method is private; both copied callbacks delegate to public bridges, and the bytecode contract checks its private signature, bridge visibility and access from another package.
 
 ## Version 2.0.266
 
