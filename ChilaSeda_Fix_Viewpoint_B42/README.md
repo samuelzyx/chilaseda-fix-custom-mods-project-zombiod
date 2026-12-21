@@ -1,3 +1,25 @@
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.272
+
+## Version 2.0.272
+
+- While the local player is in Viewpoint in a vehicle with its engine running, clears Viewpoint's full far-world cache after every 208 tiles travelled (twice vanilla's 104-tile chunk-window width). The distance counter starts at ignition and stops at engine shutdown or when leaving Viewpoint. The bounded `[ChilaSeda_ViewpointDrivingFarWorldClear]` trace reports tracking, clear result, and fallback.
+
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.271
+
+## Version 2.0.271
+
+- Uses the registered tile atlas sprites when Viewpoint rebuilds a missing `ISBuildIsoEntity` preview. Build 42.23's temporary `LoadSingleTexture` sprites can leave Viewpoint's rendered preview with only the red floor mark. The focused contract now distinguishes and verifies the registered atlas sprites, and bounded `[ViewpointBuildB42.23] iso-entity-ghost` traces report which sprite source was used and whether ghosts were added.
+
+## Version 2.0.270
+
+- Rebuilds missing Build 42.23 `ISBuildIsoEntity` preview sprites from the entity face and merges them into Viewpoint's ghost list. This covers multi-tile structures such as the wooden Cheval de Frise when the preview capture contains only its green floor tile. The focused contract verifies both sprite cells and footprint coordinates.
+- Promotes the native `Pasar por encima` action at the shared `ViewpointInteract.finish` boundary, including the gardening menu path shown in `screenshot_20-12-2026_19-17-27.png`, where `Cavar surco con las manos` appeared above it. The local contract now reproduces that order directly.
+- Adds bounded `[ViewpointBuildB42.23] fallback=iso-entity-model-ghost` and `[ChilaSeda_ViewpointGardenFencePriority] menu result=prioritized path=ViewpointInteract.finish` markers for one runtime validation. Disable their trace settings after Chila confirms both paths.
+
+## Version 2.0.269
+
+- Routes the Viewpoint build preview through Build 42.23's split keyboard event. The old bridge subscribed to OnDoTileBuilding2, which the current game no longer fires; that left native construction ghosts uncaptured and validity stale. The joystick event remains on the vanilla callback. [ViewpointBuildB42.23] event-route=split-keyboard result=bound joypad=preserved confirms the path; the focused contract checks placement, valid/invalid tiles and construction ghost capture.
+
 # ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.268
 
 ## Version 2.0.268
