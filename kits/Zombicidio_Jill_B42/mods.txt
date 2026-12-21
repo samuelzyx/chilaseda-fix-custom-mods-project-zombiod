@@ -225,7 +225,6 @@ mods
     mod = ChilaSeda_TIYLReadOpensJournal_B42,
     mod = ChilaSeda_RetroDashboardChargeIndicator_B42,
     mod = ChilaSeda_Scamp13RVWindows_B42,
-    mod = ChilaSeda_Translations_ES_B42,
     mod = ChilaSeda_Fix_True_Weight_VanillaWeights_B42_3768669395,
     mod = ChilaSeda_Fix_EquippedFuel_B42,
     mod = ChilaSeda_Fix_SecondaryBackpackDrop_B42,
@@ -271,6 +270,7 @@ mods
     mod = MexicanMeleeAncientWepons,
     mod = ChilaSeda_MexicanMeleeAncientWepons_B42,
     mod = ChilaSeda_Fix_SantaHatGreen_Angle_B42,
+    mod = ChilaSeda_Translations_ES_B42,
     mod = ZeroWeightKeys_B42,
 }
 
