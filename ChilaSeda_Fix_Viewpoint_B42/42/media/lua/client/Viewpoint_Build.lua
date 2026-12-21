@@ -28,6 +28,8 @@ local activeCursor = nil
 local activeTargetZ = 0
 local fallbackGhostTraceCount = 0
 local FALLBACK_GHOST_TRACE_LIMIT = 4
+local isoEntityGhostTraceCount = 0
+local ISO_ENTITY_GHOST_TRACE_LIMIT = 8
 local shown = {}
 local wrapped = {}
 local TRACE_BUILD_EVENT = true
@@ -39,6 +41,12 @@ local missingPlacementItemTraceLimit = 4
 local constructionValidityTraceCount = 0
 local constructionValidityTraceLimit = 8
 local TRACE_CONSTRUCTION_VALIDITY = true
+
+local function traceIsoEntityGhost(message)
+    if not TRACE_BUILD_EVENT or isoEntityGhostTraceCount >= ISO_ENTITY_GHOST_TRACE_LIMIT then return end
+    isoEntityGhostTraceCount = isoEntityGhostTraceCount + 1
+    print("[ViewpointBuildB42.23] iso-entity-ghost " .. message)
+end
 
 
 local ghosts, items = {}, {}
@@ -185,10 +193,91 @@ local function addMoveableGhostFallback(cursor)
     return added > 0
 end
 
+local function addIsoEntityGhostFallback(cursor)
+    if not cursor or cursor.Type ~= "ISBuildIsoEntity" or type(cursor.getFace) ~= "function" then
+        return 0, "not-iso-entity-cursor"
+    end
+    local okFace, face = pcall(cursor.getFace, cursor)
+    if not okFace or not face then
+        traceIsoEntityGhost("result=fallback reason=entity-face-unavailable")
+        return 0, "entity-face-unavailable"
+    end
+    local okWidth, width = pcall(function() return face:getWidth() end)
+    local okHeight, height = pcall(function() return face:getHeight() end)
+    local okLayers, layers = pcall(function() return face:getzLayers() end)
+    if not okWidth or not okHeight or not okLayers
+            or type(width) ~= "number" or type(height) ~= "number" or type(layers) ~= "number" then
+        traceIsoEntityGhost("result=fallback reason=entity-face-size-unavailable")
+        return 0, "entity-face-size-unavailable"
+    end
+
+    local added = 0
+    local registeredSprites, cachedSprites, missingSprites, blockingOnly = 0, 0, 0, 0
+    local sprites = cursor.spriteCache or {}
+    local floorSprite = cursor.tileSprite
+    local red = cursor.canBeBuild == false
+    local r, g, b = red and 0.65 or 1, red and 0.2 or 1, red and 0.2 or 1
+    for zz = 0, layers - 1 do
+        for xx = 0, width - 1 do
+            for yy = 0, height - 1 do
+                local okInfo, tileInfo = pcall(function() return face:getTileInfo(xx, yy, zz) end)
+                if okInfo and tileInfo then
+                    local okName, spriteName = pcall(function() return tileInfo:getSpriteName() end)
+                    local okBlocking, blocking = pcall(function() return tileInfo:isBlocking() end)
+                    if (okName and spriteName) or (okBlocking and blocking == true) then
+                        local sprite = nil
+                        if okName and spriteName and type(getSprite) == "function" then
+                            local okSprite, value = pcall(getSprite, spriteName)
+                            if okSprite then sprite = value end
+                            if sprite then registeredSprites = registeredSprites + 1 end
+                        end
+                        if not sprite and okName and spriteName then
+                            sprite = sprites[spriteName]
+                            if sprite then cachedSprites = cachedSprites + 1 end
+                        end
+                        if not okName or not spriteName then
+                            if okBlocking and blocking == true then blockingOnly = blockingOnly + 1 end
+                            sprite = floorSprite
+                        elseif not sprite then
+                            missingSprites = missingSprites + 1
+                        end
+                        if sprite then
+                            local gx, gy, gz = shown.x + xx, shown.y + yy, activeTargetZ + zz
+                            local exists = false
+                            for _, ghost in ipairs(ghosts) do
+                                if ghost[1] == sprite and ghost[2] == gx and ghost[3] == gy and ghost[4] == gz then
+                                    exists = true
+                                    break
+                                end
+                            end
+                            if not exists then
+                                ghosts[#ghosts + 1] = { sprite, gx, gy, gz, 0, 0, r, g, b, 0.6 }
+                                added = added + 1
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    traceIsoEntityGhost("result=" .. (added > 0 and "added" or "already-captured-or-unresolved")
+        .. " face=" .. tostring(width) .. "x" .. tostring(height) .. "x" .. tostring(layers)
+        .. " valid=" .. tostring(cursor.canBeBuild == true) .. " registered=" .. tostring(registeredSprites)
+        .. " cached=" .. tostring(cachedSprites) .. " missing=" .. tostring(missingSprites)
+        .. " blocking-only=" .. tostring(blockingOnly) .. " added=" .. tostring(added))
+    return added, added > 0 and "face-sprites-added" or "face-sprites-already-captured"
+end
+
 
 
 function ViewpointBuild.done(cursor)
     addMoveableGhostFallback(cursor)
+    local entityGhosts, entityReason = addIsoEntityGhostFallback(cursor)
+    if entityGhosts > 0 and TRACE_BUILD_EVENT and buildTraceCount < buildTraceLimit then
+        buildTraceCount = buildTraceCount + 1
+        print("[ViewpointBuildB42.23] fallback=iso-entity-model-ghost tiles=" .. tostring(entityGhosts)
+            .. " result=added reason=" .. tostring(entityReason))
+    end
     driving, point = false, nil
     activeCursor = nil
     local sq = cursor.square
@@ -397,39 +486,30 @@ local function start()
     turnByKeyOnly("ISMoveableCursor")
     wrap("screenToIsoX", function(f) return function(...) if point then return point.x end return f(...) end end)
     wrap("screenToIsoY", function(f) return function(...) if point then return point.y end return f(...) end end)
-    local legacyEvent = Events.OnDoTileBuilding2
-    local legacyCreated = false
-    if not legacyEvent and LuaEventManager and type(LuaEventManager.AddEvent) == "function" then
-        local ok, result = pcall(LuaEventManager.AddEvent, "OnDoTileBuilding2")
-        if ok then
-            legacyEvent = Events.OnDoTileBuilding2 or result
-            legacyCreated = legacyEvent ~= nil
-        else
-            print("[ViewpointBuildB42.23] legacy-event-create failed=" .. tostring(result))
+    local keyboardEvent = Events.OnDoTileBuilding_Keyboard
+    if keyboardEvent and bindBuildEvent(keyboardEvent, DoTileBuilding, driveOnly) then
+        if TRACE_BUILD_EVENT then
+            print("[ViewpointBuildB42.23] event-route=split-keyboard result=bound joypad=preserved")
         end
-    end
-    if legacyEvent then
-        local splitEvents = Events.OnDoTileBuilding_Keyboard ~= nil or Events.OnDoTileBuilding_Joypad ~= nil
-        if splitEvents then
-            legacyEvent.Remove(DoTileBuilding)
-            legacyEvent.Remove(driveOnly)
-            legacyEvent.Add(driveOnly)
-            if TRACE_BUILD_EVENT then
-                print("[ViewpointBuildB42.23] event-route=legacy-bridge created=" .. tostring(legacyCreated)
-                    .. " split-handlers=preserved")
+    else
+        local legacyEvent = Events.OnDoTileBuilding2
+        local legacyCreated = false
+        if not legacyEvent and LuaEventManager and type(LuaEventManager.AddEvent) == "function" then
+            local ok, result = pcall(LuaEventManager.AddEvent, "OnDoTileBuilding2")
+            if ok then
+                legacyEvent = Events.OnDoTileBuilding2 or result
+                legacyCreated = legacyEvent ~= nil
+            else
+                print("[ViewpointBuildB42.23] legacy-event-create failed=" .. tostring(result))
             end
-        else
+        end
+        if legacyEvent then
             bindBuildEvent(legacyEvent, DoTileBuilding, driveOnly)
             if TRACE_BUILD_EVENT then
                 print("[ViewpointBuildB42.23] event-route=legacy created=" .. tostring(legacyCreated))
             end
-        end
-    else
-        local keyboardReady = Events.OnDoTileBuilding_Keyboard ~= nil
-        local joypadReady = Events.OnDoTileBuilding_Joypad ~= nil
-        if TRACE_BUILD_EVENT then
-            print("[ViewpointBuildB42.23] event-route=unavailable legacy=false keyboard="
-                .. tostring(keyboardReady) .. " joypad=" .. tostring(joypadReady))
+        elseif TRACE_BUILD_EVENT then
+            print("[ViewpointBuildB42.23] event-route=unavailable legacy=false keyboard=false")
         end
     end
     print("[Viewpoint] building in the view: the game's cursors driven by the crosshair"

@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -18,6 +19,36 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 const viewpointRoot = process.env.PZ_VIEWPOINT_ROOT
   ?? "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint";
 const viewpointJar = path.join(viewpointRoot, "42/media/java/client/Viewpoint.jar");
+const carrierRoot = path.resolve(modRoot, "../ChilaSeda_ViewpointJava_B42_23");
+const carrierJar = path.join(carrierRoot, "42/media/java/client/Viewpoint.jar");
+const carrierInfo = fs.readFileSync(path.join(carrierRoot, "42/mod.info"), "utf8");
+const workshopInfo = fs.readFileSync(path.join(viewpointRoot, "common/mod.info"), "utf8");
+
+test("local Viewpoint Java carrier mirrors the installed Workshop API", () => {
+  const workshopBytes = fs.readFileSync(viewpointJar);
+  const carrierBytes = fs.readFileSync(carrierJar);
+  const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex").toUpperCase();
+  assert.match(workshopInfo, /^modversion=0\.1\.7\.2$/m);
+  assert.match(carrierInfo, /^modversion=0\.1\.7\.2-local$/m);
+  assert.match(carrierInfo, /^loadModAfter=Viewpoint$/m);
+  assert.equal(sha256(carrierBytes), sha256(workshopBytes),
+    "the later-loading local carrier must not shadow Workshop classes with an older API");
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-carrier-api-"));
+  try {
+    const classPath = "viewpoint/InventoryLua.class";
+    execFileSync(path.join(jdkBin, "jar.exe"), ["xf", carrierJar, classPath], { cwd: tempDir });
+    const classFile = path.join(tempDir, classPath);
+    const signature = execFileSync(path.join(jdkBin, "javap.exe"), ["-p", classFile], {
+      encoding: "utf8",
+    });
+    assert.match(signature, /public static void catchUp\(zombie\.inventory\.ItemContainer\);/);
+  } finally {
+    assert.equal(path.dirname(tempDir), os.tmpdir(), "carrier class extraction stays in system temp");
+    assert.ok(path.basename(tempDir).startsWith("viewpoint-carrier-api-"));
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
 
 test("paused inventory injected trace helper is public in the selected mod bytecode", () => {
   assert.match(pausePatch, /public static void trace\(String message\)/);

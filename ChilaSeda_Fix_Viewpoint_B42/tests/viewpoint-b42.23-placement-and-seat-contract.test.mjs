@@ -41,13 +41,17 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
   assert.match(vanillaBuild, /Events\.OnDoTileBuilding_Keyboard\.Add\(DoTileBuilding\)/);
   assert.match(vanillaBuild, /Events\.OnDoTileBuilding_Joypad\.Add\(DoTileBuildingJoyPad\)/);
   assert.doesNotMatch(vanillaBuild, /Events\.OnDoTileBuilding2\.Add\(DoTileBuilding\)/);
-  assert.match(buildLua, /LuaEventManager\.AddEvent, "OnDoTileBuilding2"/);
-  assert.match(buildLua, /split-handlers=preserved/);
+  assert.match(buildLua, /Events\.OnDoTileBuilding_Keyboard/);
+  assert.match(buildLua, /event-route=split-keyboard result=bound joypad=preserved/);
   assert.match(buildLua, /cursor\.Type == "ISPlace3DItemCursor"/);
   assert.match(buildLua, /pcall\(cursor\.isValid, cursor, sq\)/);
   assert.match(buildLua, /type\(cursor\.items\) == "table" and cursor\.items\[1\] or nil/);
   assert.match(buildLua, /validation=skipped reason=placement-item-missing/);
   assert.match(buildLua, /addMoveableGhostFallback/);
+  assert.match(buildLua, /addIsoEntityGhostFallback/);
+  assert.match(buildLua, /getSprite, spriteName/);
+  assert.match(buildLua, /iso-entity-ghost/);
+  assert.match(buildLua, /cursor\.Type ~= "ISBuildIsoEntity"/);
   assert.match(buildLua, /moveablePlacementIndicatorActive/);
   assert.match(rotatePromptLua, /KeybindId\.ROTATE_BUILDING/);
   assert.match(rotatePromptLua, /IGUI_ChilaSeda_ViewpointRotatePlacement/);
@@ -57,7 +61,8 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     ["-classpath", viewpointJar + ";" + gameJar, "-c", "-p", "viewpoint.building.BuildDriver"],
     { encoding: "utf8" },
   );
-  assert.match(javap, /String OnDoTileBuilding2/);
+  assert.match(javap, /String ViewpointBuild\.place/);
+  assert.match(javap, /String ViewpointBuild\.done/);
 
   const fixture = [
     "local logs, startHandlers = {}, {}",
@@ -76,7 +81,7 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "renderIsoCircle = function() circleCalls = circleCalls + 1 end",
     "renderIsoLine = function() lineCalls = lineCalls + 1 end",
     "ISMoveableCursor = { mode = { [0] = \"place\" } }",
-    "DoTileBuilding = function() doBuildCalls = doBuildCalls + 1; renderIsoCircle(); renderIsoLine() end",
+    "DoTileBuilding = function(cursor, isRender) doBuildCalls = doBuildCalls + 1; renderIsoCircle(); renderIsoLine(); if isRender and cursor.Type == \"ISBuildingObject\" then IsoSprite.new():RenderGhostTile(10, 20, 0) end end",
     "DoTileBuildingJoyPad = function() end",
     "local keyboard = event({ DoTileBuilding })",
     "local joypad = event({ DoTileBuildingJoyPad })",
@@ -84,19 +89,17 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "    OnGameStart = { Add = function(callback) startHandlers[#startHandlers + 1] = callback end },",
     "    OnDoTileBuilding_Keyboard = keyboard,",
     "    OnDoTileBuilding_Joypad = joypad,",
+    "    OnDoTileBuilding2 = event(),",
     "}",
     "LuaEventManager = { AddEvent = function(name)",
     "    assert(name == \"OnDoTileBuilding2\")",
     "    Events.OnDoTileBuilding2 = event()",
     "    return Events.OnDoTileBuilding2",
     "end }",
-    "IsoSprite = { new = function()",
-    "    return setmetatable({}, { __index = {",
-    "        RenderGhostTile = function() end,",
-    "        RenderGhostTileRed = function() end,",
-    "        RenderGhostTileColor = function() end,",
-    "    } })",
-    "end }",
+    "local spriteMethods = { RenderGhostTile = function() end, RenderGhostTileRed = function() end, RenderGhostTileColor = function() end }",
+    "IsoSprite = { new = function() return setmetatable({}, { __index = spriteMethods }) end }",
+    "local registeredEntitySprites = {}",
+    "getSprite = function(name) return registeredEntitySprites[name] end",
     "screenToIsoX = function() return -1 end",
     "screenToIsoY = function() return -1 end",
     "Viewpoint = { Loot = { viewOn = function() return true end } }",
@@ -106,14 +109,14 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
   const checks = [
     "assert(#startHandlers == 1)",
     "startHandlers[1]()",
-    "assert(#Events.OnDoTileBuilding2.callbacks == 1, \"legacy bridge is registered\")",
-    "assert(keyboard.callbacks[1] == DoTileBuilding, \"isometric keyboard handler stays intact\")",
+    "assert(#Events.OnDoTileBuilding2.callbacks == 0, \"legacy event is not used while the split keyboard event exists\")",
+    "assert(#keyboard.callbacks == 1 and keyboard.callbacks[1] ~= DoTileBuilding, \"B42.23 keyboard handler is routed through Viewpoint\")",
     "assert(joypad.callbacks[1] == DoTileBuildingJoyPad, \"isometric joypad handler stays intact\")",
-    "assert(logs[1]:find(\"event-route=legacy-bridge created=true split-handlers=preserved\", 1, true))",
+    "assert(logs[1]:find(\"event-route=split-keyboard result=bound joypad=preserved\", 1, true))",
     "local square = { getX = function() return 10 end, getY = function() return 20 end }",
     "testActiveCursor = { Type = \"ISPlace3DItemCursor\", player = 0, square = square, items = { {} }, isValid = function() return true end }",
     "ViewpointBuild.place(testActiveCursor, 10, 20, 0, 10.25, 20.75)",
-    "DoTileBuilding(testActiveCursor, true, 10, 20, 0, square)",
+    "keyboard.callbacks[1](testActiveCursor, true, 10, 20, 0, square)",
     "assert(doBuildCalls == 1, \"Viewpoint event renders the native placement cursor calls=\" .. tostring(doBuildCalls) .. \" logs=\" .. table.concat(logs, \"|\"))",
     "assert(ViewpointBuild.done(testActiveCursor).valid == true, \"item validity comes from isValid\")",
     "testActiveCursor.isValid = function() return false end",
@@ -131,7 +134,7 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "local moveableCursor = { Type = \"ISMoveableCursor\", player = 0, objectSprite = bagSprite, currentMoveProps = { sprite = bagSprite }, origMoveProps = { sprite = bagSprite }, colorMod = { r = 1, g = 1, b = 1 }, yOffset = 0 }",
     "testActiveCursor = moveableCursor",
     "ViewpointBuild.place(moveableCursor, 30, 40, 0, 30.5, 40.5)",
-    "DoTileBuilding(moveableCursor, true, 30, 40, 0, square)",
+    "keyboard.callbacks[1](moveableCursor, true, 30, 40, 0, square)",
     "local bagPreview = ViewpointBuild.done(moveableCursor)",
     "assert(circleCalls == 1 and lineCalls == 1, \"moveable placement keeps the vanilla orientation ring and arrow visible in Viewpoint\")",
     "assert(#bagPreview.ghosts == 2, \"a two-tile moveable gets a sprite-grid ghost fallback when capture is empty\")",
@@ -139,8 +142,32 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "local missingItemTrace = false",
     "for _, message in ipairs(logs) do if message:find(\"validation=skipped reason=placement-item-missing\", 1, true) then missingItemTrace = true end end",
     "assert(missingItemTrace, \"missing-item fallback is traced\")",
-    "testActiveCursor.Type, testActiveCursor.canBeBuild = \"ISBuildingObject\", true",
-    "assert(ViewpointBuild.done(testActiveCursor).valid == true, \"construction still uses canBeBuild\")",
+    "local buildingCursor = { Type = \"ISBuildingObject\", player = 0, north = false, haveMaterial = function() return true end, isValid = function(_, target) return target == square end }",
+    "testActiveCursor = buildingCursor",
+    "ViewpointBuild.place(buildingCursor, 10, 20, 0, 10.25, 20.75)",
+    "keyboard.callbacks[1](buildingCursor, false, 10, 20, 0, square)",
+    "keyboard.callbacks[1](buildingCursor, true, 10, 20, 0, square)",
+    "local constructionPreview = ViewpointBuild.done(buildingCursor)",
+    "assert(constructionPreview.valid == true, \"construction uses the pointed square validity\")",
+    "assert(#constructionPreview.ghosts == 1, \"B42.23 keyboard event reaches native construction ghost rendering\")",
+    "local entitySpriteA, entitySpriteB, cachedEntitySpriteA, cachedEntitySpriteB = {}, {}, {}, {}",
+    "registeredEntitySprites.defenses_01_1, registeredEntitySprites.defenses_01_2 = entitySpriteA, entitySpriteB",
+    "local entityTiles = {",
+    "  { getSpriteName = function() return \"defenses_01_1\" end, isBlocking = function() return false end },",
+    "  { getSpriteName = function() return \"defenses_01_2\" end, isBlocking = function() return false end },",
+    "}",
+    "local entityFace = { getWidth = function() return 2 end, getHeight = function() return 1 end, getzLayers = function() return 1 end, getTileInfo = function(_, x) return entityTiles[x + 1] end }",
+    "local entityCursor = { Type = \"ISBuildIsoEntity\", player = 0, canBeBuild = true, tileSprite = {}, spriteCache = { defenses_01_1 = cachedEntitySpriteA, defenses_01_2 = cachedEntitySpriteB }, getFace = function() return entityFace end }",
+    "testActiveCursor = entityCursor",
+    "ViewpointBuild.place(entityCursor, 50, 60, 0, 50.5, 60.5)",
+    "keyboard.callbacks[1](entityCursor, true, 50, 60, 0, square)",
+    "local entityPreview = ViewpointBuild.done(entityCursor)",
+    "assert(#entityPreview.ghosts == 2, \"ISBuildIsoEntity reconstructs every missing sprite ghost from the entity face\")",
+    "assert(entityPreview.ghosts[1][1] == entitySpriteA and entityPreview.ghosts[2][1] == entitySpriteB, \"Viewpoint ghost uses registered atlas sprites instead of ISBuildIsoEntity's temporary LoadSingleTexture sprites\")",
+    "assert(entityPreview.ghosts[1][2] == 50 and entityPreview.ghosts[2][2] == 51, \"entity preview keeps its complete two-tile footprint\")",
+    "local atlasTrace = false",
+    "for _, message in ipairs(logs) do if message:find(\"iso-entity-ghost result=added\", 1, true) and message:find(\"registered=2\", 1, true) then atlasTrace = true end end",
+    "assert(atlasTrace, \"registered atlas sprite fallback is traced\")",
   ].join("\n");
   const stagedChecks = checks.split("\n").map((line, index) =>
     "__contractStage = " + (index + 1) + "; " + line).join("\n");

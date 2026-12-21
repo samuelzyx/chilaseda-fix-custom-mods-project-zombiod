@@ -128,6 +128,42 @@ local function harvestGroundWithNativeClimbFirst(originalHarvest, player, square
 	return result
 end
 
+local function promoteNativeClimb(list)
+	local climb = ISWorldObjectContextMenu
+		and ISWorldObjectContextMenu.onClimbOverFence or nil
+	if type(climb) ~= "function" or type(list) ~= "table" then return false, nil end
+	for index, action in ipairs(list) do
+		if action and action.fn == climb then
+			action.first = true
+			action.chilaSedaFencePrimary = true
+			if index > 1 then
+				table.remove(list, index)
+				table.insert(list, 1, action)
+			end
+		return true, index
+		end
+	end
+	return false, nil
+end
+
+local function installViewpointFinishPriority()
+	if not (ViewpointInteract and type(ViewpointInteract.finish) == "function") then
+		return false, "ViewpointInteract-finish-unavailable"
+	end
+	if ViewpointInteract.chilaSedaFencePriorityWrapped then return true, "already-installed" end
+	local originalFinish = ViewpointInteract.finish
+	ViewpointInteract.finish = function(list, ...)
+		local promoted, previousIndex = promoteNativeClimb(list)
+		if promoted then
+			trace("menu result=prioritized path=ViewpointInteract.finish action=Pasar-por-encima previous-index="
+				.. tostring(previousIndex) .. " final-index=1", "global-finish-priority")
+		end
+		return originalFinish(list, ...)
+	end
+	ViewpointInteract.chilaSedaFencePriorityWrapped = true
+	return true, "installed"
+end
+
 local function addVanillaFenceRightClick(playerNum, context, worldobjects, test)
 	if test or type(context) ~= "table" or type(context.addOptionOnTop) ~= "function"
 		or type(ISWorldObjectContextMenu) ~= "table"
@@ -184,6 +220,8 @@ end
 
 local function install()
 	installVanillaFenceRightClick()
+	local finishInstalled, finishReason = installViewpointFinishPriority()
+	if not finishInstalled then fallback("ViewpointInteract-finish:" .. tostring(finishReason)) end
 	if not (ViewpointGround and type(ViewpointGround.harvest) == "function"
 		and ViewpointInteract and type(ViewpointInteract.finish) == "function") then
 		fallback("Viewpoint-ground-api-unavailable")

@@ -21,6 +21,7 @@ test("Viewpoint puts the reticle-picked fence action first when fence and ground
   assert.match(modInfo, /^loadModAfter=.*Viewpoint/m);
   assert.ok(lua.includes('picked=" .. tostring(targetKind)'));
   assert.match(lua, /climb=first/);
+  assert.match(lua, /path=ViewpointInteract\.finish action=Pasar-por-encima/);
   assert.match(lua, /MAX_TRACE_LINES, traceLines = 24, 0/);
   assert.ok(fs.existsSync(gameJar));
   assert.ok(fs.existsSync(viewpointJar));
@@ -142,6 +143,10 @@ test("Viewpoint puts the reticle-picked fence action first when fence and ground
       "local fallback = ViewpointGround.harvest(player, square)",
       "assert(#fallback.labels == 2 and fallback.labels[1] == \"Cavar surco con las manos\",",
       "  \"another square must not inject fence actions\")",
+      "local directList = { { name = \"Cavar surco con las manos\", first = true }, { name = \"Pasar por encima\", fn = ISWorldObjectContextMenu.onClimbOverFence } }",
+      "local directResult = ViewpointInteract.finish(directList, \"JARDINERIA\", 2, \"ground-icon\")",
+      "assert(directResult.labels[1] == \"Pasar por encima\" and directResult.labels[2] == \"Cavar surco con las manos\",",
+      "  \"the generic Viewpoint finish path must promote fence traversal even when the gardening wrapper does not run\")",
       "assert(table.concat(logs, \"\\n\"):find(\"menu result=prioritized target=hoppable%-fence picked=HOPPABLE climb=first\"),",
       "  \"selected fence and primary climb action must have a trace marker\")",
       "assert(#logs <= 24, \"trace must remain bounded\")",
