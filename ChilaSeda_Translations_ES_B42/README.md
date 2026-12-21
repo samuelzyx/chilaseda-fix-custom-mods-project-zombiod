@@ -1,4 +1,8 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.20
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.21
+
+## Cambios en 1.5.21 (local; validacion Jill pendiente)
+
+- Completa las etiquetas y descripciones del Sandbox de Mexican Ancient Armory: probabilidad de aparicion de los ocho tipos de guerrero y la seccion Zombis prehispanicos.
 
 ## Cambios en 1.5.20 (local; validacion Jill pendiente)
 
