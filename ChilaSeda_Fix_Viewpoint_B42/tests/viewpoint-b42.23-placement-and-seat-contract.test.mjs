@@ -50,6 +50,8 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
   assert.match(buildLua, /addMoveableGhostFallback/);
   assert.match(buildLua, /addIsoEntityGhostFallback/);
   assert.match(buildLua, /getSprite, spriteName/);
+  assert.match(buildLua, /getTextureForCurrentFrame/);
+  assert.match(buildLua, /drawable-check=Viewpoint-BuildGhosts/);
   assert.match(buildLua, /iso-entity-ghost/);
   assert.match(buildLua, /cursor\.Type ~= "ISBuildIsoEntity"/);
   assert.match(buildLua, /moveablePlacementIndicatorActive/);
@@ -63,6 +65,13 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
   );
   assert.match(javap, /String ViewpointBuild\.place/);
   assert.match(javap, /String ViewpointBuild\.done/);
+  const buildGhostsJavap = execFileSync(
+    path.join(jdkBin, "javap.exe"),
+    ["-classpath", viewpointJar + ";" + gameJar, "-c", "-p", "viewpoint.building.BuildGhosts"],
+    { encoding: "utf8" },
+  );
+  assert.match(buildGhostsJavap, /getTextureForCurrentFrame/);
+  assert.match(buildGhostsJavap, /ifnull/);
 
   const fixture = [
     "local logs, startHandlers = {}, {}",
@@ -99,6 +108,7 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "local spriteMethods = { RenderGhostTile = function() end, RenderGhostTileRed = function() end, RenderGhostTileColor = function() end }",
     "IsoSprite = { new = function() return setmetatable({}, { __index = spriteMethods }) end }",
     "local registeredEntitySprites = {}",
+    "IsoDirections = { N = {} }",
     "getSprite = function(name) return registeredEntitySprites[name] end",
     "screenToIsoX = function() return -1 end",
     "screenToIsoY = function() return -1 end",
@@ -150,7 +160,9 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "local constructionPreview = ViewpointBuild.done(buildingCursor)",
     "assert(constructionPreview.valid == true, \"construction uses the pointed square validity\")",
     "assert(#constructionPreview.ghosts == 1, \"B42.23 keyboard event reaches native construction ghost rendering\")",
-    "local entitySpriteA, entitySpriteB, cachedEntitySpriteA, cachedEntitySpriteB = {}, {}, {}, {}",
+    "local function drawableSprite(name) return { getName = function() return name end, getTextureForCurrentFrame = function() return { getName = function() return name .. '.png' end } end } end",
+    "local entitySpriteA, entitySpriteB = drawableSprite(\"defenses_01_1\"), drawableSprite(\"defenses_01_2\")",
+    "local cachedEntitySpriteA, cachedEntitySpriteB = drawableSprite(\"temporary-1\"), drawableSprite(\"temporary-2\")",
     "registeredEntitySprites.defenses_01_1, registeredEntitySprites.defenses_01_2 = entitySpriteA, entitySpriteB",
     "local entityTiles = {",
     "  { getSpriteName = function() return \"defenses_01_1\" end, isBlocking = function() return false end },",
@@ -165,9 +177,16 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "assert(#entityPreview.ghosts == 2, \"ISBuildIsoEntity reconstructs every missing sprite ghost from the entity face\")",
     "assert(entityPreview.ghosts[1][1] == entitySpriteA and entityPreview.ghosts[2][1] == entitySpriteB, \"Viewpoint ghost uses registered atlas sprites instead of ISBuildIsoEntity's temporary LoadSingleTexture sprites\")",
     "assert(entityPreview.ghosts[1][2] == 50 and entityPreview.ghosts[2][2] == 51, \"entity preview keeps its complete two-tile footprint\")",
+    "assert(entityPreview.ghosts[1][1]:getTextureForCurrentFrame(IsoDirections.N):getName() ~= nil, \"each emitted ghost has a texture accepted by Viewpoint BuildGhosts.draw\")",
     "local atlasTrace = false",
     "for _, message in ipairs(logs) do if message:find(\"iso-entity-ghost result=added\", 1, true) and message:find(\"registered=2\", 1, true) then atlasTrace = true end end",
     "assert(atlasTrace, \"registered atlas sprite fallback is traced\")",
+    "local textureFallbackSprite = drawableSprite(\"temporary-textured\")",
+    "registeredEntitySprites.defenses_01_1 = { getName = function() return \"defenses_01_1\" end, getTextureForCurrentFrame = function() return nil end }",
+    "entityCursor.spriteCache.defenses_01_1 = textureFallbackSprite",
+    "ViewpointBuild.place(entityCursor, 52, 60, 0, 52.5, 60.5)",
+    "local textureFallbackPreview = ViewpointBuild.done(entityCursor)",
+    "assert(textureFallbackPreview.ghosts[1][1] == textureFallbackSprite, \"an untextured atlas sprite falls back to the vanilla cached sprite that Viewpoint can render\")",
   ].join("\n");
   const stagedChecks = checks.split("\n").map((line, index) =>
     "__contractStage = " + (index + 1) + "; " + line).join("\n");

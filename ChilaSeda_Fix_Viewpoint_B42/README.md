@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.274
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.275
+
+## Version 2.0.275
+
+- Fixes the Cheval de Frise preview fallback at the actual Viewpoint draw boundary. The previous fallback preferred a registered atlas sprite even when `BuildGhosts.draw` could not resolve a named texture from it, causing the renderer to skip the model. The fallback now verifies texture availability using the same API as Viewpoint and uses the vanilla cached sprite when needed. The focused contract checks the packaged renderer bytecode and both drawable and non-drawable atlas cases.
 
 ## Version 2.0.274
 

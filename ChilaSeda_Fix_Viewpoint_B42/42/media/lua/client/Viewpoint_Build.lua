@@ -217,6 +217,15 @@ local function addIsoEntityGhostFallback(cursor)
     local floorSprite = cursor.tileSprite
     local red = cursor.canBeBuild == false
     local r, g, b = red and 0.65 or 1, red and 0.2 or 1, red and 0.2 or 1
+    local function canViewpointDraw(sprite)
+        if not sprite or type(sprite.getTextureForCurrentFrame) ~= "function" or not IsoDirections then
+            return false
+        end
+        local okTexture, texture = pcall(sprite.getTextureForCurrentFrame, sprite, IsoDirections.N)
+        if not okTexture or not texture or type(texture.getName) ~= "function" then return false end
+        local okName, textureName = pcall(texture.getName, texture)
+        return okName and textureName ~= nil
+    end
     for zz = 0, layers - 1 do
         for xx = 0, width - 1 do
             for yy = 0, height - 1 do
@@ -228,12 +237,17 @@ local function addIsoEntityGhostFallback(cursor)
                         local sprite = nil
                         if okName and spriteName and type(getSprite) == "function" then
                             local okSprite, value = pcall(getSprite, spriteName)
-                            if okSprite then sprite = value end
-                            if sprite then registeredSprites = registeredSprites + 1 end
+                            if okSprite and canViewpointDraw(value) then
+                                sprite = value
+                                registeredSprites = registeredSprites + 1
+                            end
                         end
                         if not sprite and okName and spriteName then
-                            sprite = sprites[spriteName]
-                            if sprite then cachedSprites = cachedSprites + 1 end
+                            local cached = sprites[spriteName]
+                            if canViewpointDraw(cached) then
+                                sprite = cached
+                                cachedSprites = cachedSprites + 1
+                            end
                         end
                         if not okName or not spriteName then
                             if okBlocking and blocking == true then blockingOnly = blockingOnly + 1 end
@@ -264,7 +278,8 @@ local function addIsoEntityGhostFallback(cursor)
         .. " face=" .. tostring(width) .. "x" .. tostring(height) .. "x" .. tostring(layers)
         .. " valid=" .. tostring(cursor.canBeBuild == true) .. " registered=" .. tostring(registeredSprites)
         .. " cached=" .. tostring(cachedSprites) .. " missing=" .. tostring(missingSprites)
-        .. " blocking-only=" .. tostring(blockingOnly) .. " added=" .. tostring(added))
+        .. " blocking-only=" .. tostring(blockingOnly) .. " added=" .. tostring(added)
+        .. " drawable-check=Viewpoint-BuildGhosts")
     return added, added > 0 and "face-sprites-added" or "face-sprites-already-captured"
 end
 
