@@ -1315,6 +1315,14 @@ Version 2.0.245 refreshes the projected native forage pickup prompt every 100 ms
 
 Version 2.0.244 keeps a bounded OnTick check until AllowMiniMap is enabled and the saved MiniMap.StartVisible preference requests the square minimap. It initializes the missing player UI once and leaves an existing hidden minimap alone. Marker: [ChilaSeda_ViewpointMinimapVisibility].
 
+## Companion Dogs menus in Viewpoint
+
+Version 2.0.276 dispatches the game's `OnClickedAnimalForContext` event after Viewpoint builds a context menu for a targeted Companion Dogs dog. This lets Companion Dogs and vanilla animal handlers add their normal options to the floating Viewpoint menu. The bridge ignores non-dog targets, deduplicates the target list, preserves Viewpoint's original build results, and records at most 16 diagnostic lines under `[ChilaSeda_ViewpointCompanionDogs]`. Disable `ChilaSedaViewpointCompanionDogsTraceEnabled` after runtime confirmation.
+
+## Toggle UI with a nearby Companion Dog
+
+Version 2.0.277 gives the configured Toggle UI key priority over the animal radial shortcut when a Companion Dogs animal is the nearby interaction target and no vehicle is available. It suppresses the radial menu on key start, toggles the HUD on key release, and keeps vanilla handling for other animals and vehicles. Runtime markers: `[ChilaSeda_ViewpointCompanionDogHudToggle]`; disable `ChilaSedaViewpointCompanionDogHudToggleTraceEnabled` after confirmation.
+
 ## 2.0.247 - Separate fridge and freezer power
 
 On appliances with both `fridge` and `freezer` containers, the context menu exposes independent plug/unplug actions. Their power states are saved in the appliance ModData and transmitted with `transmitModData`; other appliances retain the vanilla action. The Java diagnostic logs each compartment power state once, bounded to 24 unique states. Marker: `[ChilaSeda_ViewpointFridgePower]`.
