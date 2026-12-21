@@ -27,6 +27,7 @@ local nativeWorldPinTraceCount = 0
 local tracedNativeWorldPinIds = {}
 local tracedNoRatWorldPin = false
 local pickupPrompt
+local disabledPickupTraceWritten = false
 
 local function warnOnce(message)
     if warned then return end
@@ -555,7 +556,12 @@ local function pickupAimedFind()
     queueNativePickup(selected)
 end
 
+local function pickupShortcutEnabled()
+    return ChilaSedaViewpointNativeForagePickupEnabled ~= false
+end
+
 local function pickupKeyName()
+    if not pickupShortcutEnabled() then return nil end
     local key = ChilaSedaViewpointNativeForagePickupKey
     if type(key) ~= "number" or key <= 0 then return nil end
     if type(ChilaSedaViewpointFormatNativeActionKey) == "function" then
@@ -688,6 +694,13 @@ end
 local function onKeyStartPressed(key)
     local pickupKey = ChilaSedaViewpointNativeForagePickupKey
     if type(pickupKey) ~= "number" or pickupKey <= 0 or key ~= pickupKey then return end
+    if not pickupShortcutEnabled() then
+        if not disabledPickupTraceWritten then
+            disabledPickupTraceWritten = true
+            tracePickupInput("result=disabled fallback=passthrough")
+        end
+        return
+    end
     local modifierMatches = configuredModifierIsDown()
     local keyLabel = pickupKeyName()
     if not modifierMatches then

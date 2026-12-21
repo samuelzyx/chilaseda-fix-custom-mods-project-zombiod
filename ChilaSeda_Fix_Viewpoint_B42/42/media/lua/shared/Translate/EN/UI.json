@@ -9,5 +9,7 @@
   "UI_ChilaSeda_ViewpointFillAllShort": "All (%1)",
   "UI_ChilaSeda_ViewpointPlantWaterContaminated": "Water: Contaminated.",
   "UI_ChilaSeda_ViewpointPlantWaterClean": "Water: Clean.",
-  "UI_ChilaSeda_ViewpointPlantWaterUnknown": "Water available."
+  "UI_ChilaSeda_ViewpointPlantWaterUnknown": "Water available.",
+  "UI_ChilaSeda_ViewpointFix_ForagePickupEnabled": "Pick up pointed search finds with shortcut",
+  "UI_ChilaSeda_ViewpointFix_ForagePickupEnabledTooltip": "Enable Alt+G to pick up the pointed find. When disabled, the shortcut passes through to Viewpoint without picking it up."
 }

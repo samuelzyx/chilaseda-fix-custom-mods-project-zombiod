@@ -8,6 +8,7 @@ local FEATHER_OPTION_ID = "searchFogFeather"
 -- A new option ID intentionally ignores the old default-on preference, which
 -- enabled a full-screen depth reconstruction on every search-fog frame.
 local PACK_LAYER_OPTION_ID = "searchFogDepthLayerV2"
+local PICKUP_ENABLED_OPTION_ID = "nativeForagePickupEnabled"
 local PICKUP_KEY_OPTION_ID = "nativeForagePickupKey"
 local ACTION_MODIFIER_OPTION_ID = "nativeActionModifier"
 local CALIBRATION_KEY_OPTION_ID = "nativeForageCalibrationKey"
@@ -28,6 +29,7 @@ local styleOption
 local strengthOption
 local featherOption
 local packLayerOption
+local pickupEnabledOption
 local pickupKeyOption
 local actionModifierOption
 local calibrationKeyOption
@@ -45,6 +47,7 @@ ChilaSedaViewpointNativeFogEnabled = true
 ChilaSedaViewpointNativeFogStyle = 0
 ChilaSedaViewpointNativeFogFeather = DEFAULT_FEATHER
 ChilaSedaViewpointShaderPackFogEnabled = false
+ChilaSedaViewpointNativeForagePickupEnabled = true
 ChilaSedaViewpointNativeForagePickupKey = Keyboard and Keyboard.KEY_G or 34
 ChilaSedaViewpointNativeActionModifier = "ALT"
 ChilaSedaViewpointNativeForageCalibrationKey = Keyboard and Keyboard.KEY_F6 or 64
@@ -171,6 +174,11 @@ local function applyOptions()
     end
     local packLayer = optionValue(packLayerOption, false)
     if type(packLayer) == "boolean" then ChilaSedaViewpointShaderPackFogEnabled = packLayer end
+    local pickupEnabled = optionValue(pickupEnabledOption,
+        ChilaSedaViewpointNativeForagePickupEnabled)
+    if type(pickupEnabled) == "boolean" then
+        ChilaSedaViewpointNativeForagePickupEnabled = pickupEnabled
+    end
     local bridge = ChilaSedaViewpointFogJ
     if bridge and type(bridge.setShaderPackFogEnabled) == "function" then
         pcall(bridge.setShaderPackFogEnabled, ChilaSedaViewpointShaderPackFogEnabled)
@@ -301,6 +309,14 @@ local function installOptions()
     if type(page.addTitle) == "function" then
         pcall(page.addTitle, page,
             translated("UI_ChilaSeda_ViewpointFix_ForagePickupTitle", "Hallazgos con pin de rebusqueda"))
+    end
+    if type(page.addTickBox) == "function" then
+        local added, option = pcall(page.addTickBox, page, PICKUP_ENABLED_OPTION_ID,
+            translated("UI_ChilaSeda_ViewpointFix_ForagePickupEnabled",
+                "Recoger hallazgos apuntados con atajo"), true,
+            translated("UI_ChilaSeda_ViewpointFix_ForagePickupEnabledTooltip",
+                "Activa el atajo Alt+G para recoger el hallazgo apuntado. Desactivado, el atajo pasa a Viewpoint sin recoger el hallazgo."))
+        if added then pickupEnabledOption = option end
     end
     if type(page.addComboBox) == "function" then
         local added, option = pcall(page.addComboBox, page, ACTION_MODIFIER_OPTION_ID,

@@ -11,6 +11,14 @@ const pickupPath = path.join(
   "42/media/lua/client/zzz_ChilaSeda_ViewpointNativeForagePickup.lua",
 );
 const pickup = fs.readFileSync(pickupPath, "utf8");
+const optionsPath = path.join(
+  modRoot,
+  "42/media/lua/client/zzz_ChilaSeda_ViewpointNativeFogOptions.lua",
+);
+const options = fs.readFileSync(optionsPath, "utf8");
+const translationPaths = ["EN", "ES", "ES_MX"].map((locale) =>
+  path.join(modRoot, `42/media/lua/shared/Translate/${locale}/UI.json`),
+);
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const vanillaForageIcon = fs.readFileSync(
   "J:/SteamLibrary/steamapps/common/ProjectZomboid/media/lua/client/Foraging/ISForageIcon.lua",
@@ -37,6 +45,14 @@ test("Alt+G uses vanilla walkAdj for close and farther forage pins", () => {
   assert.match(pickup, /MAX_PICKUP_TRACE_LINES = 128/);
   assert.match(pickup, /MAX_PICKUP_INPUT_TRACE_LINES = 64/);
   assert.match(pickup, /result=modifier-rejected keyCode=/);
+  assert.match(pickup, /local function pickupShortcutEnabled\(\)[\s\S]*?~= false/);
+  assert.match(pickup, /result=disabled fallback=passthrough/);
+  assert.match(pickup, /if not pickupShortcutEnabled\(\) then return nil end/);
+  assert.match(options, /local PICKUP_ENABLED_OPTION_ID = "nativeForagePickupEnabled"/);
+  assert.match(options, /ChilaSedaViewpointNativeForagePickupEnabled = true/);
+  assert.match(options, /page\.addTickBox, page, PICKUP_ENABLED_OPTION_ID[\s\S]*?true/);
+  assert.match(options, /ChilaSedaViewpointNativeForagePickupEnabled = pickupEnabled/);
+  assert.match(options, /pickupEnabledOption = option/);
   assert.match(pickup, /rejectedProjection=/);
   assert.match(pickup, /rejectedScreenError=/);
   assert.match(modInfo, /modversion=\d+\.\d+\.\d+/);
@@ -56,7 +72,7 @@ local function makeEvent()
     event.Add = function(callback) event.callbacks[#event.callbacks + 1] = callback end
     return event
 end
-Events = { OnKeyStartPressed = makeEvent(), OnGameStart = makeEvent() }
+Events = { OnKeyStartPressed = makeEvent(), OnGameStart = makeEvent(), OnGameBoot = makeEvent() }
 ISUIElement = {}
 function ISUIElement:derive(name)
     local class = { Type = name }
@@ -71,7 +87,41 @@ function ISUIElement:initialise() end
 function ISUIElement:addToUIManager() end
 function ISUIElement:removeFromUIManager() end
 function ISUIElement:backMost() end
-local calls = { doubleClick = 0, walkAdj = 0, queued = {}, actionData = nil }
+local calls = { doubleClick = 0, walkAdj = 0, queued = {}, actionData = nil, eaten = 0 }
+local pages = {}
+local function makeOption(value)
+    return {
+        value = value,
+        getValue = function(self) return self.value end,
+        addItem = function() end,
+    }
+end
+local function storeOption(page, id, value)
+    local option = makeOption(value)
+    page.options[id] = option
+    return option
+end
+PZAPI = { ModOptions = { create = function(_, id)
+    local page = { options = {} }
+    page.addTitle = function() end
+    page.addSeparator = function() end
+    page.addTickBox = function(self, optionId, _, defaultValue)
+        return storeOption(self, optionId, defaultValue)
+    end
+    page.addComboBox = function(self, optionId)
+        return storeOption(self, optionId, nil)
+    end
+    page.addSlider = function(self, optionId, _, _, _, _, defaultValue)
+        return storeOption(self, optionId, defaultValue)
+    end
+    page.addKeyBind = function(self, optionId, _, defaultValue)
+        return storeOption(self, optionId, defaultValue)
+    end
+    pages[id] = page
+    return page
+end } }
+getTextOrNull = function() return nil end
+getText = function(key) return key end
 local liveQueue = { queue = {} }
 local item = {
     getFullType = function() return "Base.Twig" end,
@@ -96,10 +146,10 @@ getPlayerInventory = function() return { inventory = container } end
 isGamePaused = function() return false end
 isCtrlKeyDown = function() return true end
 getTexture = function(name) return name end
-ChilaSedaViewpointNativeForagePickupKey = 71
-local modifierMatches = true
-ChilaSedaViewpointNativeActionModifierMatches = function() return modifierMatches end
-GameKeyboard = { eatKeyPress = function() end }
+ChilaSedaViewpointNativeForagePickupKey = 34
+TestModifierMatches = true
+ChilaSedaViewpointNativeActionModifierMatches = function() return TestModifierMatches end
+GameKeyboard = { eatKeyPress = function() calls.eaten = calls.eaten + 1 end }
 ViewpointForage = { found = function()
     return { "vanilla-forage-pin", 10, 20, 0, "vanilla-texture", false, false, true, false }
 end }
@@ -195,8 +245,17 @@ ISForageAction = {
 instanceof = function(value, typeName) return value == item and typeName == "Food" end
 require = function() return {} end
 UIFont = { Small = "small" }
+Keyboard = { KEY_G = 34, KEY_F6 = 64, KEY_LMENU = 56, isKeyDown = function(key) return key == 56 end }
 `;
     const assertions = String.raw`
+assert(#Events.OnGameBoot.callbacks == 1, "Viewpoint Mod Options should register at game boot")
+Events.OnGameBoot.callbacks[1]()
+ChilaSedaViewpointNativeActionModifierMatches = function() return TestModifierMatches end
+local optionsPage = pages["ChilaSeda_Fix_Viewpoint_B42"]
+assert(optionsPage ~= nil, "the Viewpoint options page should be created")
+local pickupEnabledOption = optionsPage.options.nativeForagePickupEnabled
+assert(pickupEnabledOption and pickupEnabledOption.value == true,
+    "Alt+G pickup should remain enabled by default for existing players")
 assert(ViewpointForage.chilaSedaRatDroppingsPinsWrapped == true,
     "the local patch should wrap Viewpoint's native pin provider")
 local nativePins = ViewpointForage.found(player, 8)
@@ -216,12 +275,12 @@ for index = 1, #nativePins, 9 do
 end
 local keyHandler = Events.OnKeyStartPressed.callbacks[1]
 assert(type(keyHandler) == "function", "Alt+G key handler should register")
-keyHandler(71)
+keyHandler(34)
 local sawAcceptedInput = false
 for _, line in ipairs(logs) do
-    if string.find(line, "result=accepted keyCode=71", 1, true) then sawAcceptedInput = true end
+    if string.find(line, "result=accepted keyCode=34", 1, true) then sawAcceptedInput = true end
 end
-assert(sawAcceptedInput, "accepted Alt+G input should be recorded before pin selection")
+assert(sawAcceptedInput, "accepted Alt+G input should be recorded before pin selection: " .. table.concat(logs, " | "))
 assert(calls.doubleClick == 1 and calls.walkAdj == 1,
     "close pin should use the vanilla callback and walkAdj check")
 assert(#calls.queued == 1 and calls.queued[1].Type == "ISForageAction",
@@ -229,6 +288,8 @@ assert(#calls.queued == 1 and calls.queued[1].Type == "ISForageAction",
 assert(calls.actionData[1].type == "Base.Twig", "vanilla item data should be preserved")
 assert(calls.actionData[1].poisonPower == 0 and calls.actionData[1].poisonDetectionLevel == 0,
     "food poison metadata should be preserved")
+assert(calls.eaten == 1,
+    "default-on Alt+G should retain the existing key-consumption behavior")
 assert(string.find(logs[#logs], "result=queued mode=vanilla", 1, true)
         and string.find(logs[#logs], "walkAdjCalls=1 walkAdj=true", 1, true),
     "close pickup should log the vanilla adjacency result")
@@ -247,7 +308,25 @@ for _, line in ipairs(logs) do
 end
 assert(sawValid and sawCloseStart and sawCloseCompletion,
     "the bounded trace should distinguish validity, start, and successful completion")
-keyHandler(71)
+local queuedBeforeDisabled = #calls.queued
+local doubleClicksBeforeDisabled = calls.doubleClick
+local eatenBeforeDisabled = calls.eaten
+pickupEnabledOption.value = false
+optionsPage.apply()
+assert(ChilaSedaViewpointNativeForagePickupEnabled == false,
+    "applying Mod Options should update the live pickup toggle")
+keyHandler(34)
+assert(#calls.queued == queuedBeforeDisabled and calls.doubleClick == doubleClicksBeforeDisabled,
+    "disabled Alt+G must not select or queue a forage action")
+assert(calls.eaten == eatenBeforeDisabled,
+    "disabled Alt+G must pass the key through without consuming it")
+assert(string.find(logs[#logs], "result=disabled fallback=passthrough", 1, true),
+    "the disabled fallback should be visible in the bounded trace")
+pickupEnabledOption.value = true
+optionsPage.apply()
+assert(ChilaSedaViewpointNativeForagePickupEnabled == true,
+    "re-enabling the Mod Options switch should restore the pickup action")
+keyHandler(34)
 assert(calls.doubleClick == 1 and #calls.queued == 1,
     "repeating Alt+G must not enqueue the same close pin while its forage action is active")
 assert(liveQueue.queue[1] == firstCloseAction,
@@ -257,7 +336,7 @@ assert(string.find(logs[#logs], "result=suppressed reason=already-queued", 1, tr
 
 icon.distanceToPlayer = 4
 liveQueue.queue = {}
-keyHandler(71)
+keyHandler(34)
 assert(calls.doubleClick == 2 and calls.walkAdj == 2,
     "far pin should use the vanilla walkAdj callback")
 assert(#calls.queued == 3 and calls.queued[3].Type == "ISForageAction"
@@ -266,7 +345,7 @@ assert(#calls.queued == 3 and calls.queued[3].Type == "ISForageAction"
 assert(string.find(logs[#logs], "result=queued mode=vanilla", 1, true),
     "vanilla pickup outcome should be visible in bounded trace")
 local firstVanillaAction = liveQueue.queue[2]
-keyHandler(71)
+keyHandler(34)
 assert(calls.doubleClick == 2 and #calls.queued == 3,
     "repeating Alt+G must not enqueue the same far pin while its forage action is active")
 assert(liveQueue.queue[2] == firstVanillaAction,
@@ -275,7 +354,7 @@ assert(liveQueue.queue[2] == firstVanillaAction,
 icon.distanceToPlayer = 1
 liveQueue.queue = {}
 bridge.projectNativeForagePin = function() return false end
-keyHandler(71)
+keyHandler(34)
 assert(calls.doubleClick == 3 and calls.walkAdj == 3,
     "very close pin under Jill should not require a forward projection")
 assert(#calls.queued == 4 and calls.queued[4].Type == "ISForageAction",
@@ -286,7 +365,7 @@ assert(string.find(logs[#logs], "targeting=proximity", 1, true),
 icon.walkAdjResult = false
 liveQueue.queue = {}
 local queueBeforeBlockedPath = #calls.queued
-keyHandler(71)
+keyHandler(34)
 assert(calls.doubleClick == 4 and calls.walkAdj == 4,
     "a close pin that vanilla cannot reach should still be checked by walkAdj")
 assert(#calls.queued == queueBeforeBlockedPath,
@@ -299,35 +378,35 @@ icon.walkAdjResult = nil
 icon.distanceToPlayer = 4
 liveQueue.queue = {}
 bridge.projectNativeForagePin = function() return false end
-keyHandler(71)
+keyHandler(34)
 assert(string.find(logs[#logs], "result=no-target mode=aimed reason=no-pin-passed-target-filters", 1, true),
     "a pin rejected by projection should report a no-target result")
 assert(string.find(logs[#logs], "rejectedProjection=1", 1, true),
     "the no-target summary should include projection rejection counts")
 icon.distanceToPlayer = 1
 
-for index = 1, 40 do keyHandler(71) end
+for index = 1, 40 do keyHandler(34) end
 local queuedBeforeRejectedModifier = #calls.queued
-modifierMatches = false
-keyHandler(71)
+TestModifierMatches = false
+keyHandler(34)
 assert(#calls.queued == queuedBeforeRejectedModifier,
     "a mismatched modifier must not dispatch a forage action")
 local sawModifierReject = false
 for _, line in ipairs(logs) do
-    if string.find(line, "result=modifier-rejected keyCode=71", 1, true) then
+    if string.find(line, "result=modifier-rejected keyCode=34", 1, true) then
         sawModifierReject = true
     end
 end
 assert(sawModifierReject, "a rejected Alt+G chord should be recorded")
-modifierMatches = true
+TestModifierMatches = true
 manager.isSearchMode = false
-keyHandler(71)
+keyHandler(34)
 assert(string.find(logs[#logs], "result=no-target mode=aimed reason=search-mode-inactive", 1, true),
     "a valid shortcut outside search mode should report why it had no target")
 assert(#logs <= 230, "input, attempt, world-pin and lifecycle diagnostics must stay bounded")
 `;
     const luaPath = path.join(tempDir, "native-forage-close-contract.lua");
-    fs.writeFileSync(luaPath, `${prelude}\n${pickup}\n${assertions}`, "utf8");
+    fs.writeFileSync(luaPath, `${prelude}\n${pickup}\n${options}\n${assertions}`, "utf8");
     const output = execFileSync(
       path.join(jdkBin, "java.exe"),
       ["-classpath", `${gameJar};${tempDir}`, "ForageCalibrationKahluaContract", luaPath],
@@ -345,4 +424,31 @@ test("forage prompt scanning is throttled while pickup input stays immediate", (
   assert.match(pickup, /self\.target = pickupKeyName\(\) and aimedFindForPickup\(\) or nil/);
   assert.match(pickup, /local function pickupAimedFind\(\)[\s\S]*?local selected, diagnostic = aimedFindForPickup\(\)/);
   assert.match(modInfo, /^modversion=2\.0\.\d+$/m);
+});
+
+test("forage pickup Mod Options labels are valid and have no duplicate keys", () => {
+  const expected = {
+    EN: [
+      "Pick up pointed search finds with shortcut",
+      "Enable Alt+G to pick up the pointed find. When disabled, the shortcut passes through to Viewpoint without picking it up.",
+    ],
+    ES: [
+      "Recoger hallazgos apuntados con atajo",
+      "Activa Alt+G para recoger el hallazgo apuntado. Si se desactiva, el atajo pasa a Viewpoint sin recogerlo.",
+    ],
+    ES_MX: [
+      "Recoger hallazgos apuntados con atajo",
+      "Activa Alt+G para recoger el hallazgo apuntado. Si se desactiva, el atajo pasa a Viewpoint sin recogerlo.",
+    ],
+  };
+  for (const [index, filePath] of translationPaths.entries()) {
+    const locale = ["EN", "ES", "ES_MX"][index];
+    const source = fs.readFileSync(filePath, "utf8");
+    const parsed = JSON.parse(source);
+    const keys = [...source.matchAll(/"((?:\\.|[^"\\])*)"\s*:/g)].map((match) => match[1]);
+    const duplicates = keys.filter((key, position) => keys.indexOf(key) !== position);
+    assert.deepEqual(duplicates, [], `${locale} UI.json must not contain duplicate keys`);
+    assert.equal(parsed.UI_ChilaSeda_ViewpointFix_ForagePickupEnabled, expected[locale][0]);
+    assert.equal(parsed.UI_ChilaSeda_ViewpointFix_ForagePickupEnabledTooltip, expected[locale][1]);
+  }
 });

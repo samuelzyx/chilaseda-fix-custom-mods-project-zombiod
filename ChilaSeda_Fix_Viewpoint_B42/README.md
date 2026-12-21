@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.273
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.274
+
+## Version 2.0.274
+
+- Adds a Mod Options switch for the local Alt+G forage pickup. It stays enabled by default; when disabled, the key is passed through to Viewpoint and the local patch does not queue a pickup.
 
 ## Version 2.0.273
 

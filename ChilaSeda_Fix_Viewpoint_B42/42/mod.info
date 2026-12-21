@@ -7,9 +7,10 @@ description=Viewpoint wall switch interaction routes to an adjacent free square 
 require=ZombieBuddy
 loadModAfter=Viewpoint,ViewpointLivingProps,ViewpointUI,ProjectViewpointQOL,WallTextureFixForViewpoint,PV-modmapbakefix,NeatUI_ProgressBar,INVENTORY_TETRIS,DismantleAllAtOnce,ChilaSeda_AccessibleActions_B42,ChilaSeda_Translations_ES_B42,MirageWardrobe42,ZombieBuddy,ViewpointPlacementFix,vpfix,OldPoint,MiniCompass,TSW_ThermalHUD,MinimapStyleOptions,RUNE-EXP,ContextMenuIconsCore,SimpleContextMenuIcons,AnimalRemasterApproved
 versionMin=42.21
-modversion=2.0.273
+modversion=2.0.274
 ; Retains Viewpoint's vanilla ISDisassembleMenu action in the collected interaction set so stacked-log and moveable targets can expose the original dismantle options; bounded install/fallback traces identify the path.
 ; During Viewpoint driving with the engine running, clears the full Viewpoint far-world cache every 208 travelled tiles; bounded clear/fallback traces identify runtime results.
+; Adds an enabled-by-default Mod Options toggle to pass Alt+G through to Viewpoint without running the local forage pickup action.
 ZBVersionMin=2.3.4
 javaJarFile=media/java/client/ChilaSedaViewpointHalo-2.0.267.jar
 javaPkgName=chilaseda.viewpointhalo
