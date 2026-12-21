@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.272
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.273
+
+## Version 2.0.273
+
+- Keeps the vanilla `ISDisassembleMenu.disassemble` handler available to Viewpoint's context-action collector, so stacked logs and moveable targets can expose the original dismantle options. The bounded `[ChilaSeda_ViewpointQuickDismantle]` trace reports install, filtering and fallback results.
 
 ## Version 2.0.272
 

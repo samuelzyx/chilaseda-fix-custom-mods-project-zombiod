@@ -11,6 +11,46 @@ local Bridge = VPUI and VPUI.Bridge
 if not Registry or not Bridge or not Bridge.KIND then return end
 
 Registry.arrangers = Registry.arrangers or {}
+local TRACE_ENABLED = true
+local MAX_TRACE_LINES = 8
+local traceLines = 0
+
+local function trace(message)
+    if not TRACE_ENABLED or traceLines >= MAX_TRACE_LINES then return end
+    traceLines = traceLines + 1
+    if type(print) == "function" then pcall(print, "[ChilaSeda_ViewpointQuickDismantle] " .. message) end
+end
+
+local function includeVanillaDisassembleAction()
+    if not ViewpointInteract or type(ViewpointInteract.state) ~= "function" then
+        trace("event=install result=fallback reason=ViewpointInteract-state-unavailable")
+        return false
+    end
+    if ViewpointInteract.chilaSedaDisassembleStateWrapped then return true end
+
+    local originalState = ViewpointInteract.state
+    ViewpointInteract.state = function(...)
+        local state = originalState(...)
+        local handler = ISDisassembleMenu and ISDisassembleMenu.disassemble
+        if type(state) ~= "table" or type(state.skip) ~= "table" then
+            trace("event=disassemble-filter result=fallback reason=skip-set-unavailable")
+            return state
+        end
+        if type(handler) ~= "function" then
+            trace("event=disassemble-filter result=fallback reason=vanilla-handler-unavailable")
+            return state
+        end
+        local wasSkipped = state.skip[handler] == true
+        state.skip[handler] = nil
+        trace("event=disassemble-filter result=enabled previouslySkipped=" .. tostring(wasSkipped))
+        return state
+    end
+    ViewpointInteract.chilaSedaDisassembleStateWrapped = true
+    trace("event=install result=ready method=ViewpointInteract.state")
+    return true
+end
+
+includeVanillaDisassembleAction()
 
 local function isMoveableTarget(target)
     if not target or (target.kind ~= Bridge.KIND.OBJECT
@@ -58,17 +98,22 @@ table.insert(Registry.arrangers, function(target, result)
 
     -- Route the harvested disassembly through its captured Lua handler even
     -- when another action already owns the primary slot.
+    local routed = 0
     for _, action in ipairs(result.actions) do
         local label = type(action.label) == "string" and action.label or ""
         if action.enabled and action.provider == "viewpoint.context"
             and label:sub(1, #disassembleLabel) == disassembleLabel then
-            if not hasPrimary then action.primary = true end
+            if not hasPrimary and routed == 0 then action.primary = true end
             local selectedAction = action
             selectedAction.run = function(player)
                 return runHarvestedDisassembly(selectedAction, player)
             end
-            return
+            routed = routed + 1
         end
+    end
+    if routed > 0 then
+        trace("event=menu result=vanilla-disassemble-routed count=" .. tostring(routed))
+        return
     end
 
     if hasPrimary then return end
