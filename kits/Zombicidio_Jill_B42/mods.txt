@@ -271,6 +271,7 @@ mods
     mod = ChilaSeda_MexicanMeleeAncientWepons_B42,
     mod = ChilaSeda_Fix_SantaHatGreen_Angle_B42,
     mod = ChilaSeda_Translations_ES_B42,
+    mod = ChilaSeda_DirtyFabricCraftInputs_B42,
     mod = ZeroWeightKeys_B42,
 }
 

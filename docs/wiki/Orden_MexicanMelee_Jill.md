@@ -20,7 +20,7 @@ With Project Zomboid closed, restore the backup over the target only if the targ
 
 ## Mexican Ancient Armory GUI translations (2026-12-21)
 
-The Spanish translation mod now covers the Mexican Ancient Armory Workshop source and local B42 adapter. `ChilaSeda_Translations_ES_B42` 1.5.21 loads after both `MexicanMeleeAncientWepons` (Workshop 2861943662) and `ChilaSeda_MexicanMeleeAncientWepons_B42` 0.1.14. In the Jill template and active save, the translation ID is after the local adapter and directly before `ZeroWeightKeys_B42`. Both lists have UTF-8 without BOM, start with `VERSION = 1,`, contain unique IDs, and retain `ZeroWeightKeys_B42` last.
+The Spanish translation mod now covers the Mexican Ancient Armory Workshop source and local B42 adapter. `ChilaSeda_Translations_ES_B42` 1.5.21 loads after both `MexicanMeleeAncientWepons` (Workshop 2861943662) and `ChilaSeda_MexicanMeleeAncientWepons_B42` 0.1.14. In the Jill template and active save, the translation ID is after the local adapter and before `ZeroWeightKeys_B42`. Both lists have UTF-8 without BOM, start with `VERSION = 1,`, contain unique IDs, and retain `ZeroWeightKeys_B42` last.
 
 - Active save: `C:\Users\zyxsa\Zomboid\Saves\Sandbox\Jill_Valantine_21_12_2026_11PM\mods.txt`
 - Save backup: `backups/2026-12-21_13-21-19-0600/Saves/Sandbox/Jill_Valantine_21_12_2026_11PM/mods.txt`
@@ -31,4 +31,4 @@ The Spanish translation mod now covers the Mexican Ancient Armory Workshop sourc
 - Previous template SHA-256: `AB7CBFFB2427CE0C6FB327A4B661B81BB171D4CA90729D67EEA79A7ED1E5F749`
 - Updated template SHA-256: `E8272C0412542FC841429E5EBB073DBE1A45F2BC5137BB98C329366D354AF0C6`
 
-To roll back with Project Zomboid closed, restore each backup over its matching target only if that target has not changed since this edit. If it has changed, move only the `ChilaSeda_Translations_ES_B42` entry back to its previous position and keep newer profile edits. Recheck UTF-8 without BOM, the `VERSION = 1,` header, unique IDs, translation-after-addon ordering, and `ZeroWeightKeys_B42` last.
+To roll back with Project Zomboid closed, restore each backup over its matching target only if that target has not changed since this edit. If it has changed, move only the `ChilaSeda_Translations_ES_B42` entry back to its previous position and preserve any later local-mod entries. Recheck UTF-8 without BOM, the `VERSION = 1,` header, unique IDs, translation-after-addon ordering, and `ZeroWeightKeys_B42` last.

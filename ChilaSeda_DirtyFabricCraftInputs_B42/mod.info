@@ -1,0 +1,6 @@
+name=ChilaSeda - Dirty Fabric Craft Inputs (B42)
+id=ChilaSeda_DirtyFabricCraftInputs_B42
+description=Allows dirty ripped sheets as fabric in non-hygiene sewing, crafting and pouch recipes from KnoxPacks and Terzi Masasi; leaves disinfection and sterile medical recipes unchanged.
+version=1.0.0
+require=KnoxPacks;TerziMasasi
+loadModAfter=KnoxPacks;TerziMasasi
