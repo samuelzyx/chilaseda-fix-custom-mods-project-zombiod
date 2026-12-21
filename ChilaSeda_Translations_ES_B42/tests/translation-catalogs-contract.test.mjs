@@ -35,6 +35,13 @@ test("all audited translation catalogs parse and contain no duplicate keys", () 
   }
 });
 
+test("Viewpoint search focus translates the CraftStones category", () => {
+  const catalogText = fs.readFileSync(catalogPath("IG_UI"), "utf8");
+  const catalog = JSON.parse(catalogText);
+  assert.deepEqual(duplicateKeys(catalogText), [], "IG_UI.json has no duplicate keys");
+  assert.equal(catalog.IGUI_SearchMode_Categories_CraftStones, "Piedras para fabricar");
+});
+
 test("Spanish translation values use no accented vowels", () => {
   const roots = [
     translateRoot,

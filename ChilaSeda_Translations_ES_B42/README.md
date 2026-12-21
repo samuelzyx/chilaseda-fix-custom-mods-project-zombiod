@@ -1,4 +1,8 @@
-# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.19
+# ChilaSeda_Translations_ES_B42 - Traducciones al espanol para mods Build 42 1.5.20
+
+## Cambios en 1.5.20 (local; validacion Jill pendiente)
+
+- Traduce `IGUI_SearchMode_Categories_CraftStones` como `Piedras para fabricar` para que el tooltip de foco de busqueda de Viewpoint no muestre la clave interna.
 
 ## Cambios en 1.5.19 (local; validacion Jill pendiente)
 
