@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+const modRoot = path.resolve(import.meta.dirname, "..");
+const luaPath = path.join(modRoot, "42/media/lua/client/ChilaSeda_HorseboxParkingBrake.lua");
+const lua = fs.readFileSync(luaPath, "utf8");
+const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
+const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const harness = path.resolve(modRoot, "../ChilaSeda_Fix_Viewpoint_B42/tests/ForageCalibrationKahluaContract.java");
+
+function runLua(source) {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "horsebox-parking-contract-"));
+  try {
+    const script = path.join(tempDir, "contract.lua");
+    fs.writeFileSync(script, source, "utf8");
+    execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
+    const out = execFileSync(path.join(jdkBin, "java.exe"), ["-classpath", gameJar + ";" + tempDir,
+      "ForageCalibrationKahluaContract", script], { cwd: path.dirname(gameJar), encoding: "utf8" });
+    assert.match(out, /Viewpoint Kahlua contract passed/);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+test("parks only an idle Horsebox and preserves ordinary towing", () => {
+  assert.match(lua, /scriptName ~= "Base\.Trailer_Horsebox"/);
+  assert.match(lua, /call\(vehicle, "setForceBrake"\)/);
+  assert.match(lua, /tickCount % 4 ~= 0/);
+  const javap = execFileSync(path.join(jdkBin, "javap.exe"), ["-classpath", gameJar, "-p",
+    "zombie.vehicles.BaseVehicle"], { encoding: "utf8" });
+  assert.match(javap, /public void setForceBrake\(\)/);
+  const checks = [
+    "local handlers, logs = {}, {}",
+    "print = function(message) logs[#logs + 1] = tostring(message) end",
+    "Events = { OnTick = { Add = function(fn) handlers[#handlers + 1] = fn end } }",
+    lua,
+    "assert(#handlers == 1, 'parking callback registered')",
+    "local function vehicle(name, partner)",
+    "  local v = { script = name, brakes = 0, partner = partner }",
+    "  function v:getScriptName() return self.script end",
+    "  function v:getTowingPartner() return self.partner end",
+    "  function v:setForceBrake() self.brakes = self.brakes + 1 end",
+    "  return v",
+    "end",
+    "local function partner(running) return { running = running, isEngineRunning = function(self) return self.running end } end",
+    "local loose = vehicle('Base.Trailer_Horsebox', nil)",
+    "local stopped = vehicle('Base.Trailer_Horsebox', partner(false))",
+    "local moving = vehicle('Base.Trailer_Horsebox', partner(true))",
+    "local other = vehicle('Base.Trailer_Livestock', nil)",
+    "local all = { loose, stopped, moving, other }",
+    "local i = 0",
+    "local iterator = { hasNext = function() return i < #all end, next = function() i = i + 1; return all[i] end }",
+    "local set = { iterator = function() return iterator end }",
+    "getCell = function() return { getVehicles = function() return set end } end",
+    "for _ = 1, 3 do handlers[1]() end",
+    "assert(loose.brakes == 0, 'scan is throttled to every fourth tick')",
+    "handlers[1]()",
+    "assert(loose.brakes == 1, 'unattached Horsebox is held')",
+    "assert(stopped.brakes == 1, 'Horsebox attached to an engine-off vehicle is held')",
+    "assert(moving.brakes == 0, 'running tow vehicle keeps normal trailer physics')",
+    "assert(other.brakes == 0, 'other trailer scripts are untouched')",
+    "stopped.partner.running = true",
+    "local brakeAgain, runningReason = HorseboxParkingBrake.updateVehicle(stopped)",
+    "assert(brakeAgain == false and runningReason == 'tow-engine-running' and stopped.brakes == 1, 'starting the tow vehicle stops refreshing the parking brake')",
+    "stopped.partner.running = false",
+    "local brakeAgain, stoppedReason = HorseboxParkingBrake.updateVehicle(stopped)",
+    "assert(brakeAgain == true and stoppedReason == 'tow-engine-off' and stopped.brakes == 2, 'parking brake refreshes again when the tow engine stops')",
+    "local failedEngine = vehicle('Base.Trailer_Horsebox', { isEngineRunning = function() error('unavailable') end })",
+    "local apply, reason = HorseboxParkingBrake.updateVehicle(failedEngine)",
+    "assert(apply == false and reason == 'partner-engine-unavailable' and failedEngine.brakes == 0, 'unknown tow state fails open')",
+  ].join("\n");
+  runLua(checks);
+});

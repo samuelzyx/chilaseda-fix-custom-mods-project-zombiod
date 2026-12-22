@@ -1,0 +1,11 @@
+# ChilaSeda Fix Horsebox Parking (B42)
+
+## 1.0.1
+
+Refresh the vanilla `setForceBrake()` control every four ticks only while the Horsebox is unattached or its towing vehicle engine is off. When the towing engine starts, the patch stops refreshing it, so the vanilla one-second force-brake window expires and normal towing resumes. Vehicle state tracking uses weak keys so unloaded vehicle objects are not retained.
+
+## 1.0.0
+
+The vanilla Horsebox has the same low generic braking force (`1`) as the other unpowered trailers and no automatic parking brake. This patch calls B42.23's public `BaseVehicle.setForceBrake()` every four ticks only when `Base.Trailer_Horsebox` is unattached or its towing partner's engine is off. When the towing partner's engine is running, the patch leaves the trailer's brakes alone. Other vehicle scripts are ignored.
+
+The bounded runtime marker `[ChilaSeda_HorseboxParkingBrake]` reports `applied`, `released`, `skipped`, or `fallback`. Set `TRACE_ENABLED` to `false` in the Lua file after Chila confirms the behavior; set it back to `true` if the issue returns.

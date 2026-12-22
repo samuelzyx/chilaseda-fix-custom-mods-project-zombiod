@@ -1,0 +1,8 @@
+name=ChilaSeda Fix Horsebox Parking (B42)
+id=ChilaSeda_Fix_HorseboxParking_B42
+authors=ChilaSeda
+description=Applies a bounded parking brake to the vanilla Horsebox when it is unattached or its towing vehicle engine is off, preventing slow unattended rolling; leaves normal towing with a running engine untouched and records bounded result/fallback diagnostics.
+require=VanillaVehiclesAnimated
+loadModAfter=VanillaVehiclesAnimated
+versionMin=42.23
+modversion=1.0.1
