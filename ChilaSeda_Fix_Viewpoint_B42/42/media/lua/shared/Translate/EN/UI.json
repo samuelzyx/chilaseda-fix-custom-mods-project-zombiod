@@ -11,5 +11,6 @@
   "UI_ChilaSeda_ViewpointPlantWaterClean": "Water: Clean.",
   "UI_ChilaSeda_ViewpointPlantWaterUnknown": "Water available.",
   "UI_ChilaSeda_ViewpointFix_ForagePickupEnabled": "Pick up pointed search finds with shortcut",
-  "UI_ChilaSeda_ViewpointFix_ForagePickupEnabledTooltip": "Enable Alt+G to pick up the pointed find. When disabled, the shortcut passes through to Viewpoint without picking it up."
+  "UI_ChilaSeda_ViewpointFix_ForagePickupEnabledTooltip": "Enable Alt+G to pick up the pointed find. When disabled, the shortcut passes through to Viewpoint without picking it up.",
+  "UI_ChilaSeda_Viewpoint_PutInDestination": "Put in %1"
 }

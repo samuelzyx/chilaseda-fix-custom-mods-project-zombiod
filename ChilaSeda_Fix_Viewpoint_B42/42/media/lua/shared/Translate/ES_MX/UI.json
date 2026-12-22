@@ -11,5 +11,6 @@
   "UI_ChilaSeda_ViewpointPlantWaterClean": "Agua: Limpia.",
   "UI_ChilaSeda_ViewpointPlantWaterUnknown": "Agua disponible.",
   "UI_ChilaSeda_ViewpointFix_ForagePickupEnabled": "Recoger hallazgos apuntados con atajo",
-  "UI_ChilaSeda_ViewpointFix_ForagePickupEnabledTooltip": "Activa Alt+G para recoger el hallazgo apuntado. Si se desactiva, el atajo pasa a Viewpoint sin recogerlo."
+  "UI_ChilaSeda_ViewpointFix_ForagePickupEnabledTooltip": "Activa Alt+G para recoger el hallazgo apuntado. Si se desactiva, el atajo pasa a Viewpoint sin recogerlo.",
+  "UI_ChilaSeda_Viewpoint_PutInDestination": "Poner en %1"
 }

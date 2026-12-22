@@ -560,6 +560,19 @@ local function pickupShortcutEnabled()
     return ChilaSedaViewpointNativeForagePickupEnabled ~= false
 end
 
+local function destinationMenuVisible()
+    if type(ViewpointInteract) == "table"
+            and ViewpointInteract.ChilaSedaDestinationMenuActive == true then
+        return true
+    end
+    local menu = ChilaSedaViewpointForageContextMenu
+    if not menu then return false end
+    local ok, visible = pcall(function() return menu:isVisible() end)
+    if ok and visible == true then return true end
+    ChilaSedaViewpointForageContextMenu = nil
+    return false
+end
+
 local function pickupKeyName()
     if not pickupShortcutEnabled() then return nil end
     local key = ChilaSedaViewpointNativeForagePickupKey
@@ -620,6 +633,10 @@ function PickupPrompt:onRightMouseDown() return false end
 function PickupPrompt:onRightMouseUp() return false end
 
 function PickupPrompt:prerender()
+    if destinationMenuVisible() then
+        self.target = nil
+        return
+    end
     local now = type(getTimestampMs) == "function"
         and getTimestampMs() or math.floor(os.clock() * 1000)
     if now < self.nextTargetUpdate then return end
@@ -630,6 +647,7 @@ function PickupPrompt:prerender()
 end
 
 function PickupPrompt:render()
+    if destinationMenuVisible() then return end
     local target = self.target
     local keyName = pickupKeyName()
     if not target or not keyName then return end
@@ -699,6 +717,10 @@ local function onKeyStartPressed(key)
             disabledPickupTraceWritten = true
             tracePickupInput("result=disabled fallback=passthrough")
         end
+        return
+    end
+    if destinationMenuVisible() then
+        tracePickupInput("result=disabled reason=viewpoint-destination-menu-open")
         return
     end
     local modifierMatches = configuredModifierIsDown()

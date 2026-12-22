@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.275
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.278
+
+## Version 2.0.278
+
+- Formats Vanilla's forage-icon destination menu as a destination-container icon plus a concise Put in (container name) label. While that menu is visible, the local 3D target name and Alt+G prompt are hidden; vanilla pickup actions and destination callbacks remain intact.
 
 ## Version 2.0.275
 

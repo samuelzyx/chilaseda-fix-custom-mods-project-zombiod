@@ -278,6 +278,71 @@ destinationName = function(player, container)
 		or translatedText("UI_ChilaSeda_Viewpoint_Container")
 end
 
+local forageMenuTraceCount = 0
+local function formatForageIconContextMenu(icon, contextMenu)
+	if not icon or not contextMenu or not contextMenu.options then return 0 end
+	local subMenu
+	for _, option in ipairs(contextMenu.options) do
+		if option and option.target == icon and option.subOption then
+			local ok, value = pcall(contextMenu.getSubMenu, contextMenu, option.subOption)
+			if ok and value then subMenu = value; break end
+		end
+	end
+	if not subMenu or not subMenu.options then return 0 end
+	local player = type(getSpecificPlayer) == "function" and getSpecificPlayer(icon.player) or nil
+	if not player then return 0 end
+	local changed = 0
+	for _, option in ipairs(subMenu.options) do
+		local container = option and option.param4
+		if option and option.target == icon and option.onSelect == icon.onClickContext
+				and container then
+			option.name = translatedText("UI_ChilaSeda_Viewpoint_PutInDestination",
+				destinationName(player, container))
+			option.iconTexture = containerIcon(container)
+				or getTexture("media/ui/Icon_InventoryBasic.png")
+			option.itemForTexture = nil
+			changed = changed + 1
+		end
+	end
+	if changed > 0 then
+		if type(subMenu.calcWidth) == "function" and type(subMenu.setWidth) == "function" then
+			subMenu:setWidth(subMenu:calcWidth())
+		end
+		if type(subMenu.calcHeight) == "function" then subMenu:calcHeight() end
+		ChilaSedaViewpointForageContextMenu = contextMenu
+		if forageMenuTraceCount < 16 then
+			forageMenuTraceCount = forageMenuTraceCount + 1
+			print(TAG .. "forage-context-menu formatted rows=" .. tostring(changed)
+				.. " prompt=hidden")
+		end
+	end
+	return changed
+end
+
+local function installForageIconContextMenu()
+	if not ISBaseIcon or type(ISBaseIcon.doContextMenu) ~= "function"
+			or ISBaseIcon.ChilaSedaDestinationMenuWrapped then return false end
+	local original = ISBaseIcon.doContextMenu
+	ISBaseIcon.doContextMenu = function(icon, contextMenu, ...)
+		local results = packValues(original(icon, contextMenu, ...))
+		local menu = contextMenu
+		if not menu and type(getPlayerContextMenu) == "function" then
+			local ok, value = pcall(getPlayerContextMenu, icon and icon.player or 0)
+			if ok then menu = value end
+		end
+		if menu then formatForageIconContextMenu(icon, menu) end
+		return unpackValues(results, 1, results.n)
+	end
+	ISBaseIcon.ChilaSedaDestinationMenuWrapped = true
+	print(TAG .. "vanilla forage context destinations formatted")
+	return true
+end
+
+installForageIconContextMenu()
+if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
+	Events.OnGameStart.Add(installForageIconContextMenu)
+end
+
 local storedItemNoticeAt = setmetatable({}, { __mode = "k" })
 local function notifyStoredItem(player, item)
 	if not player or not item or not HaloTextHelper or type(HaloTextHelper.addText) ~= "function" then return end
