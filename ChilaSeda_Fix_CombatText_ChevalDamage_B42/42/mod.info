@@ -1,0 +1,8 @@
+name=ChilaSeda Fix - Combat Text detects Cheval de Frise damage (B42)
+id=ChilaSeda_Fix_CombatText_ChevalDamage_B42
+authors=ChilaSeda
+description=Starts Combat Text tracking when a nearby zombie loses health beside a Cheval de Frise, so its health bar and floating damage do not require a player weapon hit first.
+require=CombatText,ChevalDeFriseFix
+loadModAfter=CombatText,ChevalDeFriseFix
+versionMin=42.20
+modversion=1.0.0
