@@ -98,11 +98,7 @@ local menuEatCalls, menuDrinkCalls, transferCalls = 0, 0, 0
 ISInventoryPane = { getActualItems = function(items) return items end }
 ISInventoryPaneContextMenu = {
   getContainers = function() return { nearby } end,
-  getEatingMask = function(_, remove)
-    local mask = { name = "mask" }
-    if remove then ISTimedActionQueue.add({ Type = "ISUnequipAction" }) end
-    return mask
-  end,
+  getEatingMask = function() return nil end,
   onEatItems = function() menuEatCalls = menuEatCalls + 1; return "vanilla-eat" end,
   onDrinkFluid = function() menuDrinkCalls = menuDrinkCalls + 1; return "vanilla-drink" end,
   transferIfNeeded = function() transferCalls = transferCalls + 1 end,
@@ -141,8 +137,8 @@ boot[1]()
 local q0 = #queued
 ISInventoryPaneContextMenu.onEatItems({ item }, 0.4, 0, nil, 40)
 assert(menuEatCalls == 0 and transferCalls == 0, "eligible food never calls vanilla transfer")
-assert(#queued == q0 + 3, "mask unequip, eat action and mask wear remain queued in order")
-local eat = queued[q0 + 2]
+assert(#queued == q0 + 1, "food action is queued without an unnecessary mask flow")
+local eat = queued[q0 + 1]
 assert(eat.chilaSedaConsumeDirect and eat:isValid(), "nested bag food passes source validation")
 assert(eat.stopOnWalk == false and eat.stopOnRun == false, "movement does not stop eating")
 eat:stop()
@@ -150,7 +146,6 @@ eat:stop()
 eat:complete()
 assert(player.eatCalls == 1 and eat.performed == 1, "an interruption commits food exactly once")
 assert(player.lastEat.item == item and player.lastEat.percentage == 0.4, "vanilla portion is preserved")
-assert(queued[#queued].Type == "ISWearClothing", "the removed mask is still restored after eating")
 
 local escapeFood = { container = bag, fullType = "Base.Apple" }
 function escapeFood:getContainer() return self.container end
@@ -158,7 +153,7 @@ function escapeFood:getFullType() return self.fullType end
 function escapeFood:getRequireInHandOrInventory() return nil end
 function escapeFood:setJobDelta(value) self.jobDelta = value end
 ISInventoryPaneContextMenu.onEatItems({ escapeFood }, 1, 0)
-local escapeAction = queued[#queued - 1]
+local escapeAction = queued[#queued]
 cancelTarget = escapeAction
 assert(CancelAction(0) == "cancelled", "vanilla Escape cancel returns normally")
 cancelTarget = nil
@@ -171,7 +166,7 @@ function stale:getFullType() return self.fullType end
 function stale:getRequireInHandOrInventory() return nil end
 function stale:setJobDelta(value) self.jobDelta = value end
 ISInventoryPaneContextMenu.onEatItems({ stale }, 1, 0)
-local cancelled = queued[#queued - 1]
+local cancelled = queued[#queued]
 stale.container = nil
 assert(not cancelled:isValid(), "a source removed before completion is cancelled")
 cancelled:stop()
@@ -190,7 +185,7 @@ function drink.fluid:isEmpty() return self.ratio <= 0 end
 function drink.fluid:getFilledRatio() return self.ratio end
 ISInventoryPaneContextMenu.onDrinkFluid(drink, 0.25, player, nil, drink)
 assert(menuDrinkCalls == 0 and transferCalls == 0, "Smart Drink callback stays on source path")
-local sip = queued[#queued - 1]
+local sip = queued[#queued]
 assert(sip.chilaSedaConsumeDirect and sip:isValid(), "nearby open container source validates")
 assert(math.abs(sip.targetConsumedRatio - 0.25) < 0.0001, "Smart Drink portion is retained")
 sip:updateEat(0.5)

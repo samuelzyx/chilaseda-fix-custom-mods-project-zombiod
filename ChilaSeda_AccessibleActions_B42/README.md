@@ -1,4 +1,9 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.73
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.74
+
+## Version 1.0.74
+
+- Extends singleplayer direct-source consumption to thirst-based drinks and pills. If a mask must come off, the flow queues mask removal, the consumable action and mask restoration; queue retriggers continue the flow, while Escape cancels without consuming. Multiplayer keeps the vanilla path.
+- Adds a Kahlua contract for queue resets at each mask-flow stage, thirst drinks, pills, explicit cancellation and singleplayer-only behavior.
 
 ## Version 1.0.73
 

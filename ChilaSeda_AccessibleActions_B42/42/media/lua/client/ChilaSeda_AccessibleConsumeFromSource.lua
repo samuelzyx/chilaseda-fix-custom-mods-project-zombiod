@@ -1,6 +1,9 @@
 require "ISUI/ISInventoryPaneContextMenu"
 require "TimedActions/ISEatFoodAction"
 require "TimedActions/ISDrinkFluidAction"
+require "TimedActions/ISDrinkFromBottle"
+require "TimedActions/ISTakePillAction"
+require "TimedActions/ISUnequipAction"
 require "TimedActions/ISWearClothing"
 
 local MOD_ID = "ChilaSeda_AccessibleConsumeFromSource"
@@ -10,6 +13,9 @@ local traceCount = 0
 local installed = false
 local cancelActionWrapper = nil
 local pendingCancellation = {}
+local flowsByPlayer = setmetatable({}, { __mode = "k" })
+local queueResetWrapper = nil
+local queueCompleteWrapper = nil
 
 local function trace(message)
     if not TRACE_ENABLED or traceCount >= TRACE_LIMIT then return end
@@ -138,6 +144,241 @@ local function actionStillHasSource(action)
             action.chilaSedaConsumeSource)
 end
 
+local function isMaskWorn(player, mask)
+    if not player or not mask then return false end
+    local bodyLocation = call(mask, "getBodyLocation")
+    if bodyLocation and call(player, "getWornItem", bodyLocation) == mask then return true end
+    local locations = {
+        "MASK", "MASK_EYES", "MASK_FULL", "FULL_HAT", "FULL_SUIT_HEAD",
+        "SCBA", "SCBANOTANK",
+    }
+    for _, name in ipairs(locations) do
+        local location = ItemBodyLocation and ItemBodyLocation[name] or name
+        if location and call(player, "getWornItem", location) == mask then return true end
+    end
+    return false
+end
+
+local function queueFor(player)
+    if not player or type(ISTimedActionQueue.getTimedActionQueue) ~= "function" then return nil end
+    local ok, queue = pcall(ISTimedActionQueue.getTimedActionQueue, player)
+    return ok and queue or nil
+end
+
+local function queueHasAction(queue, action)
+    if not queue or not action then return false end
+    local actions = queue.queue
+    if type(actions) ~= "table" then return false end
+    for _, queued in ipairs(actions) do
+        if queued == action then return true end
+    end
+    return false
+end
+
+local function tagFlowAction(flow, action, stage)
+    if not action then return nil end
+    action.chilaSedaConsumeFlow = flow
+    action.chilaSedaConsumeStage = stage
+    return action
+end
+
+local function createConsumeAction(flow)
+    local action
+    if flow.kind == "eat" then
+        action = ISEatFoodAction:new(flow.player, flow.item, flow.percentage)
+    elseif flow.kind == "drink" then
+        local currentRatio = call(flow.item, "getFluidContainer")
+        currentRatio = currentRatio and call(currentRatio, "getFilledRatio") or nil
+        local sourceRatio = flow.consumeAction and flow.consumeAction.startRatio
+        local target = flow.consumeAction and flow.consumeAction.targetConsumedRatio
+        local percentage = flow.percentage
+        if type(currentRatio) == "number" and type(sourceRatio) == "number"
+            and type(target) == "number" then
+            local consumed = sourceRatio - currentRatio
+            local remaining = math.max(0, target - consumed)
+            percentage = currentRatio > 0 and remaining / currentRatio or 0
+        end
+        action = ISDrinkFluidAction:new(flow.player, flow.inputItem, percentage)
+    elseif flow.kind == "thirst" then
+        action = ISDrinkFromBottle:new(flow.player, flow.item, flow.percentage)
+    elseif flow.kind == "pill" then
+        action = ISTakePillAction:new(flow.player, flow.item)
+    end
+    if action then
+        markDirect(action, { item = flow.item, source = flow.source }, flow.kind)
+        flow.consumeAction = action
+        tagFlowAction(flow, action, "consume")
+    end
+    return action
+end
+
+local function createWearAction(flow, force)
+    if not flow.mask or (not force and isMaskWorn(flow.player, flow.mask)) then return nil end
+    local action = ISWearClothing:new(flow.player, flow.mask, 50)
+    flow.wearAction = tagFlowAction(flow, action, "wear")
+    return action
+end
+
+local function createUnequipAction(flow)
+    if not flow.mask or not isMaskWorn(flow.player, flow.mask) then return nil end
+    local action = ISUnequipAction:new(flow.player, flow.mask, 50)
+    flow.unequipAction = tagFlowAction(flow, action, "unequip")
+    return action
+end
+
+local function appendFlowAction(flow, action)
+    if action and not queueHasAction(queueFor(flow.player), action) then
+        ISTimedActionQueue.add(action)
+        return true
+    end
+    return false
+end
+
+local function resumeFlow(flow, reason, restoreOnly)
+    if not flow or flow.completed or flow.resuming then return end
+    flow.resuming = true
+    local player = flow.player
+    local queue = queueFor(player)
+    if restoreOnly or flow.cancelled then
+        local wear = createWearAction(flow)
+        if wear then
+            appendFlowAction(flow, wear)
+            trace("event=mask-recovery result=queued reason=" .. tostring(reason))
+        elseif isMaskWorn(player, flow.mask) or not flow.mask then
+            flow.restored = true
+            flowsByPlayer[player] = nil
+            trace("event=mask-recovery result=already-safe reason=" .. tostring(reason))
+        end
+        flow.resuming = false
+        return
+    end
+
+    local maskWorn = flow.mask and isMaskWorn(player, flow.mask) or false
+    local needsUnequip = maskWorn and not flow.consumed
+    if maskWorn and not flow.consumed then
+        local unequip = createUnequipAction(flow)
+        if unequip then appendFlowAction(flow, unequip) end
+    end
+
+    if flow.consumed or (flow.consumeAction and flow.consumeAction.chilaSedaConsumeTerminal) then
+        flow.consumed = true
+    else
+        local consume = createConsumeAction(flow)
+        if consume then appendFlowAction(flow, consume) end
+    end
+
+    if flow.mask and (needsUnequip or not isMaskWorn(player, flow.mask)) then
+        local wear = createWearAction(flow, needsUnequip)
+        if wear then appendFlowAction(flow, wear) end
+    elseif flow.mask and isMaskWorn(player, flow.mask) then
+        flow.restored = true
+    end
+    if flow.consumed and (not flow.mask or flow.restored) then
+        flow.completed = true
+        flowsByPlayer[player] = nil
+    end
+    flow.resuming = false
+    trace("event=flow-recovery result=queued reason=" .. tostring(reason)
+        .. " consumed=" .. tostring(flow.consumed == true)
+        .. " maskWorn=" .. tostring(isMaskWorn(player, flow.mask)))
+end
+
+local function scheduleFlowResume(flow, reason, restoreOnly)
+    if not flow or flow.resumeScheduled then return end
+    if not Events or not Events.OnTick or type(Events.OnTick.Add) ~= "function" then
+        resumeFlow(flow, reason .. ":tick-unavailable", restoreOnly)
+        return
+    end
+    flow.resumeScheduled = true
+    local callback
+    callback = function()
+        if Events.OnTick and type(Events.OnTick.Remove) == "function" then
+            Events.OnTick.Remove(callback)
+        end
+        flow.resumeScheduled = false
+        resumeFlow(flow, reason, restoreOnly)
+    end
+    Events.OnTick.Add(callback)
+end
+
+local function installQueueFlowBridge()
+    local queue = ISTimedActionQueue
+    if type(queue) ~= "table" then return end
+    local originalReset = queue.resetQueue
+    if type(originalReset) == "function" and originalReset ~= queueResetWrapper then
+        local wrapper = function(self, ...)
+            local player = self and self.character
+            local flow = player and flowsByPlayer[player] or nil
+            local mode = player and pendingCancellation[call(player, "getPlayerNum") or 0] or nil
+            if flow and not flow.completed then
+                if mode == "explicit" then
+                    flow.cancelled = true
+                end
+                if mode == "retrigger" then
+                    flow.awaitingRetrigger = true
+                end
+            end
+            local results = { originalReset(self, ...) }
+            if flow and not flow.completed then
+                if mode == "explicit" then
+                    scheduleFlowResume(flow, "explicit-cancel", true)
+                elseif mode ~= "retrigger" then
+                    scheduleFlowResume(flow, "queue-reset", flow.cancelled == true)
+                end
+            end
+            return unpack(results)
+        end
+        queueResetWrapper = wrapper
+        queue.resetQueue = wrapper
+    end
+
+    local originalComplete = queue.onCompleted
+    if type(originalComplete) == "function" and originalComplete ~= queueCompleteWrapper then
+        local wrapper = function(self, action, ...)
+            local player = self and self.character
+            local flow = player and flowsByPlayer[player] or nil
+            if flow and action == flow.unequipAction then flow.unequipped = true end
+            if flow and action == flow.consumeAction then
+                flow.consumed = action.chilaSedaConsumeTerminal == true
+            end
+            if flow and action == flow.wearAction then
+                flow.restored = isMaskWorn(player, flow.mask)
+                if flow.restored then
+                    flow.completed = true
+                    flowsByPlayer[player] = nil
+                end
+            end
+            local wasRetriggering = flow and flow.awaitingRetrigger
+                and self.current and self.current.retriggerLastAction == true
+            local result = originalComplete(self, action, ...)
+            if flow and wasRetriggering then
+                flow.awaitingRetrigger = false
+                local consume = flow.consumeAction
+                local wear = flow.wearAction
+                local anchor = queueHasAction(self, flow.unequipAction) and flow.unequipAction
+                    or (queueHasAction(self, consume) and consume)
+                    or (queueHasAction(self, wear) and wear)
+                    or self.current
+                if anchor == flow.unequipAction and not flow.consumed then
+                    consume = createConsumeAction(flow)
+                    if consume then ISTimedActionQueue.addAfter(anchor, consume); anchor = consume end
+                end
+                if flow.mask and not queueHasAction(self, wear) then
+                    wear = createWearAction(flow, true)
+                end
+                if wear and not queueHasAction(self, wear) and anchor then
+                    ISTimedActionQueue.addAfter(anchor, wear)
+                end
+                trace("event=flow-retrigger result=continued stage="
+                    .. tostring(anchor and anchor.chilaSedaConsumeStage or "queue"))
+            end
+            return result
+        end
+        queueCompleteWrapper = wrapper
+        queue.onCompleted = wrapper
+    end
+end
+
 local function installActionClass(actionClass, kind)
     if type(actionClass) ~= "table" or actionClass.__ChilaSedaConsumeSourceInstalled then
         return
@@ -203,6 +444,45 @@ local function installActionClass(actionClass, kind)
         end
     end
 
+    if kind == "thirst" then
+        local originalDrink = actionClass.drink
+        if type(originalDrink) == "function" then
+            actionClass.drink = function(action, food, percentage, ...)
+                if not (action and action.chilaSedaConsumeDirect) then
+                    return originalDrink(action, food, percentage, ...)
+                end
+                if not actionStillHasSource(action) then return end
+                if percentage > 0.95 then percentage = 1.0 end
+                local uses = math.floor(action.uses * percentage + 0.001)
+                for _ = 1, uses do
+                    if not actionStillHasSource(action) then break end
+                    local stats = action.character:getStats()
+                    if stats:isAboveMinimum(CharacterStat.THIRST) then
+                        stats:remove(CharacterStat.THIRST, 0.1)
+                        syncPlayerStats(action.character, SyncPlayerStatsPacket.Stat_Thirst)
+                        if action.item:getFluidContainer():contains(Fluid.TaintedWater) then
+                            local bodyDamage = action.character:getBodyDamage()
+                            local poisonStats = action.character:getStats()
+                            if poisonStats:get(CharacterStat.POISON) < 20
+                                and poisonStats:getSickness() < 0.3 then
+                                local basePoison = 10
+                                if action.character:hasTrait(CharacterTrait.IRON_GUT) then basePoison = 5 end
+                                if action.character:hasTrait(CharacterTrait.WEAK_STOMACH) then basePoison = 15 end
+                                poisonStats:set(CharacterStat.POISON,
+                                    math.min(poisonStats:get(CharacterStat.POISON) + basePoison, 20))
+                                if isServer() then sendDamage(action.character) end
+                            end
+                        end
+                        if action.item:getFluidContainer() then
+                            local amount = action.item:getFluidContainer():getAmount() - 0.12
+                            action.item:getFluidContainer():adjustAmount(math.max(0, amount))
+                        end
+                    end
+                end
+            end
+        end
+    end
+
     if type(originalStop) == "function" and type(originalComplete) == "function"
         and type(originalPerform) == "function" then
         actionClass.stop = function(action, ...)
@@ -244,6 +524,33 @@ local function installActionClass(actionClass, kind)
     actionClass.__ChilaSedaConsumeSourceInstalled = true
 end
 
+local function startConsumeFlow(player, details, mask, kind, inputItem, percentage)
+    if not player or (mask and flowsByPlayer[player]) then
+        return nil, "consume-flow-already-active"
+    end
+    local flow = {
+        player = player,
+        item = details.item,
+        source = details.source,
+        inputItem = inputItem or details.item,
+        percentage = percentage,
+        mask = mask or nil,
+        kind = kind,
+    }
+    if flow.mask then flowsByPlayer[player] = flow end
+    if flow.mask then appendFlowAction(flow, createUnequipAction(flow)) end
+    local consume = createConsumeAction(flow)
+    if not consume then
+        if flow.mask then flowsByPlayer[player] = nil end
+        return nil, "consume-action-unavailable"
+    end
+    appendFlowAction(flow, consume)
+    if flow.mask then appendFlowAction(flow, createWearAction(flow, true)) end
+    trace("event=flow-start kind=" .. kind .. " mask=" .. tostring(flow.mask ~= nil)
+        .. " sequence=" .. (flow.mask and "unequip>consume>wear" or "consume"))
+    return flow
+end
+
 local function installCancelActionBridge()
     local originalCancel = rawget(_G, "CancelAction")
     if type(originalCancel) ~= "function" or originalCancel == cancelActionWrapper then
@@ -271,12 +578,9 @@ local function queueDirectEat(items, percentage, playerNum, openingRecipe, eatPe
     local details, reason = canUseDirectSource(player, item)
     if not details then return false, reason end
 
-    local mask = ISInventoryPaneContextMenu.getEatingMask(player, true)
-    local action = ISEatFoodAction:new(player, details.item, percentage)
-    if not markDirect(action, details, "eat") then return false, "action-create-failed" end
-    action.chilaSedaRestoreMask = mask or nil
-    ISTimedActionQueue.add(action)
-    if mask then ISTimedActionQueue.add(ISWearClothing:new(player, mask, 50)) end
+    local mask = ISInventoryPaneContextMenu.getEatingMask(player, false)
+    local flow, flowReason = startConsumeFlow(player, details, mask, "eat", details.item, percentage)
+    if not flow then return false, flowReason end
     trace("event=dispatch kind=eat item=" .. itemType(details.item)
         .. " portion=" .. tostring(percentage)
         .. " eatPercentage=" .. tostring(eatPercentage))
@@ -288,15 +592,37 @@ local function queueDirectDrink(inputItem, percentage, player, openingRecipe)
     local details, reason = canUseDirectSource(player, inputItem)
     if not details then return false, reason end
 
-    local mask = ISInventoryPaneContextMenu.getEatingMask(player, true)
-    -- Vanilla's constructor is (character, item, percentage); retain exact portion.
-    local action = ISDrinkFluidAction:new(player, inputItem, percentage)
-    if not markDirect(action, details, "drink") then return false, "action-create-failed" end
-    action.chilaSedaRestoreMask = mask or nil
-    ISTimedActionQueue.add(action)
-    if mask then ISTimedActionQueue.add(ISWearClothing:new(player, mask, 50)) end
+    local mask = ISInventoryPaneContextMenu.getEatingMask(player, false)
+    local flow, flowReason = startConsumeFlow(player, details, mask,
+        "drink", inputItem, percentage)
+    if not flow then return false, flowReason end
     trace("event=dispatch kind=drink item=" .. itemType(details.item)
         .. " portion=" .. tostring(percentage))
+    return true
+end
+
+local function queueDirectThirst(inputItem, player, percentage, openingRecipe)
+    if openingRecipe then return false, "opening-recipe-uses-vanilla" end
+    local details, reason = canUseDirectSource(player, inputItem)
+    if not details then return false, reason end
+    local mask = ISInventoryPaneContextMenu.getEatingMask(player, false)
+    local flow, flowReason = startConsumeFlow(player, details, mask,
+        "thirst", details.item, percentage)
+    if not flow then return false, flowReason end
+    trace("event=dispatch kind=thirst item=" .. itemType(details.item)
+        .. " uses=" .. tostring(percentage))
+    return true
+end
+
+local function queueDirectPill(item, playerNum)
+    local player = type(getSpecificPlayer) == "function" and getSpecificPlayer(playerNum) or nil
+    local details, reason = canUseDirectSource(player, item)
+    if not details then return false, reason end
+    local mask = ISInventoryPaneContextMenu.getEatingMask(player, false)
+    local flow, flowReason = startConsumeFlow(player, details, mask,
+        "pill", details.item, 1)
+    if not flow then return false, flowReason end
+    trace("event=dispatch kind=pill item=" .. itemType(details.item))
     return true
 end
 
@@ -308,6 +634,9 @@ local function install()
     if not ISInventoryPaneContextMenu or not ISTimedActionQueue then return end
     installActionClass(ISEatFoodAction, "eat")
     installActionClass(ISDrinkFluidAction, "drink")
+    installActionClass(ISDrinkFromBottle, "thirst")
+    installActionClass(ISTakePillAction, "pill")
+    installQueueFlowBridge()
     installCancelActionBridge()
 
     local menu = ISInventoryPaneContextMenu
@@ -330,6 +659,26 @@ local function install()
             if ok then return end
             trace("event=dispatch result=vanilla kind=drink reason=" .. tostring(reason))
             return originalDrink(item, percentage, player, openingRecipe, realItem, ...)
+        end
+    end
+
+    local originalThirst = menu.onDrinkForThirst
+    if type(originalThirst) == "function" then
+        menu.onDrinkForThirst = function(item, player, percentage, openingRecipe, ...)
+            local ok, reason = queueDirectThirst(item, player, percentage, openingRecipe)
+            if ok then return end
+            trace("event=dispatch result=vanilla kind=thirst reason=" .. tostring(reason))
+            return originalThirst(item, player, percentage, openingRecipe, ...)
+        end
+    end
+
+    local originalTakePill = menu.takePill
+    if type(originalTakePill) == "function" then
+        menu.takePill = function(item, playerNum, ...)
+            local ok, reason = queueDirectPill(item, playerNum)
+            if ok then return end
+            trace("event=dispatch result=vanilla kind=pill reason=" .. tostring(reason))
+            return originalTakePill(item, playerNum, ...)
         end
     end
     installed = true
