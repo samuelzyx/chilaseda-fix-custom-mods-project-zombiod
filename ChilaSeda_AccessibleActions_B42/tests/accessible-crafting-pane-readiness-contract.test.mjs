@@ -15,7 +15,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 test("vanilla container lookup waits for complete inventory and loot panes", () => {
-  const lua = fs.readFileSync(luaPath, "utf8");
+  const lua = fs.readFileSync(luaPath, "utf8").replace(/\r\n/g, "\n");
   const helperStart = lua.indexOf("local function getReadyVanillaContainers(");
   const helperEnd = lua.indexOf("\n\n    ISInventoryPaneContextMenu.getContainers = function", helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart, "container readiness helper found");
