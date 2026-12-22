@@ -27,3 +27,58 @@ elseif not lists.BedroomSideTable then
 else
 	trace("distribution alias not needed; BedroomSideTable already exists")
 end
+
+local function auditZombieWeaponAttachments()
+	local definitions = AttachedWeaponDefinitions
+	if type(definitions) ~= "table" then
+		trace("zombie attached-weapon audit fallback=definitions-unavailable")
+		return
+	end
+	local outfits = definitions.attachedWeaponCustomOutfit
+	if type(outfits) ~= "table" then
+		trace("zombie attached-weapon audit fallback=custom-outfits-unavailable")
+		return
+	end
+	for _, name in ipairs({ "Bandit_Early", "Bandit_Mid", "Bandit_Late" }) do
+		if type(outfits[name]) ~= "table" then
+			trace("zombie attached-weapon audit fallback=vanilla-outfit-missing name=" .. name)
+			return
+		end
+	end
+	local expected = {
+		Bandit = 5,
+		PrivateMilitia = 2,
+		Police = 1,
+		PoliceState = 1,
+		PoliceRiot = 1,
+		HockeyPsycho = 1,
+	}
+	local total = 0
+	for name, expectedCount in pairs(expected) do
+		local outfit = outfits[name]
+		if type(outfit) ~= "table" or type(outfit.weapons) ~= "table" then
+			trace("zombie attached-weapon audit fallback=custom-outfit-missing name=" .. name)
+			return
+		end
+		local count = 0
+		for _, weapon in ipairs(outfit.weapons) do
+			if type(weapon) ~= "table" then
+				trace("zombie attached-weapon audit fallback=invalid-entry name=" .. name)
+				return
+			end
+			count = count + 1
+		end
+		if count ~= expectedCount then
+			trace("zombie attached-weapon audit fallback=sparse-or-incomplete name=" .. name .. " count=" .. count)
+			return
+		end
+		total = total + count
+	end
+	trace("zombie attached-weapon audit result=ready vanilla=Bandit_Early/Mid/Late custom=6 entries=" .. total)
+end
+
+if Events and Events.OnGameBoot and Events.OnGameBoot.Add then
+	Events.OnGameBoot.Add(auditZombieWeaponAttachments)
+else
+	trace("zombie attached-weapon audit fallback=OnGameBoot-unavailable")
+end

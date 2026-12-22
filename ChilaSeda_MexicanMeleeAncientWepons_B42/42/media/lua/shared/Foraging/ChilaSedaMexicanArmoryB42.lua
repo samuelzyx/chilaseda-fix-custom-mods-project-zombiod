@@ -36,6 +36,22 @@ local sharpenableWeaponIds = {
 	armamaya = true,
 }
 
+local function itemHasTag(item, expectedTag)
+	local ok, tags = pcall(function() return item:getTags() end)
+	if not ok or not tags then return nil end
+	local iteratorOk, iterator = pcall(function() return tags:iterator() end)
+	if not iteratorOk or not iterator then return nil end
+	while true do
+		local hasNextOk, hasNext = pcall(function() return iterator:hasNext() end)
+		if not hasNextOk then return nil end
+		if not hasNext then return false end
+		local nextOk, tag = pcall(function() return iterator:next() end)
+		if not nextOk or not tag then return nil end
+		local nameOk, name = pcall(function() return tag:toString() end)
+		if nameOk and name == expectedTag then return true end
+	end
+end
+
 local function auditWeaponItemTypes()
 	local manager = ScriptManager and ScriptManager.instance
 	if not manager or not ItemType or not ItemType.WEAPON then
@@ -46,25 +62,31 @@ local function auditWeaponItemTypes()
 	local valid = 0
 	local invalid = {}
 	local invalidModels = {}
-	local sharpenableTag
-	local sharpenableTagReady = false
-	if luajava and type(luajava.bindClass) == "function" then
-		local ok, itemTagClass = pcall(luajava.bindClass, "zombie.scripting.objects.ItemTag")
-		if ok and itemTagClass then
-			sharpenableTag = itemTagClass.SHARPENABLE
-			sharpenableTagReady = sharpenableTag ~= nil
-		end
-	end
+	local sharpenableTagReady = true
 	local sharpenableFound = 0
 	local sharpenableMismatches = {}
 	for _, id in ipairs(weaponItemIds) do
 		local item = manager:FindItem("MexicanMeleeAncientWepons." .. id)
 		if item and item:isItemType(ItemType.WEAPON) then
 			valid = valid + 1
+			local collisionOk, weaponLength, maxRange, minAngle = pcall(function()
+				return item.weaponLength, item:getMaxRange(), item:getMinAngle()
+			end)
+			if collisionOk and type(weaponLength) == "number" and type(maxRange) == "number"
+				and type(minAngle) == "number" then
+				trace("weapon collision result=ready item=" .. id
+					.. " weaponLength=" .. tostring(weaponLength)
+					.. " maxRange=" .. tostring(maxRange)
+					.. " minAngle=" .. tostring(minAngle))
+			else
+				trace("weapon collision fallback=script-properties-unavailable item=" .. id)
+			end
 			if sharpenableTagReady then
-				local ok, sharpenable = pcall(function() return item:hasTag(sharpenableTag) end)
+				local sharpenable = itemHasTag(item, "base:sharpenable")
 				local expected = sharpenableWeaponIds[id] == true
-				if ok and sharpenable == expected then
+				if sharpenable == nil then
+					sharpenableTagReady = false
+				elseif sharpenable == expected then
 					if sharpenable then sharpenableFound = sharpenableFound + 1 end
 				else
 					sharpenableMismatches[#sharpenableMismatches + 1] = id
@@ -114,7 +136,7 @@ local function auditWeaponItemTypes()
 	if sharpenableTagReady and #sharpenableMismatches == 0 and sharpenableFound == 11 and valid == #weaponItemIds then
 		trace("weapon sharpen audit result=ready eligible=11 blunt=5 tag=base:sharpenable")
 	elseif not sharpenableTagReady then
-		trace("weapon sharpen audit fallback=ItemTag.SHARPENABLE-unavailable")
+		trace("weapon sharpen audit fallback=ItemScript.getTags-unavailable")
 	else
 		trace("weapon sharpen audit fallback=tag-mismatch eligible=" .. tostring(sharpenableFound)
 			.. " mismatched=" .. table.concat(sharpenableMismatches, ","))

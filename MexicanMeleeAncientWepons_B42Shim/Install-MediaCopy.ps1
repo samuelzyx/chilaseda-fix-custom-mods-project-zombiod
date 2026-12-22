@@ -89,6 +89,33 @@ end
 		ExpectedCount = 8
 		RejectMarker = 'MexicanMeleeAncientWepons.mazoquahololli'
 	}
+	@{
+		RelativePath = 'lua/server/items/MexicanMeleeAncientWepons_Distributions.lua'
+		Marker = 'AttachedWeaponDefinitions.attachedWeaponCustomOutfit = {}'
+		Replacement = 'AttachedWeaponDefinitions.attachedWeaponCustomOutfit = AttachedWeaponDefinitions.attachedWeaponCustomOutfit or {}'
+	}
+	@{
+		RelativePath = 'lua/server/items/MexicanMeleeAncientWepons_Distributions.lua'
+		Marker = '"UpperRight_L"'
+		Replacement = '"UpperLeg_R"'
+		ExpectedCount = 2
+	}
+	@{
+		RelativePath = 'lua/server/items/MexicanMeleeAncientWepons_Distributions.lua'
+		Marker = "-- random knife (low quality weapon) in the right leg`r`nAttachedWeaponDefinitions.MexicanMeleeAncientWeponsknifeLowQualityLeftLeg = {"
+		Replacement = "-- random knife (low quality weapon) in the right leg`r`nAttachedWeaponDefinitions.MexicanMeleeAncientWeponsknifeLowQualityRightLeg = {"
+	}
+	@{
+		RelativePath = 'lua/server/items/MexicanMeleeAncientWepons_Distributions.lua'
+		Marker = 'AttachedWeaponDefinitions.MexicanMeleeAncientWeponsnightstick'
+		Replacement = 'AttachedWeaponDefinitions.nightstick'
+		ExpectedCount = 4
+	}
+	@{
+		RelativePath = 'lua/server/items/MexicanMeleeAncientWepons_Distributions.lua'
+		Marker = 'AttachedWeaponDefinitions.MexicanMeleeAncientWeponshammerBelt'
+		Replacement = 'AttachedWeaponDefinitions.hammerBelt_Bandit'
+	}
 )
 
 if (-not (Test-Path -LiteralPath $sourceMedia -PathType Container)) {

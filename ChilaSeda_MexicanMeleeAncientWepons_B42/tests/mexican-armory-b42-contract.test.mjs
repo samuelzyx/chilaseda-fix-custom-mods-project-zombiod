@@ -26,8 +26,32 @@ const lua = `${bootstrapLua}\n${actionLua}\n${distributionLua}`;
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const shimInfo = fs.readFileSync(path.join(shimRoot, "42/mod.info"), "utf8");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
+const vanillaWeaponScript = fs.readFileSync(
+  path.join(gameRoot, "media/scripts/generated/items/weapon.txt"),
+  "utf8",
+);
+const vanillaWeaponModels = fs.readFileSync(
+  path.join(gameRoot, "media/scripts/generated/models_weapons.txt"),
+  "utf8",
+);
 const workshopModRoot = process.env.PZ_MEXICAN_WORKSHOP_MOD ?? "J:/SteamLibrary/steamapps/workshop/content/108600/2861943662/mods/Mexiox's - Mexican Melee Ancient Weapons";
+const workshopWeaponScript = fs.readFileSync(
+  path.join(workshopModRoot, "media/scripts/MexicanMeleeAncientWepons_armas.txt"),
+  "utf8",
+);
+const workshopWeaponModels = fs.readFileSync(
+  path.join(workshopModRoot, "media/scripts/MexicanMeleeAncientWepons_modelos.txt"),
+  "utf8",
+);
+const viewpointGearPreview = fs.readFileSync(
+  "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/lua/client/Viewpoint_InvGear.lua",
+  "utf8",
+);
 const gameLuaRoot = path.join(gameRoot, "media/lua");
+const vanillaAttachedWeaponDefinitions = fs.readFileSync(
+  path.join(gameLuaRoot, "shared/Definitions/AttachedWeaponDefinitions.lua"),
+  "utf8",
+);
 const vanillaHotbarAttach = fs.readFileSync(path.join(gameLuaRoot, "client/Hotbar/ISHotbarAttachDefinition.lua"), "utf8");
 const vanillaAttachedLocations = fs.readFileSync(path.join(gameLuaRoot, "shared/NPCs/AttachedLocations.lua"), "utf8");
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
@@ -44,6 +68,22 @@ function scriptBlock(source, type, name) {
     if (depth === 0) return source.slice(match.index, index + 1);
   }
   return null;
+}
+
+function attachmentTransform(block, attachmentId) {
+  const attachment = block.match(new RegExp(
+    `attachment\\s+${attachmentId}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`,
+  ))?.[1];
+  assert.ok(attachment, `model has ${attachmentId} attachment`);
+  const vector = (field) => attachment.match(new RegExp(
+    `\\b${field}\\s*=\\s*([^,]+),`, "i",
+  ))?.[1].trim().split(/\s+/).map(Number);
+  const result = { offset: vector("offset"), rotate: vector("rotate") };
+  assert.equal(result.offset?.length, 3, `${attachmentId} offset has 3 axes`);
+  assert.equal(result.rotate?.length, 3, `${attachmentId} rotation has 3 axes`);
+  assert.ok([...result.offset, ...result.rotate].every(Number.isFinite),
+    `${attachmentId} transform values are finite`);
+  return result;
 }
 
 function matchingBraceEnd(source, openIndex) {
@@ -105,6 +145,21 @@ function xModelBounds(source) {
       .map((vertex) => vertex.slice(1).map(Number));
     assert.equal(vertices.length, vertexCount, "X mesh vertex count matches its vertex table");
     assert.ok(vertices.flat().every(Number.isFinite), "X mesh vertices are finite");
+    const faceHeader = /^\s*(\d+)\s*;\s*/.exec(tail.slice(faceStart.index));
+    assert.ok(faceHeader, "X mesh has a face table");
+    const faceCount = Number(faceHeader[1]);
+    let faceCursor = faceStart.index + faceHeader[0].length;
+    for (let faceIndex = 0; faceIndex < faceCount; faceIndex += 1) {
+      const face = /^\s*(\d+)\s*;\s*([\d,\s]+);\s*,?/.exec(tail.slice(faceCursor));
+      assert.ok(face, `X mesh face ${faceIndex} has an index row`);
+      const polygonSize = Number(face[1]);
+      const indices = face[2].split(",").map((value) => Number(value.trim()));
+      assert.ok(polygonSize >= 3, `X mesh face ${faceIndex} has at least 3 vertices`);
+      assert.equal(indices.length, polygonSize, `X mesh face ${faceIndex} index count matches`);
+      assert.ok(indices.every((index) => Number.isInteger(index) && index >= 0 && index < vertexCount),
+        `X mesh face ${faceIndex} indices resolve to mesh vertices`);
+      faceCursor += face[0].length;
+    }
     const uvText = meshBody.match(/MeshTextureCoords\s*\{\s*(\d+)\s*;([\s\S]*?)\}/)?.[2];
     if (uvText !== undefined) {
       const uvCount = Number(meshBody.match(/MeshTextureCoords\s*\{\s*(\d+)\s*;/)?.[1]);
@@ -134,16 +189,17 @@ function xModelBounds(source) {
 }
 
 test("B42 bootstrap restores native foraging and normalizes legacy definitions", () => {
+  let expectedInstalledMexicanWeaponDistributions;
   assert.match(modInfo, /^id=ChilaSeda_MexicanMeleeAncientWepons_B42$/m);
   assert.match(modInfo, /^require=ZombieBuddy,Viewpoint$/m);
   assert.match(modInfo, /^loadModBefore=MexicanMeleeAncientWepons$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(modInfo, /^versionMax=42\.23$/m);
-  assert.match(modInfo, /^modversion=0\.1\.13$/m);
+  assert.match(modInfo, /^modversion=0\.1\.15$/m);
   assert.match(shimInfo, /^id=MexicanMeleeAncientWepons$/m);
   assert.match(shimInfo, /^versionMin=42.22$/m);
   assert.match(shimInfo, /^versionMax=42\.23$/m);
-  assert.match(shimInfo, /^modversion=0\.1\.5$/m);
+  assert.match(shimInfo, /^modversion=0\.1\.7$/m);
   assert.match(shimInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(lua, /ChilaSedaMexicanArmoryB42TraceEnabled = true/);
   assert.match(lua, /weapon audit result=ready itemType=base:weapon/);
@@ -152,7 +208,11 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(lua, /weapon model fallback=incomplete-model-script item=/);
   assert.match(lua, /weapon model audit result=ready count=/);
   assert.match(lua, /weapon sharpen audit result=ready eligible=11 blunt=5 tag=base:sharpenable/);
-  assert.match(lua, /weapon sharpen audit fallback=ItemTag\.SHARPENABLE-unavailable/);
+  assert.match(lua, /weapon sharpen audit fallback=ItemScript\.getTags-unavailable/);
+  assert.match(distributionLua, /zombie attached-weapon audit result=ready vanilla=Bandit_Early\/Mid\/Late custom=6 entries=/);
+  assert.match(distributionLua, /zombie attached-weapon audit fallback=sparse-or-incomplete/);
+  assert.match(lua, /item:getTags\(\)/);
+  assert.match(lua, /tag:toString\(\)/);
   assert.match(lua, /ScriptManager and ScriptManager\.instance/);
   assert.match(lua, /FindItem\("MexicanMeleeAncientWepons\." \.\. id\)/);
   assert.match(lua, /item:isItemType\(ItemType\.WEAPON\)/);
@@ -255,6 +315,23 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     bateconsilex: 1.40,
     armamaya: 1.20,
   };
+  const copperAxe = scriptBlock(weaponOverride, "item", "hachadecobre");
+  const vanillaAxe = scriptBlock(vanillaWeaponScript, "item", "Axe");
+  assert.ok(copperAxe, "Copper Axe definition exists");
+  assert.ok(vanillaAxe, "B42 red/fire Axe reference exists");
+  for (const field of [
+    "ConditionLowerChanceOneIn",
+    "ConditionMax",
+    "HeadCondition",
+    "HeadConditionLowerChanceMultiplier",
+  ]) {
+    const copperValue = copperAxe.match(new RegExp(`\\b${field}\\s*=\\s*([0-9.]+)\\s*,`, "i"))?.[1];
+    const vanillaValue = vanillaAxe.match(new RegExp(`\\b${field}\\s*=\\s*([0-9.]+)\\s*,`, "i"))?.[1];
+    assert.ok(vanillaValue !== undefined, `B42 Axe has ${field}`);
+    assert.equal(copperValue, vanillaValue, `Copper Axe matches B42 Axe ${field} wear behavior`);
+  }
+  assert.doesNotMatch(copperAxe, /OnBreak\s*=\s*OnBreak\.FireAxe\b/i,
+    "Copper Axe does not drop Fire Axe parts when it breaks");
   const sharpenableWeaponIds = [
     "macuahitultdemano",
     "hachadesilex",
@@ -354,6 +431,10 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     const maxDamage = Number(block.match(/\bMaxDamage\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
     const minRange = Number(block.match(/\bMinRange\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
     const maxRange = Number(block.match(/\bMaxRange\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
+    const wearChance = Number(block.match(/\bConditionLowerChanceOneIn\s*=\s*(\d+)\s*,/i)?.[1]);
+    const conditionMax = Number(block.match(/\bConditionMax\s*=\s*(\d+)\s*,/i)?.[1]);
+    assert.ok(Number.isInteger(wearChance) && wearChance > 0, `${id} has a positive integer wear chance`);
+    assert.ok(Number.isInteger(conditionMax) && conditionMax > 0, `${id} has a positive condition maximum`);
     assert.ok(maxDamage >= minDamage, `${id} damage interval is ordered`);
     assert.ok(maxRange >= minRange, `${id} reach interval is ordered`);
     const attachmentType = block.match(/AttachmentType\s*=\s*([A-Za-z0-9_]+)\s*,/i)?.[1];
@@ -363,6 +444,62 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
         `${id} back attachment resolves to vanilla body location ${location}`);
     }
   }
+  const collisionPeers = {
+    macuahitultdemano: "Machete",
+    hachadesilex: "HandAxe",
+    hachadecobre: "HandAxe",
+    hachaobsidiana: "HandAxe",
+    espadamacuahuitl: "Katana",
+    cuchillotecpal: "HuntingKnife",
+    lanzateputzopilli: "SpearHuntingKnife",
+    espadaezilacatzin: "Katana",
+    lanzadenamor: "SpearHuntingKnife",
+    espadaderosita: "Katana",
+    masodeplebeyo: "BallPeenHammerForged",
+    garrotedeguerrero: "ClubHammer",
+    cuauhololli: "LargeBranch",
+    bateconobsidiana: "BaseballBat",
+    bateconsilex: "BaseballBat",
+    armamaya: "MeatCleaver",
+  };
+  assert.deepEqual(Object.keys(collisionPeers).sort(), Object.keys(weaponTargets).sort(),
+    "every custom weapon has a Build 42 collision equivalent");
+  const effectiveWeaponLength = (block, id) => {
+    const values = [...block.matchAll(/\bWeaponLength\s*=\s*(-?\d+(?:\.\d+)?)\s*,/gi)];
+    const value = values.at(-1)?.[1];
+    return value === undefined ? 0.4 : Number(value);
+  };
+  const collisionLengths = {};
+  for (const [id, peerId] of Object.entries(collisionPeers)) {
+    const customBlock = scriptBlock(weaponOverride, "item", id);
+    const vanillaBlock = scriptBlock(vanillaWeaponScript, "item", peerId);
+    assert.ok(customBlock, `${id} B42 combat definition exists`);
+    assert.ok(vanillaBlock, `${id} vanilla collision peer exists: ${peerId}`);
+    const actualLength = effectiveWeaponLength(customBlock, id);
+    const vanillaLength = effectiveWeaponLength(vanillaBlock, peerId);
+    assert.ok(Math.abs(actualLength - vanillaLength) < 0.0001,
+      `${id} effective hit-bone collision length matches vanilla ${peerId}`);
+    collisionLengths[id] = actualLength;
+    const b41Block = scriptBlock(workshopWeaponScript, "item", id);
+    assert.ok(b41Block, `${id} original B41 weapon definition exists`);
+    for (const field of ["MinRange", "MaxRange", "MinAngle", "MaxAngle", "HitAngleMod",
+      "MaxHitCount", "SwingAnim", "TwoHandWeapon", "WeaponSprite", "AttachmentType"]) {
+      const valueOf = (block) => [...block.matchAll(new RegExp(
+        `\\b${field}\\s*=\\s*([^,\\r\\n]+)`, "gi",
+      ))].at(-1)?.[1].trim().toLowerCase() ?? null;
+      assert.equal(valueOf(customBlock), valueOf(b41Block),
+        `${id} keeps its original B41 ${field} design in B42`);
+    }
+  }
+  assert.match(viewpointGearPreview,
+    /function ViewpointInvAvatar:bind\(player\)[\s\S]*?self:setCharacter\(player\)/,
+    "Viewpoint's equipment preview draws the actual player and its vanilla attachments");
+  const copiedWeaponScript = fs.readFileSync(
+    path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_armas.txt"),
+    "utf8",
+  );
+  assert.equal(copiedWeaponScript, weaponOverride,
+    "the local B42 shim carries the same weapon collision definitions as the bridge");
   const modelOverridePath = path.join(
     modRoot,
     "42/media/scripts/MexicanMeleeAncientWepons_modelos.txt",
@@ -373,9 +510,46 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     "utf8",
   );
   assert.equal(copiedModels, modelOverride);
+  const vanillaModelPeers = {
+    hachadesilex: "HandAxe",
+    hachadecobre: "HandAxe",
+    hachaobsidiana: "HandAxe",
+    cuchillotecpal: "HuntingKnife",
+    macuahitultdemano: "Machete",
+    armamaya: "Machete",
+    lanzateputzopilli: "SpearCrafted",
+    lanzadenamor: "SpearCrafted",
+    espadamacuahuitl: "BaseballBat",
+    bateconobsidiana: "BaseballBat",
+    bateconsilex: "BaseballBat",
+    espadaezilacatzin: "BaseballBat",
+    espadaderosita: "BaseballBat",
+    cuauhololli: "BaseballBat",
+    masodeplebeyo: "LeadPipe",
+    garrotedeguerrero: "LeadPipe",
+  };
   for (const id of Object.keys(weaponTargets)) {
     const block = scriptBlock(modelOverride, "model", id);
+    const b41Block = scriptBlock(workshopWeaponModels, "model", id);
     assert.ok(block, `3D model definition exists: ${id}`);
+    assert.ok(b41Block, `original B41 3D model definition exists: ${id}`);
+    assert.equal(block.match(/\bmesh\s*=\s*([^,]+),/i)?.[1].trim(),
+      b41Block.match(/\bmesh\s*=\s*([^,]+),/i)?.[1].trim(),
+      `${id} keeps the original B41 mesh`);
+    assert.equal(block.match(/\btexture\s*=\s*([^,]+),/i)?.[1].trim(),
+      b41Block.match(/\btexture\s*=\s*([^,]+),/i)?.[1].trim(),
+      `${id} keeps the original B41 texture`);
+    const vanillaPeer = scriptBlock(vanillaWeaponModels, "model", vanillaModelPeers[id]);
+    assert.ok(vanillaPeer, `${id} vanilla held-model peer exists: ${vanillaModelPeers[id]}`);
+    for (const attachmentId of ["world", "Bip01_Prop2"]) {
+      const actual = attachmentTransform(block, attachmentId);
+      const expected = attachmentTransform(vanillaPeer, attachmentId);
+      for (const field of attachmentId === "world" ? ["rotate"] : ["offset", "rotate"]) {
+        assert.ok(actual[field].every((value, index) =>
+          Math.abs(value - expected[field][index]) < 0.0001),
+        `${id} ${attachmentId} ${field} matches vanilla ${vanillaModelPeers[id]}`);
+      }
+    }
     assert.match(block, /attachment\s+world\s*\{[\s\S]*?offset\s*=[^,]+,[\s\S]*?rotate\s*=[^,]+,/,
       `${id} has a world/floor transform`);
     assert.match(block, /attachment\s+Bip01_Prop2\s*\{[\s\S]*?offset\s*=[^,]+,[\s\S]*?rotate\s*=[^,]+,/,
@@ -408,6 +582,8 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
       `${id} mesh long axis follows the B42 positive-Y hand/world basis`);
     assert.ok(Math.max(...spans) < 1.5,
       `${id} mesh remains within a plausible one-meter weapon envelope`);
+    assert.ok(bounds.flat().every((coordinate) => Math.abs(coordinate) < 1.5),
+      `${id} mesh remains close enough to its attachment origin to render on the avatar`);
     assert.ok(bounds[1][1] > Math.abs(bounds[1][0]),
       `${id} weapon head extends from the grip in positive Y`);
     const texturePath = texture && path.join(workshopModRoot, "media/textures", `${texture}.png`);
@@ -558,6 +734,37 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(mediaInstaller, /Copy-Item -LiteralPath \$override/);
   assert.match(mediaInstaller, /Final media path escapes the shim folder/);
   assert.match(mediaInstaller, /luaCompatibilityPatches/);
+  for (const [marker, replacement] of [
+    ["AttachedWeaponDefinitions.attachedWeaponCustomOutfit = {}", "AttachedWeaponDefinitions.attachedWeaponCustomOutfit = AttachedWeaponDefinitions.attachedWeaponCustomOutfit or {}"],
+    ['"UpperRight_L"', '"UpperLeg_R"'],
+    ["AttachedWeaponDefinitions.MexicanMeleeAncientWeponsknifeLowQualityLeftLeg = {", "AttachedWeaponDefinitions.MexicanMeleeAncientWeponsknifeLowQualityRightLeg = {"],
+    ["AttachedWeaponDefinitions.MexicanMeleeAncientWeponsnightstick", "AttachedWeaponDefinitions.nightstick"],
+    ["AttachedWeaponDefinitions.MexicanMeleeAncientWeponshammerBelt", "AttachedWeaponDefinitions.hammerBelt_Bandit"],
+  ]) {
+    assert.ok(mediaInstaller.includes(marker) && mediaInstaller.includes(replacement),
+      `installer applies checked zombie-weapon distribution fix: ${marker}`);
+  }
+  const workshopOriginalDistributions = fs.readFileSync(
+    path.join(workshopModRoot, "media/lua/server/items/MexicanMeleeAncientWepons_Distributions.lua"),
+    "utf8",
+  );
+  let expectedInstalledDistributions = workshopOriginalDistributions;
+  const installerDistributionPatches = [
+    ["require 'Items/ProceduralDistributions'", "require 'Items/ProceduralDistributions'\n\nlocal distributionLists = ProceduralDistributions and ProceduralDistributions.list\nif distributionLists and not distributionLists.BedroomSideTable and distributionLists.BedroomSidetable then\n\tdistributionLists.BedroomSideTable = distributionLists.BedroomSidetable\nend"],
+    ["MexicanMeleeAncientWepons.mazoquahololli", "MexicanMeleeAncientWepons.cuauhololli"],
+    ["AttachedWeaponDefinitions.attachedWeaponCustomOutfit = {}", "AttachedWeaponDefinitions.attachedWeaponCustomOutfit = AttachedWeaponDefinitions.attachedWeaponCustomOutfit or {}"],
+    ['"UpperRight_L"', '"UpperLeg_R"'],
+    ["-- random knife (low quality weapon) in the right leg\r\nAttachedWeaponDefinitions.MexicanMeleeAncientWeponsknifeLowQualityLeftLeg = {", "-- random knife (low quality weapon) in the right leg\r\nAttachedWeaponDefinitions.MexicanMeleeAncientWeponsknifeLowQualityRightLeg = {"],
+    ["AttachedWeaponDefinitions.MexicanMeleeAncientWeponsnightstick", "AttachedWeaponDefinitions.nightstick"],
+    ["AttachedWeaponDefinitions.MexicanMeleeAncientWeponshammerBelt", "AttachedWeaponDefinitions.hammerBelt_Bandit"],
+  ];
+  const expectedPatchCounts = [1, 8, 1, 2, 1, 4, 1];
+  for (const [[marker, replacement], expectedCount] of installerDistributionPatches.map((patch, index) => [patch, expectedPatchCounts[index]])) {
+    const count = expectedInstalledDistributions.split(marker).length - 1;
+    assert.equal(count, expectedCount, `Workshop source has expected distribution patch count for ${marker}`);
+    expectedInstalledDistributions = expectedInstalledDistributions.replaceAll(marker, replacement);
+  }
+  expectedInstalledMexicanWeaponDistributions = expectedInstalledDistributions;
   const vanillaAction = fs.readFileSync(
     path.join(gameLuaRoot, "shared/Foraging/ISForageAction.lua"),
     "utf8",
@@ -578,6 +785,8 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     path.join(copiedMedia, "lua/server/items/MexicanMeleeAncientWepons_Distributions.lua"),
     "utf8",
   );
+  assert.equal(workshopDistributions.trimEnd(), expectedInstalledMexicanWeaponDistributions.trimEnd(),
+    "active local media contains the exact checked distribution patches applied to Workshop source");
   assert.doesNotMatch(workshopDistributions, /MexicanMeleeAncientWepons\.mazoquahololli/,
     "loot no longer references the undefined stale weapon ID");
   const workshopForageDefinitions = fs.readFileSync(
@@ -685,6 +894,21 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(vanillaForageSystem, /triggerEvent\("preAddItemDefs", forageSystem\)/);
   assert.match(vanillaForageSystem, /function forageSystem\.getPerkLevel\(_character, _itemDef\)/);
   assert.match(workshopDistributions, /require ['"]Items\/ProceduralDistributions['"]/);
+  assert.match(workshopDistributions, /attachedWeaponCustomOutfit = AttachedWeaponDefinitions\.attachedWeaponCustomOutfit or \{\}/,
+    "the mod must extend the vanilla outfit table instead of clearing it");
+  assert.doesNotMatch(workshopDistributions, /MexicanMeleeAncientWepons(?:nightstick|hammerBelt)/,
+    "zombie outfit lists must not contain references to undefined custom definitions");
+  assert.doesNotMatch(workshopDistributions, /UpperRight_L/,
+    "right-leg zombie weapons must use the valid B42 upper-leg blood location");
+  const attachedWeaponLocations = [...workshopDistributions.matchAll(/weaponLocation\s*=\s*\{([^}]*)\}/g)]
+    .flatMap(([, locations]) => [...locations.matchAll(/"([^"]+)"/g)].map(([, location]) => location));
+  assert.ok(attachedWeaponLocations.length > 0, "mod defines zombie attached-weapon locations");
+  for (const location of attachedWeaponLocations) {
+    assert.ok(vanillaAttachedLocations.includes(`getOrCreateLocation("${location}")`),
+      `zombie weapon location resolves to a B42 attachment: ${location}`);
+  }
+  assert.match(vanillaAttachedWeaponDefinitions, /AttachedWeaponDefinitions\.attachedWeaponCustomOutfit\.Bandit_Early =/);
+  assert.match(vanillaAttachedWeaponDefinitions, /AttachedWeaponDefinitions\.weaponInStomach =/);
   assert.ok(fs.existsSync(path.join(gameLuaRoot, "server/Items/ProceduralDistributions.lua")));
   assert.ok(fs.existsSync(path.join(gameLuaRoot, "shared/Definitions/HairOutfitDefinitions.lua")));
   assert.ok(fs.existsSync(path.join(gameLuaRoot, "shared/NPCs/ZombiesZoneDefinition.lua")));
@@ -711,6 +935,14 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   const distributionTables = distributionListNames
     .map((name) => `[${JSON.stringify(name)}] = { items = {} }`)
     .join(", ");
+  const collisionProfilesLua = Object.entries(collisionLengths)
+    .map(([id, weaponLength]) => {
+      const block = scriptBlock(weaponOverride, "item", id);
+      const maxRange = Number(block.match(/\bMaxRange\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
+      const minAngle = Number(block.match(/\bMinAngle\s*=\s*(-?\d+(?:\.\d+)?)\s*,/i)?.[1]);
+      return `  ${id} = { weaponLength = ${weaponLength}, maxRange = ${maxRange}, minAngle = ${minAngle} },`;
+    })
+    .join("\n");
   const prelude = String.raw`
 require = function() return true end
 ISBaseIcon = {
@@ -733,14 +965,41 @@ Events = {
 ItemType = { WEAPON = {} }
 CONTRACT_TRACES = {}
 print = function(...) CONTRACT_TRACES[#CONTRACT_TRACES + 1] = table.concat({...}, " ") end
+local sharpenableItems = {
+  macuahitultdemano = true, hachadesilex = true, hachadecobre = true,
+  hachaobsidiana = true, espadamacuahuitl = true, cuchillotecpal = true,
+  lanzateputzopilli = true, espadaezilacatzin = true, lanzadenamor = true,
+  espadaderosita = true, armamaya = true,
+}
+local collisionProfiles = {
+${collisionProfilesLua}
+}
+local function tagsFor(id)
+  local values = {}
+  if sharpenableItems[id] then
+    values[1] = { toString = function() return "base:sharpenable" end }
+  end
+  return { iterator = function()
+    local index = 0
+    return {
+      hasNext = function() return index < #values end,
+      next = function() index = index + 1; return values[index] end,
+    }
+  end }
+end
 ScriptManager = {
   instance = {
     FindItem = function(_, fullType)
       local id = fullType:match("%.([^.]+)$")
+      local collision = collisionProfiles[id]
       return {
+        weaponLength = collision.weaponLength,
         isItemType = function(_, itemType) return itemType == ItemType.WEAPON end,
         getWorldStaticModel = function() return id end,
         getWeaponSprite = function() return id end,
+        getMaxRange = function() return collision.maxRange end,
+        getMinAngle = function() return collision.minAngle end,
+        getTags = function() return tagsFor(id) end,
       }
     end,
     getModelScript = function(_, modelId)
@@ -801,8 +1060,23 @@ assert(forageDefs == forageSystem.forageDefinitions)
 assert(ChilaSedaMexicanArmoryB42TraceEnabled == true)
 assert(#Events.preAddCatDefs.callbacks == 1)
 assert(#Events.preAddItemDefs.callbacks == 1)
-assert(#Events.OnGameBoot.callbacks == 2)
+assert(#Events.OnGameBoot.callbacks == 3)
 assert(ProceduralDistributions.list.BedroomSideTable == ProceduralDistributions.list.BedroomSidetable)
+assert(AttachedWeaponDefinitions.attachedWeaponCustomOutfit.Bandit_Early ~= nil,
+  "Mexican zombie distributions must preserve vanilla staged Bandit outfits")
+assert(AttachedWeaponDefinitions.attachedWeaponCustomOutfit.Bandit_Mid ~= nil)
+assert(AttachedWeaponDefinitions.attachedWeaponCustomOutfit.Bandit_Late ~= nil)
+assert(AttachedWeaponDefinitions.weaponInStomach ~= nil,
+  "Mexican zombie distributions must preserve vanilla attached-weapon definitions")
+assert(AttachedWeaponDefinitions.nightstick ~= nil and AttachedWeaponDefinitions.hammerBelt_Bandit ~= nil,
+  "custom outfits must reference real vanilla definitions rather than nil sparse-array entries")
+assert(#AttachedWeaponDefinitions.attachedWeaponCustomOutfit.Bandit.weapons == 5,
+  "Bandit weapon list must retain all five non-nil definitions")
+assert(#AttachedWeaponDefinitions.attachedWeaponCustomOutfit.PrivateMilitia.weapons == 2)
+assert(#AttachedWeaponDefinitions.attachedWeaponCustomOutfit.Police.weapons == 1)
+assert(#AttachedWeaponDefinitions.attachedWeaponCustomOutfit.PoliceState.weapons == 1)
+assert(#AttachedWeaponDefinitions.attachedWeaponCustomOutfit.PoliceRiot.weapons == 1)
+assert(#AttachedWeaponDefinitions.attachedWeaponCustomOutfit.HockeyPsycho.weapons == 1)
 
 forageCategories.CraftStones = {
   name = "CraftStones",
@@ -832,18 +1106,38 @@ assert(forageSystem.forageDefinitions.Obsidiana.zones.ForagingNav == 1)
 assert(forageSystem.forageDefinitions.Obsidiana.zones.UnknownZone == nil)
 assert(forageSystem.forageDefinitions.Silex.zones.Nav == nil)
 
-Events.OnGameBoot.callbacks[1]()
-Events.OnGameBoot.callbacks[2]()
+for _, callback in ipairs(Events.OnGameBoot.callbacks) do callback() end
 local resolvedWeaponModels = 0
 for _, message in ipairs(CONTRACT_TRACES) do
   if message:find("weapon model result=ready item=", 1, true) then resolvedWeaponModels = resolvedWeaponModels + 1 end
 end
 assert(resolvedWeaponModels == 16)
+local resolvedWeaponCollisionProfiles = 0
+for _, message in ipairs(CONTRACT_TRACES) do
+  if message:find("weapon collision result=ready item=", 1, true) then
+    resolvedWeaponCollisionProfiles = resolvedWeaponCollisionProfiles + 1
+  end
+end
+assert(resolvedWeaponCollisionProfiles == 16,
+  "runtime weapon audit resolves hit collision length, reach, and angle for all 16 weapons")
 local modelAuditReady = false
+local sharpenAuditReady = false
 for _, message in ipairs(CONTRACT_TRACES) do
   if message:find("weapon model audit result=ready count=16", 1, true) then modelAuditReady = true end
+  if message:find("weapon sharpen audit result=ready eligible=11 blunt=5 tag=base:sharpenable", 1, true) then
+    sharpenAuditReady = true
+  end
 end
 assert(modelAuditReady)
+assert(sharpenAuditReady, "runtime tag audit verifies 11 sharp and 5 blunt weapons via ItemScript tags")
+local zombieAttachmentAuditReady = false
+for _, message in ipairs(CONTRACT_TRACES) do
+  if message:find("zombie attached-weapon audit result=ready vanilla=Bandit_Early/Mid/Late custom=6 entries=11", 1, true) then
+    zombieAttachmentAuditReady = true
+  end
+end
+assert(zombieAttachmentAuditReady,
+  "runtime zombie attachment audit preserves vanilla staged Bandits and resolves every custom outfit entry")
 assert(ISForageAction.new ~= CONTRACT_WORKSHOP_NEW,
   "the B42 action constructor must replace the legacy Workshop constructor after load")
 assert(ISForageAction.start ~= CONTRACT_WORKSHOP_START,
@@ -904,9 +1198,10 @@ assert(CONTRACT_QUEUED_ACTION.targetContainer == targetContainer,
       runChunk("Workshop legacy forage action loaded first", `${workshopAction}\nCONTRACT_WORKSHOP_NEW = ISForageAction.new\nCONTRACT_WORKSHOP_START = ISForageAction.start`),
       runChunk("forage action bridge", actionLua),
       runChunk("vanilla right-click forage icon", vanillaForageIcon),
+      runChunk("vanilla attached weapon definitions", vanillaAttachedWeaponDefinitions),
       runChunk("Workshop distributions", workshopDistributions),
       runChunk("B42 distribution bridge", distributionLua),
-      `local contractOk, contractError = pcall(function()\n${assertions}\nend)\nCONTRACT_RESULT = contractOk\nCONTRACT_ERROR = contractError and tostring(contractError) or ""\nCONTRACT_DIAGNOSTICS = "B42 forage defaults, legacy distribution ordering, zones, and native client action restoration verified"`,
+      `local contractOk, contractError = pcall(function()\n${assertions}\nend)\nCONTRACT_RESULT = contractOk\nCONTRACT_ERROR = contractError and tostring(contractError) or ""\nCONTRACT_DIAGNOSTICS = "B42 forage defaults, zombie attachment distributions, zones, and native client action restoration verified"`,
     ].join("\n");
     fs.writeFileSync(
       fixturePath,

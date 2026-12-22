@@ -1,10 +1,10 @@
 name=Mexican Ancient Armory - B42 and Viewpoint compatibility
 id=ChilaSeda_MexicanMeleeAncientWepons_B42
 authors=ChilaSeda
-description=Independent B42 compatibility bridge for Mexiox's Mexican Melee Ancient Weapons; adapts legacy gameplay data and corrects all weapon model axes, floor rendering, and combat categories while keeping Workshop files intact.
+description=Independent B42 compatibility bridge for Mexiox's Mexican Melee Ancient Weapons; adapts legacy gameplay data and corrects weapon models, floor rendering, combat categories, and durability while keeping Workshop files intact.
 require=ZombieBuddy,Viewpoint
 loadModAfter=ZombieBuddy,Viewpoint
 loadModBefore=MexicanMeleeAncientWepons
 versionMin=42.22
 versionMax=42.23
-modversion=0.1.13
+modversion=0.1.15

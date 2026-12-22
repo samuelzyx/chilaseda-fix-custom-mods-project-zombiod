@@ -109,6 +109,13 @@ public final class MexicanArmoryB42KahluaContract {
         }
     }
 
+    private static void assertPublicField(String className, String fieldName) throws Exception {
+        Field field = Class.forName(className).getField(fieldName);
+        if (!Modifier.isPublic(field.getModifiers())) {
+            throw new AssertionError(className + "." + fieldName + " is not public");
+        }
+    }
+
     private static void verifyB42PublicApi() throws Exception {
         Field sharpenableTag = ItemTag.class.getField("SHARPENABLE");
         if (!Modifier.isPublic(sharpenableTag.getModifiers())
@@ -120,6 +127,9 @@ public final class MexicanArmoryB42KahluaContract {
         assertPublicMethod("zombie.inventory.InventoryItem", "isSharpenable");
         assertPublicMethod("zombie.scripting.objects.Item", "getWorldStaticModel");
         assertPublicMethod("zombie.scripting.objects.Item", "getWeaponSprite");
+        assertPublicMethod("zombie.scripting.objects.Item", "getMaxRange");
+        assertPublicMethod("zombie.scripting.objects.Item", "getMinAngle");
+        assertPublicField("zombie.scripting.objects.Item", "weaponLength");
         assertPublicMethod("zombie.scripting.ScriptManager", "getModelScript", String.class);
         assertPublicMethod("zombie.scripting.objects.ModelScript", "getMeshName");
         assertPublicMethod("zombie.scripting.objects.ModelScript", "getTextureName");

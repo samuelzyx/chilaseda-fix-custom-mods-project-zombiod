@@ -1,5 +1,16 @@
 # Mexican Ancient Armory - B42 and Viewpoint compatibility
 
+## Version 0.1.15
+
+- Matches melee hit-bone collision lengths to their Build 42 vanilla equivalents: the two stone bats use the Baseball Bat length, and the Cuauhololli uses the large-club length. The test checks all 16 weapon lengths against vanilla peers and preserves the original B41 ranges, hit arcs, hit counts, animations, and hand/back attachment categories. B42 `CombatManager.DoSwingCollisionBoneCheck` samples the weapon path using `weaponLength + 0.5`.
+- Confirms Viewpoint's gear preview binds the actual player through vanilla `ISUI3DModel`, so its equipped weapon rendering uses these B42 model scripts and attachments. The existing test checks the B41 mesh/texture identity, every hand/world attachment, and all ten mesh-axis corrections.
+
+## Version 0.1.14
+
+- Matches the Copper Axe's normal and head condition wear values to Build 42's `Base.Axe`: condition 13, one-in-35 normal wear, and a 1.5 head-condition wear multiplier. It does not use `OnBreak.FireAxe`, which would replace a copper weapon with Fire Axe parts.
+
+- Preserves B42 vanilla zombie attached-weapon outfit tables while adding the Mexican Ancient distributions. Fixes invalid right-leg blood locations and replaces missing custom definition references with installed vanilla definitions. The focused contract loads vanilla weapon distributions first, verifies outfit tables and checks the installer output against the local media copy. Runtime corpse placement still needs Jill confirmation.
+
 ## Version 0.1.13
 
 - Reinstalls Build 42's five-argument forage action constructor and pickup animation at game boot, after all client mods load. The Workshop's B41 constructor no longer turns B42 forage clicks into actions with a null character, so native right-click pickup and Viewpoint forage pickup can reach the normal inventory transfer path.
@@ -42,8 +53,8 @@ Activate Workshop ID `2861943662` / mod ID `MexicanMeleeAncientWepons`, Project 
 
 ## Traces
 
-The bounded `[ChilaSeda_MexicanMeleeAncientWepons_B42]` trace is enabled for Jill validation and capped at 40 messages per Lua file per load. The weapon audit reports each item's resolved `WeaponSprite`, mesh and texture, and its `world`/hand attachments; missing script or attachment bindings get explicit fallback markers. After Chila confirms the fixes, turn it off by setting `ChilaSedaMexicanArmoryB42TraceEnabled = false` at the top of `42/media/lua/shared/Foraging/ChilaSedaMexicanArmoryB42.lua`. Other markers report bootstrap, zone normalization, action restoration, loot-key aliasing, and explicit fallback conditions.
+The bounded `[ChilaSeda_MexicanMeleeAncientWepons_B42]` trace is enabled for Jill validation and capped at 40 messages per Lua file per load. The weapon audit reports each item's resolved `WeaponSprite`, mesh and texture, and its `world`/hand attachments; missing script or attachment bindings get explicit fallback markers. The server distribution audit reports `zombie attached-weapon audit result=ready vanilla=Bandit_Early/Mid/Late custom=6 entries=11` when vanilla Bandit stages survive and every custom zombie outfit list is dense; otherwise it emits a `zombie attached-weapon audit fallback=...` marker. After Chila confirms the fixes, turn it off by setting `ChilaSedaMexicanArmoryB42TraceEnabled = false` at the top of `42/media/lua/shared/Foraging/ChilaSedaMexicanArmoryB42.lua`. Other markers report bootstrap, zone normalization, action restoration, loot-key aliasing, and explicit fallback conditions.
 
 ## Limits and validation
 
-The focused contract compiles the B42 bridge, parses all copied scripts and XML, compiles the copied Lua with Kahlua, checks every weapon's category/combat data and model/texture binding, verifies all ten corrected weapon-mesh axes and their installed mirror copies, checks clothing model/texture/GUID references, and loads each converted repair definition with the installed B42 API. Weapon collision and held/world rendering still need one full Jill load and in-game confirmation. Manifests support B42.22 through 42.23. Check Error Magnifier, `console.txt`, `DebugLog.txt`, and the trace marker after that load.
+The focused contract compiles the B42 bridge, parses all copied scripts and XML, compiles the copied Lua with Kahlua, checks every weapon's category/combat data and model/texture binding, compares hit-bone collision length to the vanilla peer, verifies all ten corrected weapon-mesh axes and their installed mirror copies, checks clothing model/texture/GUID references, and loads each converted repair definition with the installed B42 API. The trace includes `weapon collision result=ready item=... weaponLength=... maxRange=... minAngle=...` for each weapon or an explicit fallback. Held/world rendering and attacks still need one full Jill load and in-game confirmation. Manifests support B42.22 through 42.23. Check Error Magnifier, `console.txt`, `DebugLog.txt`, and the trace marker after that load.

@@ -1,5 +1,13 @@
 # Mexican Ancient Armory B42 layout shim
 
+## Version 0.1.7
+
+- Adds explicit Build 42 hit-bone collision lengths to the two stone bats and Cuauhololli, matched to vanilla Baseball Bat and large-club equivalents. Refresh with `Install-MediaCopy.ps1` after updating the local armory files.
+
+## Version 0.1.6
+
+- Carries the Copper Axe durability parity update from the compatibility addon. Refresh with `Install-MediaCopy.ps1` after updating the local armory files.
+
 ## Version 0.1.5
 
 - Carries the B42 sharpening support added by the local armory overlay. The Workshop files remain untouched; run `Install-MediaCopy.ps1` to refresh the shim's owned media copy.
