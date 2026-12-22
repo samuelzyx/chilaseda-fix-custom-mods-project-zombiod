@@ -759,14 +759,15 @@ local function isDestinationChoiceAction(action)
 		or loot and (fn == loot.take or fn == loot.takeAll)) == true
 end
 
-local function expandDestinationActionList(actions, destinations, destinationLabel)
+local function expandDestinationActionList(actions, destinations, destinationLabel, destinationIcon)
 	local expanded, added = {}, 0
 	for _, action in ipairs(actions or {}) do
 		if isDestinationChoiceAction(action) and action.enabled and destinations and #destinations > 0 then
 			for _, destination in ipairs(destinations or {}) do
 				local variant = {}
 				for key, value in pairs(action) do variant[key] = value end
-				variant.name = action.name .. " > " .. destinationLabel(action, destination)
+				variant.name = destinationLabel(action, destination)
+				variant.icon = destinationIcon and destinationIcon(destination) or action.icon
 				variant.chilaSedaDestination = destination
 				variant.chilaSedaDestinationSource = action
 				expanded[#expanded + 1] = variant
@@ -829,10 +830,14 @@ local function installViewpointDestinationActions()
 		local result = originalFinish(actions, title, seen, thing)
 		local ordered = interact.actions or {}
 		local destinations, player = interactionDestinations(interact.chilaSedaDestinationPlayerNum or 0)
+		interact.ChilaSedaDestinationMenuActive = false
 		if not player or #destinations == 0 then return result end
 		local expanded, added = expandDestinationActionList(ordered, destinations, function(action, container)
-			return translatedText("ContextMenu_PutInContainer", destinationName(player, container))
+			return translatedText("UI_ChilaSeda_Viewpoint_PutInDestination", destinationName(player, container))
+		end, function(container)
+			return containerIcon(container) or getTexture("media/ui/Sidebar/48/Inventory_On_48.png")
 		end)
+		interact.ChilaSedaDestinationMenuActive = added > 0
 		if added == 0 then return result end
 		local sourceIndexes = {}
 		for index, action in ipairs(ordered) do sourceIndexes[action] = index end
@@ -843,7 +848,9 @@ local function installViewpointDestinationActions()
 			labels[index] = action.name
 			enabled[index] = action.enabled
 			deliberate[index] = action.deliberate == true
-			if sourceIndex then
+			if action.chilaSedaDestination then
+				icons[index] = action.icon
+			elseif sourceIndex then
 				tips[index] = result.tips and result.tips[sourceIndex]
 				icons[index] = result.icons and result.icons[sourceIndex]
 			end

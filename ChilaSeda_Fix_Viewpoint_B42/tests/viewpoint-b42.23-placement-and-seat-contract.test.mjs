@@ -129,6 +129,8 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "keyboard.callbacks[1](testActiveCursor, true, 10, 20, 0, square)",
     "assert(doBuildCalls == 1, \"Viewpoint event renders the native placement cursor calls=\" .. tostring(doBuildCalls) .. \" logs=\" .. table.concat(logs, \"|\"))",
     "assert(ViewpointBuild.done(testActiveCursor).valid == true, \"item validity comes from isValid\")",
+    "keyboard.callbacks[1](testActiveCursor, false, 10, 20, 0, square)",
+    "assert(doBuildCalls == 2, \"native build input still reaches the active Viewpoint cursor after the preview frame ends\")",
     "testActiveCursor.isValid = function() return false end",
     "assert(ViewpointBuild.done(testActiveCursor).valid == false, \"invalid item target stays red\")",
     "local emptyItemValidityCalls = 0",

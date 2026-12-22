@@ -8,6 +8,7 @@ import test from "node:test";
 const modRoot = path.resolve(import.meta.dirname, "..");
 const luaRoot = path.join(modRoot, "42/media/lua/client");
 const selected = fs.readFileSync(path.join(luaRoot, "ChilaSeda_ViewpointSelectedContainer.lua"), "utf8");
+const nativeForage = fs.readFileSync(path.join(luaRoot, "zzz_ChilaSeda_ViewpointNativeForagePickup.lua"), "utf8");
 const pickup = fs.readFileSync(path.join(luaRoot, "zzzz_ChilaSeda_ViewpointPickupDestination.lua"), "utf8");
 const viewpointRoot = "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/lua/client";
 const ground = fs.readFileSync(path.join(viewpointRoot, "Viewpoint_Ground.lua"), "utf8");
@@ -88,17 +89,39 @@ test("Viewpoint native corpse and ground actions expose destination variants", (
   ]) {
     assert.ok(selected.includes(`fn == ${handler}`), `missing destination action handler: ${handler}`);
   }
-  assert.match(selected, /variant\.name = action\.name \.\. " > " \.\. destinationLabel\(action, destination\)/);
+  assert.match(selected, /variant\.name = destinationLabel\(action, destination\)/);
+  assert.match(selected, /variant\.icon = destinationIcon and destinationIcon\(destination\) or action\.icon/);
+  assert.match(selected, /UI_ChilaSeda_Viewpoint_PutInDestination/);
+  assert.match(selected, /icons\[index\] = action\.icon/);
+  assert.match(selected, /ChilaSedaDestinationMenuActive = added > 0/);
   assert.match(selected, /variant\.chilaSedaDestination = destination/);
   assert.match(selected, /pcall\(runWithChosenDestination, action, player, getPlayerInventory,\s*selectDestinationFromMenu/);
   assert.match(selected, /destination-menu title=/);
   assert.match(selected, /choices=/);
+  assert.match(nativeForage, /local function destinationMenuVisible\(\)[\s\S]*?ChilaSedaDestinationMenuActive == true/);
+  assert.match(nativeForage, /function PickupPrompt:prerender\(\)[\s\S]*?if destinationMenuVisible\(\) then\s+self\.target = nil/);
+  assert.match(nativeForage, /function PickupPrompt:render\(\)\s+if destinationMenuVisible\(\) then return end/);
+  assert.match(nativeForage, /result=disabled reason=viewpoint-destination-menu-open/);
+
+  for (const locale of ["EN", "ES", "ES_CL", "ES_MX"]) {
+    const catalogPath = path.join(modRoot, `42/media/lua/shared/Translate/${locale}/UI.json`);
+    const catalogText = fs.readFileSync(catalogPath, "utf8");
+    const catalog = JSON.parse(catalogText);
+    const keys = [...catalogText.matchAll(/"((?:\\.|[^"\\])*)"\s*:/g)].map((match) => match[1]);
+    assert.equal(new Set(keys).size, keys.length, `${locale} UI catalog has no duplicate keys`);
+    assert.ok(Object.hasOwn(catalog, "UI_ChilaSeda_Viewpoint_PutInDestination"));
+  }
 
   const start = selected.indexOf("local function isDestinationChoiceAction(");
   const end = selected.indexOf("local function interactionDestinations(", start);
   assert.ok(start >= 0 && end > start, "destination action helpers must be present");
   const helpers = selected.slice(start, end);
+  const promptStart = nativeForage.indexOf("local function destinationMenuVisible()");
+  const promptEnd = nativeForage.indexOf("local function pickupKeyName()", promptStart);
+  assert.ok(promptStart >= 0 && promptEnd > promptStart, "forage prompt visibility helper must be present");
+  const promptHelper = nativeForage.slice(promptStart, promptEnd);
   const fixture = `${helpers}
+${promptHelper}
 local butcher, bones, corpse, pickup, takeThing, ordinary = function() end, function() end,
 	function() end, function() end, function() end, function() end
 ISWorldObjectContextMenu = { onGrabWItem = pickup, onGrabCorpseItem = corpse }
@@ -106,6 +129,10 @@ AnimalContextMenu = { onButcherAnimal = butcher, onGetAnimalBones = bones }
 ISInventoryPaneContextMenu = {}
 ISInventoryBuildMenu = { onTakeThing = takeThing }
 ViewpointLoot = {}
+ViewpointInteract = { ChilaSedaDestinationMenuActive = false }
+assert(not destinationMenuVisible(), "forage prompt is available before destination choices open")
+ViewpointInteract.ChilaSedaDestinationMenuActive = true
+assert(destinationMenuVisible(), "forage prompt hides while Viewpoint destination choices are active")
 local sourceActions = {
   { name = "Despiezar", fn = butcher, args = { "body" }, n = 1, group = "Animal", enabled = true },
   { name = "Obtener huesos", fn = bones, args = { "skeleton" }, n = 1, group = "Animal", enabled = true },
@@ -114,12 +141,17 @@ local sourceActions = {
   { name = "Recoger desde rejilla", fn = takeThing, args = { "item" }, n = 1, group = "Suelo", enabled = true },
   { name = "Abrir", fn = ordinary, args = {}, n = 0, enabled = true },
 }
-local root, bag = { name = "inventario" }, { name = "mochila" }
+local root, bag = { name = "inventario", icon = {} }, { name = "mochila", icon = {} }
 local expanded, added = expandDestinationActionList(sourceActions, { root, bag },
-  function(action, destination) return action.name .. " / " .. destination.name end)
+  function(_, destination) return "Poner en " .. destination.name end,
+  function(destination) return destination.icon end)
 assert(added == 10 and #expanded == 11, "five destination actions should expand for two containers; added=" .. tostring(added) .. " count=" .. tostring(#expanded))
 assert(expanded[1].chilaSedaDestination == root and expanded[2].chilaSedaDestination == bag,
   "the action should list the root inventory and backpack as explicit targets")
+assert(expanded[1].name == "Poner en inventario" and expanded[2].name == "Poner en mochila",
+  "each destination row uses one concise label without repeating the source action")
+assert(expanded[1].icon == root.icon and expanded[2].icon == bag.icon,
+  "each destination row shows the icon belonging to that container")
 assert(expanded[1].fn == butcher and expanded[1].args == sourceActions[1].args
   and expanded[1].group == "Animal", "destination variant must preserve callback, arguments, and category")
 assert(expanded[11] == sourceActions[6], "unrelated actions must remain unchanged")

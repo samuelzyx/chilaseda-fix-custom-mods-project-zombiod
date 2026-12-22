@@ -12,5 +12,11 @@
   "UI_ChilaSeda_ViewpointPlantWaterUnknown": "Water available.",
   "UI_ChilaSeda_ViewpointFix_ForagePickupEnabled": "Pick up pointed search finds with shortcut",
   "UI_ChilaSeda_ViewpointFix_ForagePickupEnabledTooltip": "Enable Alt+G to pick up the pointed find. When disabled, the shortcut passes through to Viewpoint without picking it up.",
-  "UI_ChilaSeda_Viewpoint_PutInDestination": "Put in %1"
+  "UI_ChilaSeda_Viewpoint_PutInDestination": "Put in %1",
+  "UI_ChilaSeda_ViewpointTreeScan_Enable": "Detect nearby tree tiles",
+  "UI_ChilaSeda_ViewpointTreeScan_Disable": "Stop detecting tree tiles",
+  "UI_ChilaSeda_ViewpointTreeScan_Blocked": "Blocked: detect tree tiles",
+  "UI_ChilaSeda_ViewpointTreeScan_BlockedNoAxe": "Cannot scan trees: a working axe is required in your hands or inventory.",
+  "UI_ChilaSeda_ViewpointTreeScan_BlockedWindow": "Cannot scan trees: lower a vehicle window first. Confirm Open Window in the vehicle radial and try again.",
+  "UI_ChilaSeda_ViewpointTreeScan_BlockedWindowUnavailable": "Cannot scan trees: a working vehicle window is required. Use a window that can be opened."
 }

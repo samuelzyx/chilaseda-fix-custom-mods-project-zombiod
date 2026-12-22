@@ -457,7 +457,6 @@ end
 
 
 local function driveOnly(cursor, isRender, x, y, z, square)
-    if viewOn() and not driving then return end
     if getCell():getDrag(cursor.player or 0) ~= cursor then return end
     if TRACE_BUILD_EVENT and buildTraceCount < buildTraceLimit then
         buildTraceCount = buildTraceCount + 1
@@ -470,7 +469,6 @@ local function driveOnly(cursor, isRender, x, y, z, square)
 end
 
 local function driveOnlyJoypad(cursor, isRender, x, y, z)
-    if viewOn() and not driving then return end
     if getCell():getDrag(cursor.player or 0) ~= cursor then return end
     if not isRender then ViewpointBuild.refreshConstructionValidity(cursor, cursor.square) end
     DoTileBuildingJoyPad(cursor, isRender, x, y, z)

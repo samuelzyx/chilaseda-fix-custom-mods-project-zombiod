@@ -1,8 +1,22 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.278
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.281
 
-## Version 2.0.278
+## Version 2.0.281
 
-- Formats Vanilla's forage-icon destination menu as a destination-container icon plus a concise Put in (container name) label. While that menu is visible, the local 3D target name and Alt+G prompt are hidden; vanilla pickup actions and destination callbacks remain intact.
+- Formats Vanilla's forage-icon destination menu as a destination-container icon plus a concise `Put in (container name)` label. While that menu is visible, the local 3D target name and Alt+G prompt are hidden; the vanilla pickup actions and destination callbacks remain intact.
+
+## Viewpoint placement input between preview frames
+
+Version 2.0.278 keeps vanilla Build 42.23 keyboard and joypad building events routed to the active Viewpoint drag cursor after the current render preview has finished. The preview capture flag no longer blocks placement input; the active cursor identity still guards dispatch. The focused Kahlua contract covers input arriving after ViewpointBuild.done() clears preview capture. Runtime marker: [ViewpointBuildB42.23] callback.
+
+## Version 2.0.279
+
+- Viewpoint's search destination rows now show the destination container's icon and a single concise label (`Put in [destination]` / `Poner en [destination]`). While those choices are active, the Alt+G forage prompt is hidden and its handler passes the key through without queuing another pickup. The bounded `[ChilaSeda_ViewpointNativeForagePickup]` input trace reports `reason=viewpoint-destination-menu-open`.
+
+## Version 2.0.280
+
+- Adds an in-vehicle V radial toggle for a Viewpoint tree-tile scan. It requires an open nearest vehicle window and an unbroken `CHOP_TREE` tool equipped or in inventory. With the intact window closed, the blocked option explains how to open it; broken glass counts as open. While active, it marks tree-bearing squares within a 50-tile radius with a bright magenta floor highlight. Stopping the action ends the search immediately and restores the window to its initially closed state; losing the window or tool also ends the scan. Candidate squares are cached and refreshed every six ticks. Vanilla `ISChopTreeCursor:isValid` supplies the same `HasTree()` criterion. The bounded `[ChilaSeda_ViewpointTreeCollisionScan]` trace records option, eligibility and fallback results.
+
+## Earlier changes
 
 ## Version 2.0.275
 
@@ -18,7 +32,7 @@
 
 ## Version 2.0.272
 
-- While the local player is in Viewpoint in a vehicle with its engine running, clears Viewpoint's full far-world cache after every 208 tiles travelled (twice vanilla's 104-tile chunk-window width). The distance counter starts at ignition and stops at engine shutdown or when leaving Viewpoint. The bounded `[ChilaSeda_ViewpointDrivingFarWorldClear]` trace reports tracking, clear result, and fallback.
+- While the local player is in Viewpoint in a vehicle with its engine running, clears Viewpoint's full far-world cache after every 208 tiles travelled. The counter starts at ignition and stops at engine shutdown or when leaving Viewpoint. Vanilla's base chunk grid is 13 x 8 = 104 tiles per side; `CalcChunkWidth()` scales it with resolution (19 x 8 = 152 tiles per side at 1920x1080), so 208 is not universally twice the active grid width. The 208-tile cadence was confirmed by Chila to keep driving smooth. The bounded `[ChilaSeda_ViewpointDrivingFarWorldClear]` trace reports tracking, clear result, and fallback.
 
 # ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.271
 
