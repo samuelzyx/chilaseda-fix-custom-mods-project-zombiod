@@ -3,6 +3,7 @@ require "Entity/TimedActions/ISHandcraftAction"
 require "TimedActions/ISDryMyself"
 require "ISUI/ISInventoryPaneContextMenu"
 require "TimedActions/ISInventoryTransferAction"
+require "Entity/ISEntityUI"
 
 local TAG = "[ChilaSeda_InventoryWorkResume] "
 local jobsByPlayer = {}
@@ -20,6 +21,9 @@ local dryingTraceLines = 0
 local SHARPEN_TRACE_ENABLED = true
 local MAX_SHARPEN_TRACE_LINES = 16
 local sharpenTraceLines = 0
+local RIP_TRACE_ENABLED = true
+local MAX_RIP_TRACE_LINES = 24
+local ripTraceLines = 0
 local WALKABLE_SHARPEN_RECIPES = {
     SharpenBlade = true,
     SharpenBladePoorlyWithFile = true,
@@ -40,6 +44,12 @@ local function sharpenTrace(message)
     if not SHARPEN_TRACE_ENABLED or sharpenTraceLines >= MAX_SHARPEN_TRACE_LINES then return end
     sharpenTraceLines = sharpenTraceLines + 1
     print(TAG .. "sharpen-walk " .. message)
+end
+
+local function ripTrace(message)
+    if not RIP_TRACE_ENABLED or ripTraceLines >= MAX_RIP_TRACE_LINES then return end
+    ripTraceLines = ripTraceLines + 1
+    print(TAG .. "rip-clothing " .. message)
 end
 
 local function allowSharpenWhileWalking(action)
@@ -207,12 +217,78 @@ local function recipeLooksLikeInventoryWork(recipe)
     for _, label in ipairs(labels) do
         label = string.lower(label):gsub("[%s_%-]", "")
         if string.find(label, "ripclothing", 1, true)
+                or string.find(label, "ripdenimclothing", 1, true)
                 or string.find(label, "tearclothing", 1, true)
                 or string.find(label, "dismantle", 1, true) then
             return true
         end
     end
     return false
+end
+
+local function isRipClothingRecipe(recipe)
+    if not recipe or type(recipe.getName) ~= "function" then return false end
+    local ok, name = pcall(recipe.getName, recipe)
+    if not ok or not name then return false end
+    name = string.lower(tostring(name)):gsub("^base%.", "")
+    return name == "ripclothing" or name == "ripdenimclothing"
+end
+
+-- Vanilla OnNewCraft transfers every non-floor input from an open container
+-- into the main inventory before starting HandcraftAction. Keep clothing input
+-- in its current container and let the recipe consume it there. The shared
+-- crafting-output handler routes its output after vanilla creates it.
+local originalOnNewCraft = ISInventoryPaneContextMenu.OnNewCraft
+if type(originalOnNewCraft) == "function" then
+    ISInventoryPaneContextMenu.OnNewCraft = function(selectedItem, recipe, player,
+            all, eatPercentage, ...)
+        if not isRipClothingRecipe(recipe) then
+            return originalOnNewCraft(selectedItem, recipe, player, all,
+                eatPercentage, ...)
+        end
+
+        local playerObj = getSpecificPlayer(player)
+        local source = selectedItem and selectedItem.getContainer
+                and selectedItem:getContainer()
+        local required = playerObj and type(ISInventoryPaneContextMenu.getContainers) == "function"
+                and HandcraftLogic and HandcraftLogic.new and type(ISEntityUI) == "table"
+                and type(ISEntityUI.HandcraftStart) == "function"
+        if not playerObj or not source or not required then
+            ripTrace("event=menu result=skipped reason=handcraft-api-or-source-unavailable")
+            return
+        end
+
+        local containers = ISInventoryPaneContextMenu.getContainers(playerObj)
+        if not containers then
+            ripTrace("event=menu result=skipped reason=containers-unavailable")
+            return
+        end
+        local logic = HandcraftLogic.new(playerObj, nil, nil)
+        logic:setIsoObject(logic:findCraftSurface(playerObj, 2))
+        logic:setContainers(containers)
+        logic:setRecipeFromContextClick(recipe, selectedItem)
+        if not logic:canPerformCurrentRecipe() then
+            ripTrace("event=menu result=skipped reason=recipe-not-performable item="
+                .. tostring(selectedItem:getFullType()))
+            return
+        end
+
+        local action = ISEntityUI.HandcraftStart(playerObj, logic, false, true,
+            eatPercentage)
+        if not action then
+            ripTrace("event=menu result=skipped reason=handcraft-action-not-created")
+            return
+        end
+        action.chilaSedaRipClothing = true
+        action.chilaSedaRipInput = selectedItem
+        action.chilaSedaRipInputOrigin = source
+        if not all then
+            action:setOnComplete(ISInventoryPaneContextMenu.OnNewCraftComplete, logic)
+        end
+        logic:startCraftAction(action)
+        ripTrace("event=queued item=" .. tostring(selectedItem:getFullType())
+            .. " source=" .. tostring(source) .. " input-left-at-origin=true")
+    end
 end
 
 ISHandcraftAction.new = function(self, character, recipe, containers, isoObject,

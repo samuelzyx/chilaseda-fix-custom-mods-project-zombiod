@@ -1,4 +1,11 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.71
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.73
+
+## Version 1.0.73
+
+- Keeps cotton and denim clothing selected from a corpse or nearby container in its original container until the vanilla handcraft recipe consumes it. Ripped output uses the selected-container, main-inventory, then floor routing, and a resumed action cannot consume the same garment twice.
+- Lets singleplayer food, drink and Smart Drink actions use items in accessible nearby containers without moving them into the main inventory. Interrupted actions finish their consume flow and restore a removed face mask; cancelled or no-longer-accessible inputs are not consumed.
+- Lets singleplayer sweat-drying actions use a cloth or towel in its source container without moving it through the main inventory. Multiplayer keeps the vanilla transfer path.
+- Adds bounded `rip-clothing`, consume-source and dry-source traces for Jill validation.
 
 ## Version 1.0.71
 

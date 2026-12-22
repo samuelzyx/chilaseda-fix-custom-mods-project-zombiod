@@ -9,6 +9,14 @@ require "ActionManager"
 
 ChilaSedaAccessibleConsolidation = ChilaSedaAccessibleConsolidation or {}
 local M = ChilaSedaAccessibleConsolidation
+local RIP_TRACE_ENABLED = true
+local MAX_RIP_TRACE_LINES = 24
+local ripTraceLines = 0
+local function ripTrace(message)
+    if not RIP_TRACE_ENABLED or ripTraceLines >= MAX_RIP_TRACE_LINES then return end
+    ripTraceLines = ripTraceLines + 1
+    print("[ChilaSeda_AccessibleCrafting] rip-clothing " .. message)
+end
 
 -- CraftRecipeManager scans the containers returned by this vanilla helper.
 -- Add the carried inventory and each nested bag recursively so recipes can
@@ -439,6 +447,10 @@ local function finishRecipeBatch(batch)
         local inventory = player and player:getInventory()
         if item and source and inventory and inventory:contains(item) then
 			local destination = routeHandcraftOutput(player, item)
+			if batch.isRipClothing then
+				ripTrace("event=output item=" .. tostring(item:getFullType())
+					.. " destination=" .. tostring(destination))
+			end
 			counts[destination] = counts[destination] + 1
         end
     end
@@ -473,18 +485,31 @@ end
 
 local originalPerformRecipe = ISHandcraftAction.performRecipe
 ISHandcraftAction.performRecipe = function(self, ...)
+    -- A rip action may be preserved and re-queued after queue.resetQueue().
+    -- Once vanilla has committed its recipe, never consume the same garment a
+    -- second time if that same action object is presented again.
+    if self.chilaSedaRipRecipeCommitted then
+        ripTrace("event=perform result=skipped reason=already-committed")
+        return
+    end
     local batch = self.chilaSedaRecipeBatch
     local ownsBatch = false
     if not batch then
-        batch = { player = self.character, outputs = {} }
+        batch = { player = self.character, outputs = {},
+            isRipClothing = self.chilaSedaRipClothing == true }
         self.chilaSedaRecipeBatch = batch
         ownsBatch = true
     end
+    if self.chilaSedaRipClothing then batch.isRipClothing = true end
     local previous = producingRecipeAction
     producingRecipeAction = self
     local ok, result = pcall(originalPerformRecipe, self, ...)
     producingRecipeAction = previous
     if not ok then error(result) end
+    if self.chilaSedaRipClothing and #batch.outputs > 0 then
+        self.chilaSedaRipRecipeCommitted = true
+        ripTrace("event=perform result=committed outputs=" .. tostring(#batch.outputs))
+    end
     if ownsBatch then
         finishRecipeBatch(batch)
         self.chilaSedaRecipeBatch = nil
