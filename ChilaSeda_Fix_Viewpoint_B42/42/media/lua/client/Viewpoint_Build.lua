@@ -391,10 +391,13 @@ local function wrap(name, make)
 end
 
 
-local function moveablePlacementIndicatorActive()
+local function placementIndicatorActive()
     local cursor = activeCursor
-    return driving and cursor ~= nil and cursor.Type == "ISMoveableCursor"
-        and ISMoveableCursor and ISMoveableCursor.mode[cursor.player or 0] == "place"
+    if not driving or not cursor then return false end
+    if cursor.Type == "ISMoveableCursor" then
+        return ISMoveableCursor and ISMoveableCursor.mode[cursor.player or 0] == "place"
+    end
+    return type(cursor.rotateKey) == "function" and type(cursor.nSprite) == "number"
 end
 
 
@@ -487,7 +490,7 @@ local function start()
     for _, name in ipairs(QUIET) do
         wrap(name, function(f)
             return function(...)
-                if viewOn() and not moveablePlacementIndicatorActive() then return end
+                if viewOn() and not placementIndicatorActive() then return end
                 return f(...)
             end
         end)

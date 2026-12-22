@@ -54,7 +54,8 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
   assert.match(buildLua, /drawable-check=Viewpoint-BuildGhosts/);
   assert.match(buildLua, /iso-entity-ghost/);
   assert.match(buildLua, /cursor\.Type ~= "ISBuildIsoEntity"/);
-  assert.match(buildLua, /moveablePlacementIndicatorActive/);
+  assert.match(buildLua, /local function placementIndicatorActive\(\)/);
+  assert.match(buildLua, /type\(cursor\.rotateKey\) == "function" and type\(cursor\.nSprite\) == "number"/);
   assert.match(rotatePromptLua, /KeybindId\.ROTATE_BUILDING/);
   assert.match(rotatePromptLua, /IGUI_ChilaSeda_ViewpointRotatePlacement/);
 
@@ -154,7 +155,7 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "local missingItemTrace = false",
     "for _, message in ipairs(logs) do if message:find(\"validation=skipped reason=placement-item-missing\", 1, true) then missingItemTrace = true end end",
     "assert(missingItemTrace, \"missing-item fallback is traced\")",
-    "local buildingCursor = { Type = \"ISBuildingObject\", player = 0, north = false, haveMaterial = function() return true end, isValid = function(_, target) return target == square end }",
+    "local buildingCursor = { Type = \"ISBuildingObject\", player = 0, north = false, nSprite = 1, rotateKey = function() end, haveMaterial = function() return true end, isValid = function(_, target) return target == square end }",
     "testActiveCursor = buildingCursor",
     "ViewpointBuild.place(buildingCursor, 10, 20, 0, 10.25, 20.75)",
     "keyboard.callbacks[1](buildingCursor, false, 10, 20, 0, square)",
@@ -162,6 +163,7 @@ test("Viewpoint placement validity uses the item cursor check and bridges B42.23
     "local constructionPreview = ViewpointBuild.done(buildingCursor)",
     "assert(constructionPreview.valid == true, \"construction uses the pointed square validity\")",
     "assert(#constructionPreview.ghosts == 1, \"B42.23 keyboard event reaches native construction ghost rendering\")",
+    "assert(circleCalls == 3 and lineCalls == 3, \"construction placement keeps the native orientation ring and arrow visible in Viewpoint\")",
     "local function drawableSprite(name) return { getName = function() return name end, getTextureForCurrentFrame = function() return { getName = function() return name .. '.png' end } end } end",
     "local entitySpriteA, entitySpriteB = drawableSprite(\"defenses_01_1\"), drawableSprite(\"defenses_01_2\")",
     "local cachedEntitySpriteA, cachedEntitySpriteB = drawableSprite(\"temporary-1\"), drawableSprite(\"temporary-2\")",

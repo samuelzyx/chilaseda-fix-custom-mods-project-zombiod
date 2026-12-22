@@ -1,4 +1,9 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.281
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.282
+
+## Version 2.0.282
+
+- Lets Viewpoint place Moveables from nested player bags, accessible containers within two tiles, and floor items within two tiles. The item stays in its source until placement succeeds; cancellation preserves it. Placement does not transfer it to root inventory or use an inventory weight check. Bounded [ChilaSeda_ViewpointMoveablesAnyContainer] traces report source, result, and cancellation.
+- Keeps the vanilla orientation ring and arrow visible for rotatable construction cursors in Viewpoint, including fireplaces and fences, and shows the configured rotation key. The existing furniture prompt still includes forward and reverse rotation for Moveables.
 
 ## Version 2.0.281
 

@@ -28,6 +28,8 @@ const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 test("Viewpoint moveable placement prompt shows the live rotate key only for rotatable place cursors", () => {
   assert.match(promptLua, /ISMoveableCursor\.mode\[0\] ~= "place"/);
   assert.match(promptLua, /props\.canRotateDirection/);
+  assert.match(promptLua, /IGUI_ChilaSeda_ViewpointRotateBuildingPlacement/);
+  assert.match(promptLua, /type\(cursor\.rotateKey\) == "function" and type\(cursor\.nSprite\) == "number"/);
   assert.match(promptLua, /getCore\(\):getKey\(KeybindId\.ROTATE_BUILDING\)/);
   assert.match(promptLua, /Shift \+ /);
   assert.match(translations[0].IGUI_ChilaSeda_ViewpointRotatePlacement, /%1/);
@@ -67,7 +69,10 @@ getCore = function()
         getScreenHeight = function() return 720 end,
     }
 end
-getText = function(_, name) return "Girar: " .. name .. " | Girar al otro lado: Shift + " .. name end
+getText = function(key, name)
+    if key == "IGUI_ChilaSeda_ViewpointRotateBuildingPlacement" then return "Girar: " .. name end
+    return "Girar: " .. name .. " | Girar al otro lado: Shift + " .. name
+end
 getTextManager = function()
     return {
         MeasureStringX = function(_, _, text) return #text * 8 end,
@@ -95,6 +100,12 @@ assert(createdPrompt.text:find("Shift + F", 1, true), "prompt follows a changed 
 ISMoveableCursor.mode[0] = "pickup"
 handlers[1]()
 assert(createdPrompt.text == nil, "prompt hides outside furniture placement mode")
+activeCursor = { Type = "ISBuildingObject", nSprite = 1, rotateKey = function() end }
+handlers[1]()
+assert(createdPrompt.text == "Girar: F", "building placement shows its rotate key without claiming reverse rotation")
+activeCursor = { Type = "ISBuildingObject", nSprite = 1 }
+handlers[1]()
+assert(createdPrompt.text == nil, "non-rotatable cursors do not show a rotation hint")
 `;
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-rotate-prompt-"));
   try {

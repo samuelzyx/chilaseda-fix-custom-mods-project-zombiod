@@ -67,22 +67,33 @@ local function keyName(key)
 end
 
 local function currentHint()
-    if not viewOn() or not getCell or not ISMoveableCursor then return nil end
+    if not viewOn() or not getCell then return nil end
     local okDrag, cell = pcall(getCell)
     if not okDrag or not cell then return nil end
     local okCursor, cursor = pcall(function() return cell:getDrag(0) end)
-    if not okCursor or not cursor or cursor.Type ~= "ISMoveableCursor"
-            or not ISMoveableCursor.mode or ISMoveableCursor.mode[0] ~= "place" then return nil end
-    local props = cursor.currentMoveProps
-    if not props or type(props.canRotateDirection) ~= "function" then return nil end
-    local okRotate, canRotate = pcall(props.canRotateDirection, props)
-    if not okRotate or canRotate ~= true then return nil end
+    if not okCursor or not cursor then return nil end
+
+    local textKey
+    if cursor.Type == "ISMoveableCursor" then
+        if not ISMoveableCursor or not ISMoveableCursor.mode or ISMoveableCursor.mode[0] ~= "place" then return nil end
+        local props = cursor.currentMoveProps
+        if not props or type(props.canRotateDirection) ~= "function" then return nil end
+        local okRotate, canRotate = pcall(props.canRotateDirection, props)
+        if not okRotate or canRotate ~= true then return nil end
+        textKey = "IGUI_ChilaSeda_ViewpointRotatePlacement"
+    elseif type(cursor.rotateKey) == "function" and type(cursor.nSprite) == "number" then
+        textKey = "IGUI_ChilaSeda_ViewpointRotateBuildingPlacement"
+    else
+        return nil
+    end
 
     local key = getCore():getKey(KeybindId.ROTATE_BUILDING)
     local name = keyName(key)
-    local text = getText("IGUI_ChilaSeda_ViewpointRotatePlacement", name)
-    if text == "IGUI_ChilaSeda_ViewpointRotatePlacement" then
-        text = "Rotate: " .. name .. " | Reverse: Shift + " .. name
+    local text = getText(textKey, name)
+    if text == textKey then
+        text = textKey == "IGUI_ChilaSeda_ViewpointRotatePlacement"
+            and ("Rotate: " .. name .. " | Reverse: Shift + " .. name)
+            or ("Rotate: " .. name)
     end
     if TRACE_ENABLED and traceCount < TRACE_LIMIT and lastTraceKey ~= name then
         lastTraceKey = name
