@@ -1,4 +1,8 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.74
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.75
+
+## Version 1.0.75
+
+- Permite aplicar vendajes desde bolsas anidadas y containers accesibles en singleplayer sin moverlos al inventario principal. Conserva el objeto en su fuente hasta que la accion vanilla termina correctamente; cancelacion o invalidacion dejan el item intacto. Fuentes de piso y multiplayer conservan el flujo vanilla. Diagnosticos acotados [ChilaSeda_ApplyBandageFromSource] registran fuente, resultado y fallback.
 
 ## Version 1.0.74
 
