@@ -2,8 +2,10 @@ HorseboxParkingBrake = HorseboxParkingBrake or {}
 
 local TRACE_ENABLED = true
 local TRACE_LIMIT = 16
+local PARKING_BRAKING_FORCE = 25
 local traceCount = 0
 local lastState = setmetatable({}, { __mode = "k" })
+local originalBrakingForce = setmetatable({}, { __mode = "k" })
 local tickCount = 0
 
 local function trace(message)
@@ -37,14 +39,45 @@ function HorseboxParkingBrake.evaluate(vehicle)
     return true, "tow-engine-off"
 end
 
+local function restoreBrakingForce(vehicle)
+    local originalForce = originalBrakingForce[vehicle]
+    if originalForce == nil then return true end
+
+    local okCurrent, currentForce = call(vehicle, "getBrakingForce")
+    local restored = okCurrent
+    if okCurrent and currentForce == PARKING_BRAKING_FORCE then
+        restored = call(vehicle, "setBrakingForce", originalForce)
+    end
+    originalBrakingForce[vehicle] = nil
+    return restored
+end
+
 function HorseboxParkingBrake.updateVehicle(vehicle)
     local shouldBrake, reason = HorseboxParkingBrake.evaluate(vehicle)
     local previous = lastState[vehicle]
     if shouldBrake then
+        if originalBrakingForce[vehicle] == nil then
+            local okForce, brakingForce = call(vehicle, "getBrakingForce")
+            if okForce and type(brakingForce) == "number" then
+                originalBrakingForce[vehicle] = brakingForce
+            end
+        end
+        local okStrength = false
+        if originalBrakingForce[vehicle] ~= nil then
+            okStrength = call(vehicle, "setBrakingForce", PARKING_BRAKING_FORCE)
+        end
+        if not okStrength then
+            reason = "braking-force-unavailable"
+        end
         local okBrake = call(vehicle, "setForceBrake")
         if not okBrake then
             reason = "force-brake-unavailable"
             shouldBrake = false
+            restoreBrakingForce(vehicle)
+        end
+    else
+        if not restoreBrakingForce(vehicle) then
+            reason = "braking-force-restore-failed"
         end
     end
 

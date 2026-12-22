@@ -33,6 +33,8 @@ test("parks only an idle Horsebox and preserves ordinary towing", () => {
   const javap = execFileSync(path.join(jdkBin, "javap.exe"), ["-classpath", gameJar, "-p",
     "zombie.vehicles.BaseVehicle"], { encoding: "utf8" });
   assert.match(javap, /public void setForceBrake\(\)/);
+  assert.match(javap, /public float getBrakingForce\(\)/);
+  assert.match(javap, /public void setBrakingForce\(float\)/);
   const checks = [
     "local handlers, logs = {}, {}",
     "print = function(message) logs[#logs + 1] = tostring(message) end",
@@ -40,9 +42,11 @@ test("parks only an idle Horsebox and preserves ordinary towing", () => {
     lua,
     "assert(#handlers == 1, 'parking callback registered')",
     "local function vehicle(name, partner)",
-    "  local v = { script = name, brakes = 0, partner = partner }",
+    "  local v = { script = name, brakes = 0, partner = partner, brakingForce = 1 }",
     "  function v:getScriptName() return self.script end",
     "  function v:getTowingPartner() return self.partner end",
+    "  function v:getBrakingForce() return self.brakingForce end",
+    "  function v:setBrakingForce(value) self.brakingForce = value end",
     "  function v:setForceBrake() self.brakes = self.brakes + 1 end",
     "  return v",
     "end",
@@ -58,20 +62,27 @@ test("parks only an idle Horsebox and preserves ordinary towing", () => {
     "getCell = function() return { getVehicles = function() return set end } end",
     "for _ = 1, 3 do handlers[1]() end",
     "assert(loose.brakes == 0, 'scan is throttled to every fourth tick')",
+    "assert(loose.brakingForce == 1, 'unparked force is unchanged before the first scan')",
     "handlers[1]()",
-    "assert(loose.brakes == 1, 'unattached Horsebox is held')",
-    "assert(stopped.brakes == 1, 'Horsebox attached to an engine-off vehicle is held')",
-    "assert(moving.brakes == 0, 'running tow vehicle keeps normal trailer physics')",
+    "assert(loose.brakes == 1 and loose.brakingForce == 25, 'unattached Horsebox gets a stronger parking brake')",
+    "assert(stopped.brakes == 1 and stopped.brakingForce == 25, 'engine-off tow Horsebox gets a stronger parking brake')",
+    "assert(moving.brakes == 0 and moving.brakingForce == 1, 'running tow vehicle keeps normal trailer physics')",
     "assert(other.brakes == 0, 'other trailer scripts are untouched')",
     "stopped.partner.running = true",
     "local brakeAgain, runningReason = HorseboxParkingBrake.updateVehicle(stopped)",
-    "assert(brakeAgain == false and runningReason == 'tow-engine-running' and stopped.brakes == 1, 'starting the tow vehicle stops refreshing the parking brake')",
+    "assert(brakeAgain == false and runningReason == 'tow-engine-running' and stopped.brakes == 1 and stopped.brakingForce == 1, 'starting the tow vehicle restores the original brake force')",
     "stopped.partner.running = false",
     "local brakeAgain, stoppedReason = HorseboxParkingBrake.updateVehicle(stopped)",
-    "assert(brakeAgain == true and stoppedReason == 'tow-engine-off' and stopped.brakes == 2, 'parking brake refreshes again when the tow engine stops')",
+    "assert(brakeAgain == true and stoppedReason == 'tow-engine-off' and stopped.brakes == 2 and stopped.brakingForce == 25, 'parking brake strength is restored when the tow engine stops')",
+    "local externallyChanged = vehicle('Base.Trailer_Horsebox', partner(false))",
+    "HorseboxParkingBrake.updateVehicle(externallyChanged)",
+    "externallyChanged.brakingForce = 12",
+    "externallyChanged.partner.running = true",
+    "HorseboxParkingBrake.updateVehicle(externallyChanged)",
+    "assert(externallyChanged.brakingForce == 12, 'a newer external braking-force change is preserved')",
     "local failedEngine = vehicle('Base.Trailer_Horsebox', { isEngineRunning = function() error('unavailable') end })",
     "local apply, reason = HorseboxParkingBrake.updateVehicle(failedEngine)",
-    "assert(apply == false and reason == 'partner-engine-unavailable' and failedEngine.brakes == 0, 'unknown tow state fails open')",
+    "assert(apply == false and reason == 'partner-engine-unavailable' and failedEngine.brakes == 0 and failedEngine.brakingForce == 1, 'unknown tow state fails open without changing brake force')",
   ].join("\n");
   runLua(checks);
 });

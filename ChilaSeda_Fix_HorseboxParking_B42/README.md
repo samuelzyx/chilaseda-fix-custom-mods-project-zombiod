@@ -1,5 +1,9 @@
 # ChilaSeda Fix Horsebox Parking (B42)
 
+## 1.0.2
+
+The runtime trace showed that the patch was sending the vanilla brake control, but the Horsebox script sets `brakingForce = 1`, which is too weak to hold the detached trailer. While the Horsebox is unattached or its tow vehicle is off, the patch now temporarily sets its braking force to `25` and refreshes `setForceBrake()`. When the tow vehicle starts, it restores the original braking force and stops refreshing the control. If another mod changes the force while parked, that newer value is preserved when the parking state ends.
+
 ## 1.0.1
 
 Refresh the vanilla `setForceBrake()` control every four ticks only while the Horsebox is unattached or its towing vehicle engine is off. When the towing engine starts, the patch stops refreshing it, so the vanilla one-second force-brake window expires and normal towing resumes. Vehicle state tracking uses weak keys so unloaded vehicle objects are not retained.
