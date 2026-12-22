@@ -296,9 +296,11 @@ assert(secondCount == 0 and secondDelta == 0 and secondResult == "already-aligne
   }
 });
 
-test("every Options tab receives the shared left alignment after Vanilla layout", () => {
+test("native Options tabs align left while Mods keeps mod-owned control positions", () => {
   const builders = section(lua, "local pageBuilders = {", "for _, methodName in ipairs(pageBuilders) do");
   const alignment = section(lua, "local function alignNativeOptionControlsLeft(", "local function readRows(");
+  const attach = section(lua, "local function attachSearch(", "function MainOptions:onChilaSedaClearTextFilter(button)");
+  const wrapper = section(lua, "for _, methodName in ipairs(pageBuilders) do", "local originalCreate = MainOptions.create");
   for (const builder of ["addDisplayPanel", "addUIPanel", "addSoundPanel", "addKeybindingPanel",
     "addAccessibilityPanel", "addControllerPanel", "addMultiplayerPanel", "addModOptionsPanel"]) {
     assert.ok(builders.includes(`"${builder}"`), `${builder} is covered`);
@@ -306,7 +308,8 @@ test("every Options tab receives the shared left alignment after Vanilla layout"
   assert.match(alignment, /local deltaX = FILTER_MARGIN - minX/);
   assert.match(alignment, /width < panelWidth \* 0\.75/);
   assert.match(lua, /trace\("native-options-align-left"/);
-  assert.match(lua, /alignNativeOptionControlsLeft\(panel\)/);
+  assert.match(attach, /if alignNativeControls then[\s\S]*?alignNativeOptionControlsLeft\(panel\)/);
+  assert.match(wrapper, /alignNativeControls = methodName ~= "addModOptionsPanel"/);
 });
 
 test("filter header and scrolling options area are separate blocks", () => {
@@ -324,7 +327,7 @@ test("filter header and scrolling options area are separate blocks", () => {
   assert.match(attach, /divider\.background = true/);
   assert.match(attach, /trace\("filter-layout-ready"[\s\S]*?scroll=separate/);
   assert.match(attach, /trace\("filter-layout-fallback"[\s\S]*?reason=panel-too-narrow/);
-  assert.match(fs.readFileSync(modInfoFile, "utf8"), /^modversion=1\.0\.14$/m);
+  assert.match(fs.readFileSync(modInfoFile, "utf8"), /^modversion=1\.0\.15$/m);
 });
 
 test("fixed filter header has a Spanish translation", () => {
@@ -447,10 +450,16 @@ hideFps.title = "Ctrl + H"
 for _, child in ipairs({ replaceHeader, sameWeapon, otherWeapon, hudHeader, showFps, hideFps }) do
   panel:addChild(child)
 end
+local modLabel = widget(400, 86, 180, 12, "Mod option label")
+local modControl = widget(420, 86, 300, 16, "Mod option control")
+panel:addChild(modLabel)
+panel:addChild(modControl)
 local overlay = attachSearch(instance, panel, "Mods", {
   { search = "reemplazar armas", display = "Reemplazar armas" },
   { search = "hud", display = "HUD" },
-}, true, nil)
+}, true, nil, false)
+assert(modLabel.x == 400 and modControl.x == 420,
+  "the Mods tab preserves its own label and control positions")
 local state = panel.chilaSedaOptionsSearchState
 local title, divider
 for _, child in ipairs(overlay.children) do
@@ -468,6 +477,16 @@ assert(state.noResults.parent == panel and state.noResults.y == FILTER_MARGIN,
   "no-results message belongs to the options viewport")
 assert(state.originalScrollHeight == 420 and panel.scrollHeight == 420,
   "the options panel preserves its independent content scroll height")
+local nativePanel = widget(0, 22, 900, 300)
+local nativeLabel = widget(400, 80, 180, 12, "Native option label")
+local nativeControl = widget(420, 80, 300, 16, "Native option control")
+nativePanel:addChild(nativeLabel)
+nativePanel:addChild(nativeControl)
+local nativeTabs = { children = {} }
+function nativeTabs:addChild(child) self.children[#self.children + 1] = child; child.parent = self end
+attachSearch({ tabs = nativeTabs }, nativePanel, "Pantalla", {}, false, nil, true)
+assert(nativeLabel.x == FILTER_MARGIN and nativeControl.x == FILTER_MARGIN + 20,
+  "native tabs keep the shared left alignment")
 assert(state.searchStartY == 0, "a list that starts above its viewport is normalized to the top")
 local replaceButton = state.categoryButtons["reemplazar armas"].button
 local hudButton = state.categoryButtons.hud.button
@@ -618,5 +637,5 @@ test("search controls are attached after vanilla centers each options page", () 
   const vanillaBuild = vanillaMainOptions.indexOf("self:centerTabChildrenX(getText(\"UI_optionscreen_display\"))");
   const vanillaReturn = vanillaMainOptions.indexOf("function MainOptions:create()");
   assert.ok(vanillaBuild > vanillaReturn, "vanilla centers controls during create");
-  assert.match(createWrapper, /local result = originalCreate\(self, \.\.\.\)[\s\S]*?for _, spec in ipairs\(self\.chilaSedaOptionsSearchPageSpecs\)[\s\S]*?attachSearch\(self, spec\.panel/);
+  assert.match(createWrapper, /local result = originalCreate\(self, \.\.\.\)[\s\S]*?for _, spec in ipairs\(self\.chilaSedaOptionsSearchPageSpecs\)[\s\S]*?attachSearch\(self, spec\.panel,[\s\S]*?spec\.alignNativeControls/);
 });

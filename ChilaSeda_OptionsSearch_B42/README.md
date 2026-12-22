@@ -14,6 +14,7 @@ La normalizacion ignora tildes al comparar los textos.
 
 ## Historial
 
+- 1.0.15: conserva las posiciones propias de etiquetas y controles en la pestaña Mods; las pestañas nativas Pantalla, Interfaz de usuario, Sonido, Teclas, Accesibilidad, Mando y Multijugador mantienen la alineación izquierda compartida.
 - 1.0.14: mueve la accion de categoria desde la cabecera de filtros hasta cada titulo que tenga resultados parciales; funciona con filtro de texto o tecla, limpia el filtro por tecla al cambiar a texto y oculta la accion cuando la categoria ya esta completa.
 - 1.0.13: alinea a la izquierda los controles de todas las pestanas de Opciones para que coincidan con el buscador; agrega contrato Kahlua y traza acotada por pestana.
 - 1.0.12: centra el bloque de controles de las cinco pestanas nativas sin mover titulos, divisores ni el aviso de busqueda; agrega una traza del desplazamiento aplicado.

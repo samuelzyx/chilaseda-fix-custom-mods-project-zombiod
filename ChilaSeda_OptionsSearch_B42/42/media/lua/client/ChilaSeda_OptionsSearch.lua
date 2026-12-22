@@ -568,9 +568,13 @@ local function refreshSearchOverlays(self, tabs)
 	end
 end
 
-local function attachSearch(self, panel, pageName, categories, supportsKeyFilter, keyBindingEntries)
+local function attachSearch(self, panel, pageName, categories, supportsKeyFilter, keyBindingEntries,
+		alignNativeControls)
 	if not panel or panel.chilaSedaOptionsSearch then return end
-	local count, deltaX, result = alignNativeOptionControlsLeft(panel)
+	local count, deltaX, result = 0, 0, "preserved-mod-owned-layout"
+	if alignNativeControls then
+		count, deltaX, result = alignNativeOptionControlsLeft(panel)
+	end
 	trace("native-options-align-left", "tab=" .. tostring(pageName)
 		.. " controls=" .. tostring(count)
 		.. " dx=" .. tostring(deltaX)
@@ -889,6 +893,7 @@ for _, methodName in ipairs(pageBuilders) do
 				categories = categories,
 				supportsKeyFilter = supportsKeyFilter,
 				keyBindingEntries = keyBindingEntries,
+				alignNativeControls = methodName ~= "addModOptionsPanel",
 			}
 			return result
 		end
@@ -899,11 +904,11 @@ local originalCreate = MainOptions.create
 MainOptions.create = function(self, ...)
 	self.chilaSedaOptionsSearchPageSpecs = {}
 	local result = originalCreate(self, ...)
-	-- Add search controls after Vanilla's layout pass, then move each page's
-	-- option block to the same left edge as the fixed search header.
+	-- Add search controls after Vanilla's layout pass. Native tabs use the
+	-- shared left alignment; Mod Options keeps each mod's own control layout.
 	for _, spec in ipairs(self.chilaSedaOptionsSearchPageSpecs) do
 		spec.overlay = attachSearch(self, spec.panel, spec.pageName, spec.categories,
-			spec.supportsKeyFilter, spec.keyBindingEntries)
+			spec.supportsKeyFilter, spec.keyBindingEntries, spec.alignNativeControls)
 	end
 	refreshSearchOverlays(self, self.tabs)
 	return result
