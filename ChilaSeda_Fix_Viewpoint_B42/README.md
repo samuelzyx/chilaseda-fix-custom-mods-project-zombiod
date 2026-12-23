@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.286
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.287
+
+## Version 2.0.287
+
+- Shows a localized Halo note only after vanilla actually enters and then fails an engine start with no usable gas and enough battery charge. Rejected starts, low battery, and failures with fuel available do not get mislabeled. Bounded `[ChilaSeda_ViewpointVehicleNoFuelHalo]` traces report the result and fallback.
 
 ## Version 2.0.286
 

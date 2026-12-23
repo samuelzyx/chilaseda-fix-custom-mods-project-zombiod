@@ -20,5 +20,6 @@
   "UI_ChilaSeda_ViewpointTreeScan_BlockedNoAxe": "Cannot scan trees: a working axe is required in your hands or inventory.",
   "UI_ChilaSeda_ViewpointTreeScan_BlockedWindow": "Cannot scan trees: lower a vehicle window first. Confirm Open Window in the vehicle radial and try again.",
   "UI_ChilaSeda_ViewpointTreeScan_BlockedWindowUnavailable": "Cannot scan trees: a working vehicle window is required. Use a window that can be opened.",
-  "UI_ChilaSeda_ViewpointHalo_TooFullToDrink": "You are too full to drink."
+  "UI_ChilaSeda_ViewpointHalo_TooFullToDrink": "You are too full to drink.",
+  "UI_ChilaSeda_ViewpointHalo_VehicleNoFuel": "The vehicle has no fuel."
 }
