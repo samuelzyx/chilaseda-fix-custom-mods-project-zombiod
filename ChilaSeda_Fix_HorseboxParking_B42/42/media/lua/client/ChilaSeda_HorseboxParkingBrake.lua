@@ -69,9 +69,27 @@ function HorseboxParkingBrake.updateVehicle(vehicle)
         if not okStrength then
             reason = "braking-force-unavailable"
         end
-        local okBrake = call(vehicle, "setForceBrake")
+        local okBrake
+        if reason == "unattached" then
+            -- setForceBrake only refreshes a timestamp for CarController's next
+            -- control update. With no tow vehicle, park() sends the brake force
+            -- directly to Bullet and clears stale throttle/control state.
+            local okController, controller = call(vehicle, "getController")
+            if okController and controller then
+                okBrake = call(controller, "park")
+                if okBrake then reason = "unattached-controller-park" end
+            end
+            if not okBrake then
+                okBrake = call(vehicle, "setForceBrake")
+                if okBrake then reason = "unattached-force-brake-fallback" end
+            end
+        else
+            okBrake = call(vehicle, "setForceBrake")
+        end
         if not okBrake then
-            reason = "force-brake-unavailable"
+            if reason ~= "unattached" then
+                reason = "force-brake-unavailable"
+            end
             shouldBrake = false
             restoreBrakingForce(vehicle)
         end

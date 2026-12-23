@@ -1,5 +1,9 @@
 # ChilaSeda Fix Horsebox Parking (B42)
 
+## 1.0.3
+
+Use B42.23's `CarController.park()` for an unattached Horsebox. That method sends the configured braking force directly to Bullet and clears stale controls; if the controller is unavailable or the call fails, the patch falls back to `setForceBrake()`. Attached Horseboxes keep the previous behavior: they use `setForceBrake()` only while the tow vehicle's engine is off, and restore their original braking force when it runs. The focused contract verifies the public vanilla APIs and that `park()` is limited to the detached Horsebox. It does not simulate Bullet movement; Jill validation must confirm that the trailer actually stops.
+
 ## 1.0.2
 
 The runtime trace showed that the patch was sending the vanilla brake control, but the Horsebox script sets `brakingForce = 1`, which is too weak to hold the detached trailer. While the Horsebox is unattached or its tow vehicle is off, the patch now temporarily sets its braking force to `25` and refreshes `setForceBrake()`. When the tow vehicle starts, it restores the original braking force and stops refreshing the control. If another mod changes the force while parked, that newer value is preserved when the parking state ends.

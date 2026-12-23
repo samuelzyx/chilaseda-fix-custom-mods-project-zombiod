@@ -9,7 +9,10 @@ const modRoot = path.resolve(import.meta.dirname, "..");
 const luaPath = path.join(modRoot, "42/media/lua/client/ChilaSeda_HorseboxParkingBrake.lua");
 const lua = fs.readFileSync(luaPath, "utf8");
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkCandidates = ["../.tools/jdk-25.0.5/bin", "../../.tools/jdk-25.0.5/bin",
+  "../../../.tools/jdk-25.0.5/bin"].map((candidate) => path.resolve(modRoot, candidate));
+const jdkBin = jdkCandidates.find((candidate) => fs.existsSync(path.join(candidate, "javap.exe")))
+  ?? jdkCandidates[0];
 const harness = path.resolve(modRoot, "../ChilaSeda_Fix_Viewpoint_B42/tests/ForageCalibrationKahluaContract.java");
 
 function runLua(source) {
@@ -35,6 +38,10 @@ test("parks only an idle Horsebox and preserves ordinary towing", () => {
   assert.match(javap, /public void setForceBrake\(\)/);
   assert.match(javap, /public float getBrakingForce\(\)/);
   assert.match(javap, /public void setBrakingForce\(float\)/);
+  assert.match(javap, /public zombie\.core\.physics\.CarController getController\(\)/);
+  const controller = execFileSync(path.join(jdkBin, "javap.exe"), ["-classpath", gameJar, "-p",
+    "zombie.core.physics.CarController"], { encoding: "utf8" });
+  assert.match(controller, /public void park\(\)/);
   const checks = [
     "local handlers, logs = {}, {}",
     "print = function(message) logs[#logs + 1] = tostring(message) end",
@@ -42,11 +49,14 @@ test("parks only an idle Horsebox and preserves ordinary towing", () => {
     lua,
     "assert(#handlers == 1, 'parking callback registered')",
     "local function vehicle(name, partner)",
-    "  local v = { script = name, brakes = 0, partner = partner, brakingForce = 1 }",
+    "  local controller = { parks = 0 }",
+    "  function controller:park() self.parks = self.parks + 1 end",
+    "  local v = { script = name, brakes = 0, partner = partner, brakingForce = 1, controller = controller }",
     "  function v:getScriptName() return self.script end",
     "  function v:getTowingPartner() return self.partner end",
     "  function v:getBrakingForce() return self.brakingForce end",
     "  function v:setBrakingForce(value) self.brakingForce = value end",
+    "  function v:getController() return self.controller end",
     "  function v:setForceBrake() self.brakes = self.brakes + 1 end",
     "  return v",
     "end",
@@ -64,9 +74,11 @@ test("parks only an idle Horsebox and preserves ordinary towing", () => {
     "assert(loose.brakes == 0, 'scan is throttled to every fourth tick')",
     "assert(loose.brakingForce == 1, 'unparked force is unchanged before the first scan')",
     "handlers[1]()",
-    "assert(loose.brakes == 1 and loose.brakingForce == 25, 'unattached Horsebox gets a stronger parking brake')",
+    "assert(loose.controller.parks == 1 and loose.brakes == 0 and loose.brakingForce == 25, 'unattached Horsebox uses direct controller parking brake')",
     "assert(stopped.brakes == 1 and stopped.brakingForce == 25, 'engine-off tow Horsebox gets a stronger parking brake')",
+    "assert(stopped.controller.parks == 0, 'attached Horsebox does not park recursively through the towing partner')",
     "assert(moving.brakes == 0 and moving.brakingForce == 1, 'running tow vehicle keeps normal trailer physics')",
+    "assert(moving.controller.parks == 0, 'running tow vehicle does not call controller park')",
     "assert(other.brakes == 0, 'other trailer scripts are untouched')",
     "stopped.partner.running = true",
     "local brakeAgain, runningReason = HorseboxParkingBrake.updateVehicle(stopped)",
@@ -74,6 +86,10 @@ test("parks only an idle Horsebox and preserves ordinary towing", () => {
     "stopped.partner.running = false",
     "local brakeAgain, stoppedReason = HorseboxParkingBrake.updateVehicle(stopped)",
     "assert(brakeAgain == true and stoppedReason == 'tow-engine-off' and stopped.brakes == 2 and stopped.brakingForce == 25, 'parking brake strength is restored when the tow engine stops')",
+    "local noController = vehicle('Base.Trailer_Horsebox', nil)",
+    "noController.getController = function() return nil end",
+    "local fallbackBrake, fallbackReason = HorseboxParkingBrake.updateVehicle(noController)",
+    "assert(fallbackBrake == true and fallbackReason == 'unattached-force-brake-fallback' and noController.brakes == 1, 'missing controller falls back to vanilla force brake')",
     "local externallyChanged = vehicle('Base.Trailer_Horsebox', partner(false))",
     "HorseboxParkingBrake.updateVehicle(externallyChanged)",
     "externallyChanged.brakingForce = 12",
