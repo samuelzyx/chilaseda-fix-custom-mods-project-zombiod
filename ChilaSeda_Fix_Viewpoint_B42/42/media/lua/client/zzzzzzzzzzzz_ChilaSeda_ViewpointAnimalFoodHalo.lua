@@ -15,6 +15,8 @@ local animalInstallLogged = false
 local foodFallbackLogged = false
 local foodActionInstallLogged = false
 local foodActionFallbackLogged = false
+local drinkActionInstallLogged = false
+local drinkActionFallbackLogged = false
 local blockedFoodActions = setmetatable({}, { __mode = "k" })
 local foodStatePlayer
 local foodWasAtLevelFour
@@ -204,6 +206,43 @@ local function showFoodBlocked(action, level)
 	end
 end
 
+local function showDrinkBlocked(level)
+	local notices = ChilaSeda_ViewpointHaloNotifications
+	if type(notices) ~= "table" or type(notices.showProtected) ~= "function" then
+		foodTrace("drink-blocked", "result=fallback reason=halo-notes-unavailable level=" .. tostring(level))
+		return
+	end
+	local message = "Estas demasiado lleno para beber."
+	if type(getText) == "function" then
+		local ok, translated = pcall(getText, "UI_ChilaSeda_ViewpointHalo_TooFullToDrink")
+		if ok and type(translated) == "string" and translated ~= ""
+				and translated ~= "UI_ChilaSeda_ViewpointHalo_TooFullToDrink" then
+			message = translated
+		end
+	end
+	local ok, shown = pcall(notices.showProtected, message,
+		{ r = 0.35, g = 1, b = 0.48 },
+		"media/ui/survival_guide_spiffo/category_food_and_water.png", nil,
+		"Nutrition.CannotDrinkWhenFull")
+	if ok and shown == true then
+		foodTrace("drink-blocked", "result=shown level=" .. tostring(level)
+			.. " source=ISDrinkFluidAction.isValidStart")
+	else
+		foodTrace("drink-blocked", "result=fallback reason=halo-notes-rejected level=" .. tostring(level))
+	end
+end
+
+local function drinkContainerHasFluid(action)
+	if not action then return nil end
+	local okContainer, container = pcall(function() return action.fluidContainer end)
+	if not okContainer or not container then return nil end
+	local okMethod, isEmpty = pcall(function() return container.isEmpty end)
+	if not okMethod or type(isEmpty) ~= "function" then return nil end
+	local okEmpty, empty = pcall(isEmpty, container)
+	if not okEmpty or type(empty) ~= "boolean" then return nil end
+	return not empty
+end
+
 local function installFoodBlockedHook()
 	if type(ISEatFoodAction) ~= "table" or type(ISEatFoodAction.isValidStart) ~= "function" then
 		local ok = pcall(require, "TimedActions/ISEatFoodAction")
@@ -247,6 +286,55 @@ local function installFoodBlockedHook()
 	return true
 end
 
+local function installDrinkBlockedHook()
+	if type(ISDrinkFluidAction) ~= "table" or type(ISDrinkFluidAction.isValidStart) ~= "function" then
+		local ok = pcall(require, "TimedActions/ISDrinkFluidAction")
+		if not ok or type(ISDrinkFluidAction) ~= "table"
+				or type(ISDrinkFluidAction.isValidStart) ~= "function" then
+			if not drinkActionFallbackLogged then
+				drinkActionFallbackLogged = true
+				foodTrace("drink-blocked-install", "result=retry reason=ISDrinkFluidAction.isValidStart-unavailable")
+			end
+			return false
+		end
+	end
+	local actionClass = ISDrinkFluidAction
+	if actionClass.chilaSedaDrinkBlockedHaloInstalled == true then return true end
+	local original = actionClass.isValidStart
+	actionClass.isValidStart = function(self, ...)
+		local canStart = original(self, ...)
+		if canStart == false and self and not blockedFoodActions[self] then
+			local character = self.character
+			if isLocalPlayer(character) then
+				local level = currentFoodEatenLevel(character)
+				local hasFluid = drinkContainerHasFluid(self)
+				if type(level) == "number" and level >= 3 and hasFluid == true then
+					blockedFoodActions[self] = true
+					showDrinkBlocked(level)
+				elseif hasFluid == false then
+					foodTrace("drink-blocked", "result=skip reason=empty-container")
+				elseif hasFluid == nil and not drinkActionFallbackLogged then
+					drinkActionFallbackLogged = true
+					foodTrace("drink-blocked", "result=fallback reason=fluid-container-state-unavailable")
+				elseif level == nil and not drinkActionFallbackLogged then
+					drinkActionFallbackLogged = true
+					foodTrace("drink-blocked", "result=fallback reason=FOOD_EATEN-level-unavailable")
+				end
+			else
+				blockedFoodActions[self] = true
+				foodTrace("drink-blocked", "result=skip reason=not-local-player")
+			end
+		end
+		return canStart
+	end
+	actionClass.chilaSedaDrinkBlockedHaloInstalled = true
+	if not drinkActionInstallLogged then
+		drinkActionInstallLogged = true
+		foodTrace("drink-blocked-install", "result=installed method=ISDrinkFluidAction.isValidStart")
+	end
+	return true
+end
+
 local function onPlayerUpdate(player)
 	if not isLocalPlayer(player) then return end
 	local level = currentFoodEatenLevel(player)
@@ -277,6 +365,7 @@ end
 
 installAnimalPickupHook()
 installFoodBlockedHook()
+installDrinkBlockedHook()
 if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
 	Events.OnGameStart.Add(installAnimalPickupHook)
 end
@@ -291,6 +380,7 @@ if Events and Events.OnTick and type(Events.OnTick.Add) == "function"
 end
 if Events and Events.OnGameStart and type(Events.OnGameStart.Add) == "function" then
 	Events.OnGameStart.Add(installFoodBlockedHook)
+	Events.OnGameStart.Add(installDrinkBlockedHook)
 end
 if Events and Events.OnTick and type(Events.OnTick.Add) == "function"
 		and (type(ISEatFoodAction) ~= "table" or ISEatFoodAction.chilaSedaFoodBlockedHaloInstalled ~= true) then
@@ -300,6 +390,15 @@ if Events and Events.OnTick and type(Events.OnTick.Add) == "function"
 		end
 	end
 	Events.OnTick.Add(retryFoodBlockedHook)
+end
+if Events and Events.OnTick and type(Events.OnTick.Add) == "function"
+		and (type(ISDrinkFluidAction) ~= "table" or ISDrinkFluidAction.chilaSedaDrinkBlockedHaloInstalled ~= true) then
+	local function retryDrinkBlockedHook()
+		if installDrinkBlockedHook() and type(Events.OnTick.Remove) == "function" then
+			Events.OnTick.Remove(retryDrinkBlockedHook)
+		end
+	end
+	Events.OnTick.Add(retryDrinkBlockedHook)
 end
 if Events and Events.OnPlayerUpdate and type(Events.OnPlayerUpdate.Add) == "function" then
 	Events.OnPlayerUpdate.Add(onPlayerUpdate)

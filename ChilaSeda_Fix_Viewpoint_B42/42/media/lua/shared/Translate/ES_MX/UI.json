@@ -19,5 +19,6 @@
   "UI_ChilaSeda_ViewpointTreeScan_Blocked": "Bloqueado: detectar arboles",
   "UI_ChilaSeda_ViewpointTreeScan_BlockedNoAxe": "No es posible detectar arboles: se requiere un hacha funcional en mano o inventario.",
   "UI_ChilaSeda_ViewpointTreeScan_BlockedWindow": "No es posible: se requiere bajar la ventana. Confirma Abrir ventana en el radial del vehiculo y vuelve a activar.",
-  "UI_ChilaSeda_ViewpointTreeScan_BlockedWindowUnavailable": "No es posible detectar arboles: se requiere una ventana funcional que se pueda abrir."
+  "UI_ChilaSeda_ViewpointTreeScan_BlockedWindowUnavailable": "No es posible detectar arboles: se requiere una ventana funcional que se pueda abrir.",
+  "UI_ChilaSeda_ViewpointHalo_TooFullToDrink": "Estás demasiado lleno para beber."
 }

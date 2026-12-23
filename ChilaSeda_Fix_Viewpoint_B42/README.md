@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.285
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.286
+
+## Version 2.0.286
+
+- Shows a localized Halo note when vanilla blocks drinking because the local character is too full. Empty containers remain distinct and do not trigger the fullness note; repeated checks of the same action do not duplicate it.
 
 ## Version 2.0.285
 

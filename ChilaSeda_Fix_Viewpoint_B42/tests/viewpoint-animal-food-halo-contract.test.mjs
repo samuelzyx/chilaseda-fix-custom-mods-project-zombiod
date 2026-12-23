@@ -16,7 +16,7 @@ const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/P
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
 const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
-test("Viewpoint animal pickup and full-food Halo transitions are local, single-shot and traced", () => {
+test("Viewpoint animal pickup plus full eating and drinking blockers are local, single-shot and traced", () => {
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(modInfo, /require=ZombieBuddy/);
   assert.match(modInfo, /loadModAfter=.*Viewpoint.*ZombieBuddy/);
@@ -31,8 +31,21 @@ test("Viewpoint animal pickup and full-food Halo transitions are local, single-s
   assert.match(lua, /result=installed method=ISPickupAnimal\.complete/);
   assert.match(lua, /"Animal\.Pickup"/);
   assert.match(lua, /"Nutrition\.FoodEatenFull"/);
+  assert.match(lua, /"Nutrition\.CannotDrinkWhenFull"/);
+  assert.match(lua, /ISDrinkFluidAction\.isValidStart/);
   assert.match(lua, /category_ranching\.png/);
   assert.match(lua, /category_food_and_water\.png/);
+
+  for (const locale of ["EN", "ES", "ES_MX"]) {
+    const file = path.join(modRoot, `42/media/lua/shared/Translate/${locale}/UI.json`);
+    const text = fs.readFileSync(file, "utf8");
+    assert.ok(!text.startsWith("\uFEFF"), `${locale} UI catalog must be UTF-8 without a BOM`);
+    const keys = [...text.matchAll(/^\s*"((?:\\.|[^"\\])+)"\s*:/gm)].map((match) => match[1]);
+    assert.equal(new Set(keys).size, keys.length, `${locale} UI catalog must not contain duplicate keys`);
+    const catalog = JSON.parse(text);
+    assert.ok(catalog.UI_ChilaSeda_ViewpointHalo_TooFullToDrink,
+      `${locale} must translate the blocked drinking Halo note`);
+  }
 
   const prelude = String.raw`
 function require(name)
@@ -64,6 +77,7 @@ getSpecificPlayer = function(playerNum) if playerNum == 0 then return localPlaye
 getText = function(key)
   if key == "Moodles_FoodEaten_lvl4" then return "Lleno a reventar" end
   if key == "Tooltip_CantEatMore" then return "Estas demasiado lleno para comer." end
+  if key == "UI_ChilaSeda_ViewpointHalo_TooFullToDrink" then return "Estas demasiado lleno para beber." end
   return key
 end
 TestNotices = {}
@@ -83,6 +97,13 @@ ISEatFoodAction = {
   isValidStart = function(self)
     self.vanillaCalls = (self.vanillaCalls or 0) + 1
     return self.character:getMoodles():getMoodleLevel(MoodleType.FOOD_EATEN) < 3
+  end,
+}
+ISDrinkFluidAction = {
+  isValidStart = function(self)
+    self.vanillaCalls = (self.vanillaCalls or 0) + 1
+    return not self.fluidContainer:isEmpty()
+      and self.character:getMoodles():getMoodleLevel(MoodleType.FOOD_EATEN) < 3
   end,
 }
 `;
@@ -164,9 +185,37 @@ localPlayer.foodLevel = 4
 local secondBlockedAction = { character = localPlayer }
 ISEatFoodAction.isValidStart(secondBlockedAction)
 assert(#TestNotices == 5, "a distinct blocked eating attempt may show its own note")
+local drinkAction = {
+  character = localPlayer,
+  fluidContainer = { isEmpty = function() return false end },
+}
+localPlayer.foodLevel = 2
+assert(ISDrinkFluidAction.isValidStart(drinkAction) == true, "allowed drinking must preserve vanilla's start result")
+assert(#TestNotices == 5, "allowed drinking must not create a fullness note")
+localPlayer.foodLevel = 3
+assert(ISDrinkFluidAction.isValidStart(drinkAction) == false, "fullness-blocked drinking must preserve vanilla's rejection")
+assert(#TestNotices == 6 and TestNotices[6].text == "Estas demasiado lleno para beber.",
+  "a rejected local water-drinking action must show a concise Halo note")
+assert(TestNotices[6].source == "Nutrition.CannotDrinkWhenFull", "drink note must identify its trigger")
+assert(TestNotices[6].icon == "media/ui/survival_guide_spiffo/category_food_and_water.png",
+  "drink note must use the food and water icon")
+ISDrinkFluidAction.isValidStart(drinkAction)
+assert(#TestNotices == 6, "revalidating the same blocked drink action must not duplicate the note")
+local remoteDrinkAction = {
+  character = remoteFood,
+  fluidContainer = { isEmpty = function() return false end },
+}
+assert(ISDrinkFluidAction.isValidStart(remoteDrinkAction) == false, "remote full characters stay blocked by vanilla")
+assert(#TestNotices == 6, "remote blocked drinking must not create a local note")
+local emptyDrinkAction = {
+  character = localPlayer,
+  fluidContainer = { isEmpty = function() return true end },
+}
+assert(ISDrinkFluidAction.isValidStart(emptyDrinkAction) == false, "empty containers stay rejected by vanilla")
+assert(#TestNotices == 6, "an empty container must not be misreported as a fullness block")
 local remoteEatAction = { character = remoteFood }
 assert(ISEatFoodAction.isValidStart(remoteEatAction) == false, "remote full characters stay blocked by vanilla")
-assert(#TestNotices == 5, "remote blocked eating must not create a local note")
+assert(#TestNotices == 6, "remote blocked eating must not create a local note")
 assert(table.concat(TestLog, "\n"):find("event=pickup result=shown source=ISPickupAnimal.complete", 1, true), "trace must confirm successful pickup")
 assert(table.concat(TestLog, "\n"):find("event=fullness result=shown level=4", 1, true), "trace must confirm level 4 transition")
 
