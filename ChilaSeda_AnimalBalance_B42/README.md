@@ -19,7 +19,7 @@ be toggled with `ChilaSedaAnimalBalanceAttackProtectionTraceEnabled`.
 ---
 
 
-Permite a zombis cazar lobos adultos de Companion Dogs incluso cuando el jugador esta cerca, conserva el ataque de represalia y no los convierte en una especie infectada inexistente. Los ataques especiales de Undead Wildlife comprueban la linea de vision en ambos sentidos y no hacen dano a traves de vallas que bloquean la vista. El servidor cancela el impacto si Jill esta dentro de un vehiculo, incluso si la interrupcion del cliente llega tarde; tambien cancela ataques entre niveles. Version 2.3.17.
+Permite a zombis cazar lobos de Companion Dogs incluso cuando el jugador esta cerca, conserva el ataque de represalia y no los convierte en una especie infectada inexistente. Los ataques especiales de Undead Wildlife comprueban la linea de vision en ambos sentidos y no hacen dano a traves de vallas que bloquean la vista. El servidor cancela el impacto si Jill esta dentro de un vehiculo, incluso si la interrupcion del cliente llega tarde; tambien cancela ataques entre niveles. Version 2.3.18.
 
 Paquete local para rendimiento, productos y manipulacion de animales. ID:
 `ChilaSeda_AnimalBalance_B42`. Reune Animal Yield, Heavy Animal Pickup y las reparaciones
@@ -30,7 +30,7 @@ queda tras las opciones nativas de equipar/recetas.
 
 ## Defensa de fauna
 
-Todas las especies registradas activan `attackBack` para responder cuando reciben dano. Se conservan distancia y dano vanilla cuando existen; en las demas se asigna una represalia de alcance y dano bajo segun el peso maximo. Solo los lobos adultos de Companion Dogs conservan `fleeZombies=false` y activan `attackIfStressed=true` para iniciar ataques cuando se sienten amenazados.
+Todas las especies registradas activan `attackBack` para responder cuando reciben dano. Se conservan distancia y dano vanilla cuando existen; en las demas se asigna una represalia de alcance y dano bajo segun el peso maximo. Los cachorros y adultos de Companion Dogs conservan `fleeZombies=false` y activan `attackIfStressed=true` para iniciar ataques cuando se sienten amenazados. Las tres variantes tambien quedan habilitadas como presas de Undead Wildlife sin crear una especie infectada para reanimarlas.
 
 Con [Undead Wildlife [B42 Stable]](https://steamcommunity.com/sharedfiles/filedetails/?id=3781571720), de N3WO, las especies hostiles registradas se agregan a `LivingToUndead` con su propio tipo. Esto permite que el sistema existente de predación zombi las considere objetivos y conserve su flujo de infección y reanimación. Los originales de Workshop permanecen intactos.
 
@@ -63,7 +63,7 @@ masa medida y limite. No altera la carniceria ni reconstruye objetos ya perdidos
 
 En `Opciones > Mods > Interaccion zombies vs animales` se ajustan el maximo de zombis por presa (1-20, predeterminado 2), los segundos sin acercarse antes de soltarla (5-300, predeterminado 20) y el tiempo para ignorar una presa inaccesible (0-600 segundos, predeterminado 60). Aplica a animales normales y a especies agregadas por Undead Wildlife. Los valores se guardan en las opciones locales de Build 42. La presa vuelve a ser elegible antes si se mueve dos casillas o cambia de nivel.
 
-Los lobos adultos de Companion Dogs conservan prioridad de presa aunque el jugador este dentro del radio normal de prioridad; los zombis mantienen su objetivo si ya estaban atacando al jugador. Durante la validacion, `[ChilaSeda_AnimalBalance][WolfCombatTrace]` registra continuacion, adquisicion o ausencia de lobos cercanos, hasta 24 lineas por carga. Cuando Chila confirme el combate, desactivar `ChilaSedaAnimalBalanceWolfCombatTraceEnabled` en `ChilaSeda_AnimalBalance_DefensiveWildlife.lua`.
+Los lobos de Companion Dogs conservan prioridad de presa aunque el jugador este dentro del radio normal de prioridad; los zombis mantienen su objetivo si ya estaban atacando al jugador. Durante la validacion, `[ChilaSeda_AnimalBalance][WolfCombatTrace]` registra continuacion, adquisicion o ausencia de lobos cercanos, hasta 24 lineas por carga. `[ChilaSeda_AnimalBalance][WolfCombat]` resume los tres tipos y sus flags de represalia/ataque por estres. Cuando Chila confirme el combate, desactivar `ChilaSedaAnimalBalanceWolfCombatTraceEnabled` en `ChilaSeda_AnimalBalance_DefensiveWildlife.lua`.
 
 `UndeadWildlife` aparece solo en `loadModAfter`, nunca en `require`. Si no esta instalado, los
 scripts especificos salen sin modificar el juego y siguen disponibles el balance general y el

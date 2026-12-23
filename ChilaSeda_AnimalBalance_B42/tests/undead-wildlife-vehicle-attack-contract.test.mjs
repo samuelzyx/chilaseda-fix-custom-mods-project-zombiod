@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { resolveJdkBin } from "../../ChilaSeda_Fix_Viewpoint_B42/tests/contract-paths.mjs";
 
 const modRoot = path.resolve(import.meta.dirname, "..");
 const luaPath = path.join(modRoot, "42/media/lua/server/UndeadWildlife_Aggro.lua");
@@ -11,10 +12,10 @@ const source = fs.readFileSync(luaPath, "utf8");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Undead Wildlife server attacks cannot hit vehicle occupants or targets on another floor", () => {
-  assert.match(modInfo, /^modversion=2\.3\.17$/m);
+  assert.match(modInfo, /^modversion=2\.3\.18$/m);
   const guard = source.match(/isVehicleProtectedOccupant = function\(player\)[\s\S]*?\nend/)?.[0];
   assert.ok(guard, "vehicle occupancy guard must exist");
   assert.match(guard, /pcall\(function\(\)[\s\S]*?player:getVehicle\(\)/);

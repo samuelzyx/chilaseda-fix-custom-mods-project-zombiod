@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { resolveJdkBin } from "../../ChilaSeda_Fix_Viewpoint_B42/tests/contract-paths.mjs";
 
 const modRoot = path.resolve(import.meta.dirname, "..");
 const luaPath = path.join(modRoot, "42/media/lua/client/UndeadWildlife_PredationVisuals.lua");
@@ -11,12 +12,12 @@ const lua = fs.readFileSync(luaPath, "utf8");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const helperMatch = lua.match(/local function discardInvalidState\(zombie, state, context\)[\s\S]*?\nend/);
 
 test("invalid Undead Wildlife pursuit state is discarded without indexing a missing target", () => {
   assert.ok(helperMatch, "invalid-state guard helper must exist in the local override");
-  assert.match(modInfo, /modversion=2\.3\.17/);
+  assert.match(modInfo, /modversion=2\.3\.18/);
   assert.match(lua, /local invalidStateTraceLines = 0/);
   assert.match(helperMatch[0], /type\(state\) == "table" then return false/);
   assert.match(helperMatch[0], /states\[zombie\] = nil/);

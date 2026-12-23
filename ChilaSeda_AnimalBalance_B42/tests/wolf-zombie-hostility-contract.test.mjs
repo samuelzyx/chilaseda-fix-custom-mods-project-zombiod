@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { resolveJdkBin } from "../../ChilaSeda_Fix_Viewpoint_B42/tests/contract-paths.mjs";
 
 const modRoot = path.resolve(import.meta.dirname, "..");
 const luaPath = path.join(
@@ -24,11 +25,12 @@ const workshopWolfDefinitions = fs.readFileSync(
 );
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("adult Companion Dogs wolves become Undead Wildlife prey and retaliate without fake reanimation", () => {
   assert.match(workshopWolfDefinitions, /applyDogBehaviour\(wolffemale\)/);
   assert.match(workshopWolfDefinitions, /applyDogBehaviour\(wolfmale\)/);
+  assert.match(workshopWolfDefinitions, /applyDogBehaviour\(wolfpup\)/);
   const dogDefinitions = fs.readFileSync(
     "J:/SteamLibrary/steamapps/workshop/content/108600/3740052292/mods/CompanionDogs/42/media/lua/shared/Definitions/animal/DogDefinitions.lua",
     "utf8",
@@ -36,15 +38,16 @@ test("adult Companion Dogs wolves become Undead Wildlife prey and retaliate with
   assert.match(dogDefinitions, /function CompanionDogs\.applyDogBehaviour\(a\)[\s\S]*?a\.fleeZombies = false[\s\S]*?a\.attackBack = false/);
   assert.match(lua, /definition\.attackBack = true/);
   assert.match(lua, /wolf\.fleeZombies = false[\s\S]*?wolf\.attackIfStressed = true/);
-  assert.match(lua, /WOLF_TYPES = \{ "wolfmale", "wolffemale" \}/);
+  assert.match(lua, /WOLF_TYPES = \{ "wolfpup", "wolfmale", "wolffemale" \}/);
   assert.match(lua, /noReanimationTypes|NO_WOLF_REANIMATION/);
-  assert.match(modInfo, /^modversion=2\.3\.17$/m);
+  assert.match(modInfo, /^modversion=2\.3\.18$/m);
   assert.match(modInfo, /^loadModAfter=.*UndeadWildlife.*CompanionDogs/m);
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
 
   const fixture = String.raw`
 local onGameBoot
 AnimalDefinitions = { animals = {
+  wolfpup = { maxWeight = 9, attackDist = 0, baseDmg = 0, attackBack = false, attackIfStressed = true },
   wolfmale = { maxWeight = 20, attackDist = 0, baseDmg = 0, attackBack = false, attackIfStressed = true },
   wolffemale = { maxWeight = 18, attackDist = 0, baseDmg = 0, attackBack = false, attackIfStressed = true },
   hen = { maxWeight = 2, attackDist = 1, baseDmg = 0.1, attackIfStressed = true },
@@ -62,15 +65,20 @@ Events = { OnGameBoot = { Add = function(callback) onGameBoot = callback end } }
 onGameBoot()
 assert(AnimalDefinitions.animals.wolfmale.attackBack == true)
 assert(AnimalDefinitions.animals.wolffemale.attackBack == true)
+assert(AnimalDefinitions.animals.wolfpup.attackBack == true)
 assert(AnimalDefinitions.animals.wolfmale.attackIfStressed == true)
 assert(AnimalDefinitions.animals.wolffemale.attackIfStressed == true)
+assert(AnimalDefinitions.animals.wolfpup.attackIfStressed == true)
 assert(AnimalDefinitions.animals.wolfmale.fleeZombies == false)
 assert(AnimalDefinitions.animals.wolffemale.fleeZombies == false)
+assert(AnimalDefinitions.animals.wolfpup.fleeZombies == false)
 assert(AnimalDefinitions.animals.hen.attackIfStressed == false)
 assert(UndeadWildlife.LivingToUndead.wolfmale ~= nil)
 assert(UndeadWildlife.LivingToUndead.wolffemale ~= nil)
+assert(UndeadWildlife.LivingToUndead.wolfpup ~= nil)
 assert(UndeadWildlife.pickUndeadType("wolfmale") == nil)
 assert(UndeadWildlife.pickUndeadType("wolffemale") == nil)
+assert(UndeadWildlife.pickUndeadType("wolfpup") == nil)
 assert(UndeadWildlife.pickUndeadType("hen") == "infectedchicken")
 assert(UndeadWildlife.LivingToUndead.infectedwolf == "infectedwolf")
 `;

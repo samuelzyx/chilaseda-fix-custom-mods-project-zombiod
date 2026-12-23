@@ -1,4 +1,4 @@
-local WOLF_TYPES = { "wolfmale", "wolffemale" }
+local WOLF_TYPES = { "wolfpup", "wolfmale", "wolffemale" }
 local NO_WOLF_REANIMATION = {}
 
 if ChilaSedaAnimalBalanceWolfCombatTraceEnabled == nil then
@@ -42,8 +42,8 @@ local function applyDefensiveWildlife()
     for _, animalType in ipairs(WOLF_TYPES) do
         local wolf = definitions[animalType]
         if wolf then
-            -- Companion Dogs wolves are territorial and do not flee zombies; preserve their
-            -- native trigger to initiate attacks when threatened.
+            -- Companion Dogs defines pups and adults as dog-behaviour animals. Keep the whole
+            -- wolf family from fleeing zombies and let stress trigger defensive attacks.
             wolf.fleeZombies = false
             wolf.attackIfStressed = true
         end
@@ -89,10 +89,14 @@ local function applyDefensiveWildlife()
 
         if supportedWolves > 0 and ChilaSedaAnimalBalanceWolfCombatTraceEnabled == true then
             print("[ChilaSeda_AnimalBalance][WolfCombat] prey-enabled=" .. tostring(supportedWolves)
-                .. " types=wolfmale,wolffemale reanimation=disabled attackBack="
+                .. " types=wolfpup,wolfmale,wolffemale reanimation=disabled attackBack="
+                .. tostring(definitions.wolfpup and definitions.wolfpup.attackBack == true)
+                .. ","
                 .. tostring(definitions.wolfmale and definitions.wolfmale.attackBack == true)
                 .. "," .. tostring(definitions.wolffemale and definitions.wolffemale.attackBack == true)
                 .. " attackIfStressed="
+                .. tostring(definitions.wolfpup and definitions.wolfpup.attackIfStressed == true)
+                .. ","
                 .. tostring(definitions.wolfmale and definitions.wolfmale.attackIfStressed == true)
                 .. "," .. tostring(definitions.wolffemale and definitions.wolffemale.attackIfStressed == true))
         elseif type(originalPickUndeadType) ~= "function" then

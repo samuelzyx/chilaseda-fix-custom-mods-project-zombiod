@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { resolveJdkBin } from '../../ChilaSeda_Fix_Viewpoint_B42/tests/contract-paths.mjs';
 
 const modRoot = path.resolve(import.meta.dirname, '..');
 const sourcePath = path.join(modRoot, 'Source/chilaseda/animalbalance/ZombieLungeNullMoodlesGuard.java');
@@ -12,7 +13,7 @@ const source = fs.readFileSync(sourcePath, 'utf8');
 const modInfo = fs.readFileSync(path.join(modRoot, '42/mod.info'), 'utf8');
 const gameJar = 'J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar';
 const zombieBuddyJar = 'J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar';
-const jdkBin = path.resolve(modRoot, '../.tools/jdk-25.0.5/bin');
+const jdkBin = resolveJdkBin(modRoot);
 
 test('skip only the unsafe lunge callback and package public ZombieBuddy helpers', () => {
   assert.match(source, /@Patch\(className = "zombie\.characters\.IsoGameCharacter", methodName = "attackFromWindowsLunge"/);
@@ -20,7 +21,7 @@ test('skip only the unsafe lunge callback and package public ZombieBuddy helpers
   assert.match(source, /@Patch\.This IsoGameCharacter character/);
   assert.match(source, /character\.getMoodles\(\) != null/);
   assert.match(source, /return true;/);
-  assert.match(modInfo, /^modversion=2\.3\.17$/m);
+  assert.match(modInfo, /^modversion=2\.3\.18$/m);
   assert.match(modInfo, /^require=.*ZombieBuddy$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,/m);
 

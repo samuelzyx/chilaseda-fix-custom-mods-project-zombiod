@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { resolveJdkBin } from "../../ChilaSeda_Fix_Viewpoint_B42/tests/contract-paths.mjs";
 
 const modRoot = path.resolve(import.meta.dirname, "..");
 const luaPath = path.join(modRoot, "42/media/lua/shared/ChilaSeda_ZombieClimbMoodlesGuard.lua");
@@ -12,10 +13,10 @@ const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const readme = fs.readFileSync(path.join(modRoot, "README.md"), "utf8");
 const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("climb guard only clears targets with missing Moodles before window/fence attack events", () => {
-  assert.match(modInfo, /modversion=2\.3\.17/);
+  assert.match(modInfo, /modversion=2\.3\.18/);
   assert.match(modInfo, /id=ChilaSeda_AnimalBalance_B42/);
   assert.match(readme, /Guardia de trepada zombi/);
   assert.match(lua, /Events\.OnAIStateChange\.Add\(onAIStateChange\)/);
