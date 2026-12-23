@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.283
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.284
+
+## Version 2.0.284
+
+- Projects Companion Dogs Halo notes from each notification's dog world position through Viewpoint's `WorldToScreen` camera. The note follows the dog's screen position in perspective view; if the dog or camera cannot be projected, the existing fixed Halo overlay remains the fallback. Bounded `[ChilaSeda_ViewpointHaloNotifications]` traces report the dog anchor and projection fallback.
 
 ## Version 2.0.283
 

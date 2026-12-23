@@ -57,6 +57,11 @@ local TRACE_TRAIT_SEMANTICS = false -- Temporary Jill validation trace; disable 
 local traitSemanticTraceCount = 0
 local MAX_TRAIT_SEMANTIC_TRACE_LINES = 12
 local overlay
+local activeCompanionDogHaloAnchor
+local companionDogHookInstalled = false
+local dogProjectionTraceCount = 0
+local MAX_DOG_PROJECTION_TRACE_LINES = 8
+local dogProjectionDiagnostics = {}
 local hudVisibilityTraceCount = 0
 local lastHudVisibilityState = nil
 local hudVisibilityFallbackLogged = false
@@ -131,6 +136,7 @@ local function notificationGroupKey(entry)
         tostring(iconColor.r or ""),
         tostring(iconColor.g or ""),
         tostring(iconColor.b or ""),
+        tostring(entry.worldAnchorId or ""),
     }
     for _, icon in ipairs(entry.icons or {}) do
         parts[#parts + 1] = tostring(icon)
@@ -218,6 +224,7 @@ local function traceNotice(event, entry)
     local text = tostring(entry.text or ""):gsub("%s+", " "):sub(1, 96)
     print(TAG .. "notice event=" .. event .. " priority=" .. tostring(entry.priority)
         .. " source=" .. source .. " durationMs=" .. tostring(entry.durationMs)
+        .. " worldAnchor=" .. tostring(entry.worldAnchorId or "none")
         .. " rgb=" .. component(color.r) .. "," .. component(color.g) .. "," .. component(color.b)
         .. " text=" .. text .. " active=" .. tostring(#notifications))
 end
@@ -252,7 +259,7 @@ local function drawDirectionTriangle(self, x, y, size, pointsUp, color, alpha)
 	end
 end
 
-local function drawInlineLine(self, line, y, font, color, icons, arrow, arrowColor, iconColor)
+local function drawInlineLine(self, line, y, font, color, icons, arrow, arrowColor, iconColor, centerX)
 	local manager = getTextManager()
 	local parts = {}
 	if arrow ~= nil then
@@ -286,6 +293,9 @@ local function drawInlineLine(self, line, y, font, color, icons, arrow, arrowCol
 	end
 
 	local x = (self.width - totalWidth) / 2
+	if type(centerX) == "number" then
+		x = math.max(0, math.min(self.width - totalWidth, centerX - totalWidth / 2))
+	end
 	for _, part in ipairs(parts) do
 		if part.icon then
 			local texture = part.icon
@@ -330,6 +340,50 @@ local function isLocalPlayer(player)
 	return type(player.getPlayerNum) == "function"
 		and localPlayer and type(localPlayer.getPlayerNum) == "function"
 		and player:getPlayerNum() == localPlayer:getPlayerNum()
+end
+
+local function safeMethodValue(object, method)
+	if not object then return nil end
+	local ok, value = pcall(function() return object[method](object) end)
+	return ok and value or nil
+end
+
+local function traceDogProjection(reason)
+	if dogProjectionDiagnostics[reason] or dogProjectionTraceCount >= MAX_DOG_PROJECTION_TRACE_LINES then return end
+	dogProjectionDiagnostics[reason] = true
+	dogProjectionTraceCount = dogProjectionTraceCount + 1
+	print(TAG .. "companion-dog-projection fallback=" .. tostring(reason))
+end
+
+local function projectDogHaloAnchor(animal)
+	if not animal then return nil, nil, "anchor-unavailable" end
+	local bridge = ChilaSedaViewpointFogJ
+	if not bridge or type(bridge.active) ~= "function"
+			or type(bridge.prepareNativeForagePins) ~= "function"
+			or type(bridge.projectNativeForagePin) ~= "function" then
+		return nil, nil, "projection-bridge-unavailable"
+	end
+	local okActive, active = pcall(bridge.active)
+	if not okActive or active ~= true then return nil, nil, "viewpoint-inactive" end
+	local player = type(getSpecificPlayer) == "function" and getSpecificPlayer(0) or nil
+	local playerNum = safeMethodValue(player, "getPlayerNum") or 0
+	local okPrepare, prepared = pcall(bridge.prepareNativeForagePins, playerNum)
+	if not okPrepare or prepared ~= true then return nil, nil, "camera-prepare-failed" end
+	local x = safeMethodValue(animal, "getX")
+	local y = safeMethodValue(animal, "getY")
+	local z = safeMethodValue(animal, "getZ")
+	if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then
+		return nil, nil, "world-position-unavailable"
+	end
+	local okProject, inFront = pcall(bridge.projectNativeForagePin, x, y, z, 1.05)
+	if not okProject or inFront ~= true then return nil, nil, "anchor-not-in-front" end
+	local okScreen, screenX, screenY = pcall(function()
+		return bridge.nativeForagePinScreenX(), bridge.nativeForagePinScreenY()
+	end)
+	if not okScreen or type(screenX) ~= "number" or type(screenY) ~= "number" then
+		return nil, nil, "screen-position-unavailable"
+	end
+	return screenX, screenY
 end
 
 local function perkIconFor(perk)
@@ -522,7 +576,7 @@ local function traitIconForMessage(text)
 end
 
 local function addNotification(text, color, arrow, arrowColor, icon, traitStyle, iconColor,
-        priority, source, durationMs)
+        priority, source, durationMs, anchor)
 	if type(text) ~= "string" or text == "" then return false end
 	if traitStyle and not icon then icon = traitIconForMessage(text) end
 	local icons = {}
@@ -542,6 +596,15 @@ local function addNotification(text, color, arrow, arrowColor, icon, traitStyle,
 	notificationSequence = notificationSequence + 1
 	local noticePriority = priority == "protected" and "protected" or "transient"
 	local displayMs = notificationLifetime(noticePriority, durationMs)
+	local anchorId
+	if anchor then
+		local onlineId, animalId
+		local okOnline, onlineValue = pcall(function() return anchor:getOnlineID() end)
+		local okAnimal, animalValue = pcall(function() return anchor:getAnimalID() end)
+		if okOnline then onlineId = onlineValue end
+		if okAnimal then animalId = animalValue end
+		anchorId = tostring(onlineId or animalId or anchor)
+	end
 	local entry = {
 		text = text,
 		lines = wrapText(text, 68),
@@ -552,6 +615,8 @@ local function addNotification(text, color, arrow, arrowColor, icon, traitStyle,
 		iconColor = iconColor,
 		priority = noticePriority,
 		source = source or "unspecified",
+		worldAnchor = anchor,
+		worldAnchorId = anchorId,
 		createdAt = createdAt,
 		sequence = notificationSequence,
 		durationMs = displayMs,
@@ -638,21 +703,32 @@ function ChilaSeda_ViewpointHaloNotifications:render()
 		if index < #notifications then totalHeight = totalHeight + 8 end
 	end
 	local top = screenHeight * 0.235
-	self:setX((screenWidth - width) / 2)
-	self:setY(top)
-	self:setWidth(width)
-	self:setHeight(totalHeight)
-	local y = 0
+	self:setX(0)
+	self:setY(0)
+	self:setWidth(screenWidth)
+	self:setHeight(screenHeight)
+	local y = top
 	for _, entry in ipairs(notifications) do
 		local entryHeight = #entry.lines * lineStep
+		local anchorX, anchorY
+		if entry.worldAnchor then
+			local projectionReason
+			anchorX, anchorY, projectionReason = projectDogHaloAnchor(entry.worldAnchor)
+			if type(anchorX) ~= "number" or type(anchorY) ~= "number"
+					or anchorX < 0 or anchorX > screenWidth or anchorY < 0 or anchorY > screenHeight then
+				traceDogProjection(projectionReason or "projection-unavailable")
+				anchorX, anchorY = nil, nil
+			end
+		end
+		local entryY = anchorY and math.max(0, anchorY - entryHeight - 10) or y
 		for lineIndex, line in ipairs(entry.lines) do
-			local lineY = y + (lineIndex - 1) * lineStep
+			local lineY = entryY + (lineIndex - 1) * lineStep
 			local arrow
 			if lineIndex == 1 then arrow = entry.arrow end
 			drawInlineLine(self, line, lineY, font, entry.color, entry.icons,
-				arrow, entry.arrowColor, entry.iconColor)
+				arrow, entry.arrowColor, entry.iconColor, anchorX)
 		end
-		y = y + entryHeight + 8
+		if not anchorX then y = y + entryHeight + 8 end
 	end
 end
 
@@ -894,7 +970,7 @@ local function installHaloTextHelperHook()
 				local source = zombieCharacter and "HaloTextHelper.zombie." .. tostring(name)
 					or "HaloTextHelper." .. tostring(name)
 				addNotification(message, color, arrow, arrowColor, icon, traitStyle,
-					nil, priority, source)
+					nil, priority, source, nil, activeCompanionDogHaloAnchor)
 				createOverlay()
 				return
 			end
@@ -1037,6 +1113,52 @@ end
 
 installHaloTextHelperHook()
 if Events and Events.OnGameStart then Events.OnGameStart.Add(installHaloTextHelperHook) end
+local function installCompanionDogHaloAnchor()
+	local companionDogs = CompanionDogs
+	if type(companionDogs) ~= "table" or type(companionDogs.clientNotify) ~= "function" then
+		return false
+	end
+	if companionDogs.ChilaSedaHaloAnchorHooked == true then return true end
+	local original = companionDogs.clientNotify
+	local unpackValues = table.unpack or unpack
+	local function packValues(...)
+		return { n = select("#", ...), ... }
+	end
+	companionDogs.clientNotify = function(command, args, owner, ...)
+		local previousAnchor = activeCompanionDogHaloAnchor
+		local animal = args and (args.__animal or args.animal) or nil
+		if not animal and args and args.id ~= nil and type(getAnimal) == "function" then
+			local okAnimal, result = pcall(getAnimal, tonumber(args.id))
+			if okAnimal then animal = result end
+		end
+		local isDog = false
+		if animal and type(companionDogs.isDog) == "function" then
+			local okDog, result = pcall(companionDogs.isDog, animal)
+			isDog = okDog and result == true
+		end
+		activeCompanionDogHaloAnchor = isDog and animal or nil
+		local incoming = packValues(command, args, owner, ...)
+		local okCall, results = pcall(function()
+			return packValues(original(unpackValues(incoming, 1, incoming.n)))
+		end)
+		activeCompanionDogHaloAnchor = previousAnchor
+		if not okCall then error(results, 0) end
+		return unpackValues(results, 1, results.n)
+	end
+	companionDogs.ChilaSedaHaloAnchorHooked = true
+	print(TAG .. "companion-dog-notify-hook=installed")
+	return true
+end
+installCompanionDogHaloAnchor()
+if Events and Events.OnGameStart then Events.OnGameStart.Add(installCompanionDogHaloAnchor) end
+if Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
+	local function retryCompanionDogHaloAnchor()
+		if installCompanionDogHaloAnchor() and Events.OnTick.Remove then
+			Events.OnTick.Remove(retryCompanionDogHaloAnchor)
+		end
+	end
+	Events.OnTick.Add(retryCompanionDogHaloAnchor)
+end
 installCalloutHaloHooks()
 if Events and Events.OnGameStart then Events.OnGameStart.Add(installCalloutHaloHooks) end
 if Events and Events.OnTick then

@@ -8,7 +8,7 @@ description=Viewpoint wall switch interaction routes to an adjacent free square 
 require=ZombieBuddy
 loadModAfter=Viewpoint,ViewpointLivingProps,ViewpointUI,ProjectViewpointQOL,WallTextureFixForViewpoint,PV-modmapbakefix,NeatUI_ProgressBar,INVENTORY_TETRIS,DismantleAllAtOnce,ChilaSeda_AccessibleActions_B42,ChilaSeda_Translations_ES_B42,MirageWardrobe42,ZombieBuddy,ViewpointPlacementFix,vpfix,OldPoint,MiniCompass,TSW_ThermalHUD,MinimapStyleOptions,RUNE-EXP,ContextMenuIconsCore,SimpleContextMenuIcons,AnimalRemasterApproved,CompanionDogs
 versionMin=42.21
-modversion=2.0.283
+modversion=2.0.284
 ; Retains Viewpoint's vanilla ISDisassembleMenu action in the collected interaction set so stacked-log and moveable targets can expose the original dismantle options; bounded install/fallback traces identify the path.
 ; During Viewpoint driving with the engine running, clears the full Viewpoint far-world cache every 208 travelled tiles; bounded clear/fallback traces identify runtime results.
 ; Adds an enabled-by-default Mod Options toggle to pass Alt+G through to Viewpoint without running the local forage pickup action.
@@ -23,4 +23,5 @@ javaPkgName=chilaseda.viewpointhalo
 ; Viewpoint building input remains routed to the active drag cursor between render-preview callbacks; bounded [ViewpointBuildB42.23] callback traces confirm dispatch after preview capture clears.
 ; Viewpoint destination choices use each destination container's icon and concise label; suppresses the Alt+G forage label and action while those choices are active.
 ; Viewpoint vehicle tree scan: the V radial option checks an unbroken CHOP_TREE tool and an open nearest window (broken glass counts as open), highlights vanilla HasTree squares in a 50-tile radius, and stops search immediately on toggle-off while restoring the original closed window state. The hook reinstalls after a later mod replaces ISVehicleMenu.showRadialMenu; bounded [ChilaSeda_ViewpointTreeCollisionScan] traces cover install reason, eligibility and fallback.
+; Companion Dogs Halo notifications with an animal id are anchored to the dog's world position and projected using Viewpoint's WorldToScreen camera; the fixed screen overlay remains the fallback. Bounded [ChilaSeda_ViewpointHaloNotifications] traces report anchor and projection fallback.
 ; Vanilla forage-icon destination choices show the container icon and concise "Put in <destination>" label; the local Alt+G target prompt is hidden while the native destination menu is open.
