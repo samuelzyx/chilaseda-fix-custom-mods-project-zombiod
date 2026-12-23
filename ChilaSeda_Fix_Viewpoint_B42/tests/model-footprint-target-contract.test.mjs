@@ -47,7 +47,8 @@ test("Viewpoint target picking follows model and sprite-grid footprints", () => 
   assert.match(bodySource, /animalRadiusForLua/);
   assert.match(corpseLua, /aimRadiusForBody\(body, bridge/);
   assert.match(corpseLua, /screenDistance <= aimRadius \* aimRadius/);
-  assert.match(chargerLua, /chargerInVisibleFootprint/);
+  assert.doesNotMatch(chargerLua, /chargerInVisibleFootprint|chargerOnSquare/);
+  assert.match(chargerLua, /if isCharger\(object\) then return object, "direct" end/);
   assert.match(chargerLua, /"route=" \.\. route/);
 
   for (const archive of [gameJar, viewpointJar, zombieBuddyJar]) {

@@ -18,60 +18,11 @@ local function isCharger(object)
     return ok and result == true
 end
 
-local function objectSquare(object)
-    if object == nil then return nil end
-    local isSquare, squareResult = pcall(instanceof, object, "IsoGridSquare")
-    if isSquare and squareResult then return object end
-    local ok, square = pcall(function() return object:getSquare() end)
-    return ok and square or nil
-end
-
-local function chargerOnSquare(square)
-    if square == nil then return nil end
-    local ok, objects = pcall(function() return square:getObjects() end)
-    if not ok or objects == nil then return nil end
-    local sizeOk, size = pcall(function() return objects:size() end)
-    if not sizeOk or type(size) ~= "number" then return nil end
-    for index = 0, size - 1 do
-        local objectOk, object = pcall(function() return objects:get(index) end)
-        if objectOk and isCharger(object) then return object end
-    end
-    return nil
-end
-
-local function chargerInVisibleFootprint(square)
-    if square == nil then return nil end
-    local okCell, cell = pcall(function() return square:getCell() end)
-    if not okCell or not cell then return nil end
-    local okX, originX = pcall(function() return square:getX() end)
-    local okY, originY = pcall(function() return square:getY() end)
-    local okZ, z = pcall(function() return square:getZ() end)
-    if not okX or not okY or not okZ then return nil end
-    local best, bestDistance
-    -- Viewpoint's reticle can land on a neighboring floor tile covered by a
-    -- tall object model even when the charger itself occupies one grid square.
-    for dx = -1, 1 do
-        for dy = -1, 1 do
-            local candidateSquare = cell:getGridSquare(originX + dx, originY + dy, z)
-            local candidate = chargerOnSquare(candidateSquare)
-            if candidate then
-                local distance = dx * dx + dy * dy
-                if not bestDistance or distance < bestDistance then
-                    best, bestDistance = candidate, distance
-                end
-            end
-        end
-    end
-    return best
-end
-
 local function findCharger(object)
     if isCharger(object) then return object, "direct" end
-    local square = objectSquare(object)
-    local charger = chargerOnSquare(square)
-    if charger then return charger, "same-square" end
-    charger = chargerInVisibleFootprint(square)
-    if charger then return charger, "model-footprint" end
+    -- ViewpointInteract.harvest() passes the exact object under the reticle.
+    -- Never replace a generator, floor object, or other selected target with
+    -- a charger merely because they share a square or sit nearby.
     return nil, "unchanged"
 end
 

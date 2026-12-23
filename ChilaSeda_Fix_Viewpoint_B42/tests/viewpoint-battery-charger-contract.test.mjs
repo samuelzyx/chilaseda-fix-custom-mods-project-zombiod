@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -119,6 +119,8 @@ function adjacentFloor:getSquare()
         getZ = function() return 0 end, getCell = function() return cell end,
         getObjects = function() return javaList({ adjacentFloor }) end }
 end
+local generator = { kind = "IsoObject" }
+function generator:getSquare() return square end
 local other = { kind = "IsoObject" }
 function other:getSquare() return { getObjects = function() return javaList({ other }) end } end
 
@@ -251,17 +253,26 @@ local battery = {
 batteryItems[1] = battery
 
 local fallbackResult = ViewpointInteract.harvest(player, floor)
-assert(ViewpointInteract.lastObject == charger)
-assert(ViewpointInteract.lastState.everything == true)
+assert(ViewpointInteract.lastObject == floor,
+    "a floor object on the charger's square must remain the selected target")
+assert(ViewpointInteract.lastState.everything == false,
+    "charger-only scope must not be applied to another object on the same square")
 local function actionNamed(fragment)
     for index, action in ipairs(ViewpointInteract.actions) do
         if string.find(action.name, fragment, 1, true) then return action, index end
     end
 end
+assert(not actionNamed("Test Battery"), "a non-charger target must not inherit charger actions")
+
+local _, connectIndex
+batteryItems[1] = battery
+local emptyChargerResult = ViewpointInteract.harvest(player, charger)
+assert(ViewpointInteract.lastObject == charger)
+assert(ViewpointInteract.lastState.everything == true)
 assert(actionNamed("Test Battery"), "empty charger must expose vanilla battery-connect choice")
 local takeAction = actionNamed("ContextMenu_CarBatteryCharger_Take")
 assert(takeAction, "empty charger must expose vanilla take action")
-local _, connectIndex = actionNamed("Test Battery")
+_, connectIndex = actionNamed("Test Battery")
 ViewpointInteract.run(player, connectIndex)
 assert(ISWorldObjectContextMenu.transferred == battery)
 assert(queuedActions[#queuedActions].name == "connect")
@@ -299,18 +310,23 @@ assert(takeIndex)
 ViewpointInteract.run(player, takeIndex)
 assert(queuedActions[#queuedActions].name == "take")
 
-local footprintResult = ViewpointInteract.harvest(player, adjacentFloor)
-assert(ViewpointInteract.lastObject == charger,
-    "a charger covered from an adjacent reticle tile must replace the unrelated selected object")
-assert(ViewpointInteract.lastState.everything == true)
-assert(actionNamed("ContextMenu_CarBatteryCharger_Take"))
+local adjacentResult = ViewpointInteract.harvest(player, adjacentFloor)
+assert(ViewpointInteract.lastObject == adjacentFloor,
+    "an adjacent floor target must not be replaced by a charger outside its footprint")
+assert(ViewpointInteract.lastState.everything == false)
+assert(not actionNamed("ContextMenu_CarBatteryCharger_Take"),
+    "adjacent target must not receive charger options")
+charger.battery, charger.activated = battery, true
+local generatorResult = ViewpointInteract.harvest(player, generator)
+assert(ViewpointInteract.lastObject == generator,
+    "the generator remains the selected object beside a connected charger")
+assert(not actionNamed("ContextMenu_CarBatteryCharger_RemoveBattery"),
+    "pointing at the generator cannot expose connected charger options")
 local trace = table.concat(traceOutput, "\n")
 assert(string.find(trace, "event=menu-vanilla state=empty result=actions", 1, true))
 assert(string.find(trace, "event=menu-vanilla state=connected result=actions", 1, true))
-assert(string.find(trace, "event=menu route=same-square target=charger result=actions", 1, true))
 assert(string.find(trace, "event=menu route=direct target=charger result=actions", 1, true))
-assert(string.find(trace, "event=menu route=model-footprint target=charger result=actions", 1, true),
-    tostring(trace))
+assert(string.find(trace, "event=menu route=unchanged target=other result=actions", 1, true), tostring(trace))
 assert(string.find(trace, "event=unavailable-options result=hidden", 1, true), tostring(trace))
 local vehicleResult = ViewpointInteract.harvestVehicle(player, {})
 assert(#ViewpointInteract.actions == 1 and ViewpointInteract.actions[1].name == "Start engine",
@@ -324,7 +340,7 @@ assert(string.find(table.concat(traceOutput, "\n"),
     "vehicle-specific availability fallback must be traceable")
 assert(#fallbackResult.labels > 0 and #directResult.labels > 0
     and #connectedResult.labels > 0 and #noBatteryResult.labels > 0
-    and #footprintResult.labels > 0)
+    and #adjacentResult.labels > 0 and #generatorResult.labels > 0)
 `;
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-battery-charger-"));
   try {
@@ -488,11 +504,10 @@ public final class BridgeCaller {
   }
 });
 
-test("Viewpoint keeps native charger actions and can recover a same-square charger target", () => {
+test("Viewpoint shows charger actions only when the charger itself is the selected target", () => {
   assert.match(lua, /state\.everything = true/);
-  assert.match(lua, /chargerOnSquare\(square\)/);
-  assert.match(lua, /chargerInVisibleFootprint\(square\)/);
-  assert.match(lua, /"model-footprint"/);
+  assert.match(lua, /if isCharger\(object\) then return object, "direct" end/);
+  assert.doesNotMatch(lua, /chargerInVisibleFootprint|chargerOnSquare/);
   assert.match(lua, /buildVanillaChargerMenu/);
   assert.match(lua, /hideUnavailableActions/);
   assert.match(lua, /source=vanilla-enabled-state/);
