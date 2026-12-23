@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.291
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.292
+
+## Version 2.0.292
+
+- Skips `AnimalVisual.getModelScript()` only when the animal type has no B42 `AnimalDef`, preventing the null-definition dereference while preserving vanilla behavior for defined animals. Bounded `[ChilaSeda_AnimalVisualDefinitionGuard]` traces show the type and whether the original lookup ran.
 
 ## Version 2.0.291
 

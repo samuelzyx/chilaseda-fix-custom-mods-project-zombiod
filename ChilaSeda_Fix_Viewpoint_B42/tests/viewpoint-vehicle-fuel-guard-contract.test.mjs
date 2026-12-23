@@ -26,7 +26,7 @@ test("no-fuel Halo translation exists once in each supported locale and mod vers
     assert.ok(parsed[key].length > 0, `${locale} no-fuel translation must not be blank`);
   }
   const info = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-  assert.match(info, /^modversion=2\.0\.291$/m);
+  assert.match(info, /^modversion=2\.0\.292$/m);
 });
 
 test("fuel guard blocks stale siphon actions and explains confirmed no-fuel starts", () => {

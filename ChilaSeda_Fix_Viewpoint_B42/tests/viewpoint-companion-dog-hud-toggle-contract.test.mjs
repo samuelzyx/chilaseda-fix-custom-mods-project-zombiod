@@ -110,7 +110,7 @@ assert(ISUIHandler.ChilaSedaCompanionDogHudToggleInstalled, "key handlers must b
 });
 
 test("the local Viewpoint patch keeps the Toggle UI override bounded and after Companion Dogs", () => {
-  assert.match(modInfo, /^modversion=2\.0\.291$/m);
+  assert.match(modInfo, /^modversion=2\.0\.292$/m);
   assert.match(modInfo, /^loadModAfter=.+CompanionDogs/m);
   assert.match(lua, /local animalMenu = AnimalContextMenu[\s\S]*getAnimalToInteractWith/);
   assert.match(lua, /local vehicleMenu = ISVehicleMenu[\s\S]*getVehicleToInteractWith/);
