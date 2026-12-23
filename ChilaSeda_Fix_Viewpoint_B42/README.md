@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.287
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.288
+
+## Version 2.0.288
+
+- Restores the vanilla 3D floor placement option for Spiffo headwear only when the inventory menu omits it. The original placement callback, favorite restriction, and vehicle restriction remain in effect. Bounded `[ChilaSeda_ViewpointSpiffoHatPlacement]` traces report whether the native option already exists or the fallback was added.
 
 ## Version 2.0.287
 
