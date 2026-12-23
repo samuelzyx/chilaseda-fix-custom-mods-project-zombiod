@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.292
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.293
+
+## Version 2.0.293
+
+- Hides the projected Viewpoint direction arrow only while a visible forage pin has the actual object picture; retains the pin picture, item name and quantity. Bounded `[ChilaSeda Viewpoint foraging arrow]` traces report suppression and native fallback.
 
 ## Version 2.0.292
 

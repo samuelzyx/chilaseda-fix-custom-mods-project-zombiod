@@ -14,10 +14,12 @@ public final class ForagingArrowCameraProjection {
     private static volatile Field xsField;
     private static volatile Field ysField;
     private static volatile Field shownField;
+    private static volatile Field picturesField;
     // ZombieBuddy injects this read into viewpoint.interact.ForageFinds, so the
     // transformed caller needs public access to the one-time fallback flag.
     public static volatile boolean warned;
     private static volatile int projectionTraceCount;
+    private static volatile int suppressionTraceCount;
     private static volatile boolean fallbackTraceReported;
     private static volatile int lastTracedPinIndex = Integer.MIN_VALUE;
     private static volatile float lastTracedGroundOffset = Float.NaN;
@@ -41,6 +43,17 @@ public final class ForagingArrowCameraProjection {
         System.out.println("[ChilaSeda Viewpoint foraging arrow] event=fallback reason=" + reason);
     }
 
+    public static boolean shouldSuppressProjectedArrow(boolean pinShown, boolean hasObjectPicture) {
+        return pinShown && hasObjectPicture;
+    }
+
+    private static synchronized void traceSuppressedArrow(int index) {
+        if (suppressionTraceCount >= 12) return;
+        suppressionTraceCount++;
+        System.out.println("[ChilaSeda Viewpoint foraging arrow] event=suppressed pinIndex=" + index
+                + " reason=visible-object-picture");
+    }
+
     @Patch.OnEnter(skipOn = true)
     public static boolean drawProjectedArrow(
             @Patch.Argument(0) Frame frame,
@@ -59,9 +72,15 @@ public final class ForagingArrowCameraProjection {
             int[] xs = (int[]) field("xs").get(null);
             int[] ys = (int[]) field("ys").get(null);
             boolean[] shown = (boolean[]) field("shown").get(null);
-            if (index < 0 || index >= xs.length || index >= ys.length || index >= shown.length) {
+            Object[] pictures = (Object[]) field("pictures").get(null);
+            if (index < 0 || index >= xs.length || index >= ys.length || index >= shown.length
+                    || index >= pictures.length) {
                 traceFallback("pin-index-out-of-range:" + index);
                 return false;
+            }
+            if (shouldSuppressProjectedArrow(shown[index], pictures[index] != null)) {
+                traceSuppressedArrow(index);
+                return true;
             }
 
             float pinX = xs[index] + 0.5f;
@@ -153,7 +172,8 @@ public final class ForagingArrowCameraProjection {
         Field value;
         if ("xs".equals(name)) value = xsField;
         else if ("ys".equals(name)) value = ysField;
-        else value = shownField;
+        else if ("shown".equals(name)) value = shownField;
+        else value = picturesField;
         if (value != null) return value;
 
         Class<?> owner = Class.forName("viewpoint.interact.ForageFinds");
@@ -161,7 +181,8 @@ public final class ForagingArrowCameraProjection {
         value.setAccessible(true);
         if ("xs".equals(name)) xsField = value;
         else if ("ys".equals(name)) ysField = value;
-        else shownField = value;
+        else if ("shown".equals(name)) shownField = value;
+        else picturesField = value;
         return value;
     }
 

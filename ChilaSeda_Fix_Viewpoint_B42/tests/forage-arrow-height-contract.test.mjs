@@ -130,3 +130,39 @@ assert(not string.find(savedConfig, "anchor,2.0000,3.0000,4.0000,1.000,1.000,1.0
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test("a visible item picture suppresses only its projected direction arrow", () => {
+  assert.match(projection, /public static boolean shouldSuppressProjectedArrow\(boolean pinShown, boolean hasObjectPicture\)/);
+  assert.match(projection, /shouldSuppressProjectedArrow\(shown\[index\], pictures\[index\] != null\)\)\s*\{\s*traceSuppressedArrow\(index\);\s*return true;/);
+  assert.match(projection, /event=suppressed pinIndex=[\s\S]*?reason=visible-object-picture/);
+  assert.match(projection, /frame\.scene\.groundDraws\.arrow\(/);
+  assert.doesNotMatch(projection, /frame\.scene\.groundDraws\.pin\(/);
+
+  const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
+    ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
+  assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
+  const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
+  const javaJarName = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
+  assert.ok(javaJarName, "Viewpoint mod.info must identify its Java artifact");
+  const javaJar = path.join(modRoot, "42", javaJarName);
+  assert.ok(fs.existsSync(javaJar), `Viewpoint Java artifact not found: ${javaJar}`);
+  const viewpointJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar";
+  assert.ok(fs.existsSync(viewpointJar), `Workshop Viewpoint archive not found: ${viewpointJar}`);
+  const zombieBuddyJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/ZombieBuddy.jar";
+  assert.ok(fs.existsSync(zombieBuddyJar), `ZombieBuddy archive not found: ${zombieBuddyJar}`);
+
+  const jdkBin = resolveJdkBin(modRoot);
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-forage-arrow-suppression-"));
+  try {
+    const javaSource = path.join(modRoot, "Source/chilaseda/viewpointhalo/ForagingArrowCameraProjection.java");
+    const harness = path.join(modRoot, "tests/ForagingArrowSuppressionContract.java");
+    const dependencyPath = `${gameJar};${viewpointJar};${javaJar};${zombieBuddyJar}`;
+    execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", dependencyPath, "-d", tempDir, javaSource, harness]);
+    const result = execFileSync(path.join(jdkBin, "java.exe"), [
+      "-classpath", `${tempDir};${dependencyPath}`, "chilaseda.viewpointhalo.ForagingArrowSuppressionContract",
+    ], { cwd: path.dirname(gameJar), encoding: "utf8" });
+    assert.match(result, /forage arrow suppression contract passed/);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

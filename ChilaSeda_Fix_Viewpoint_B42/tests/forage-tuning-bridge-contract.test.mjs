@@ -103,6 +103,7 @@ test("Viewpoint injected ForageFinds can call the projection field helper across
     );
     assert.match(javap, /public static java\.lang\.reflect\.Field field\(java\.lang\.String\)/);
     assert.match(javap, /public static synchronized void traceProjection\(/);
+    assert.match(javap, /public static boolean shouldSuppressProjectedArrow\(boolean, boolean\)/);
     assert.match(javap, /public static float sceneLift\(/);
     const result = execFileSync(
       path.join(jdkBin, "java.exe"),
@@ -110,6 +111,20 @@ test("Viewpoint injected ForageFinds can call the projection field helper across
       { cwd: path.dirname(jars.game), encoding: "utf8" },
     );
     assert.match(result, /cross-package field helper access passed/);
+
+    const packagedCallerDir = path.join(tempDir, "packaged-caller");
+    fs.mkdirSync(packagedCallerDir);
+    const packagedClasspath = `${archivePath};${classpath}`;
+    execFileSync(
+      path.join(jdkBin, "javac.exe"),
+      ["-classpath", packagedClasspath, "-d", packagedCallerDir, harness],
+    );
+    const packagedResult = execFileSync(
+      path.join(jdkBin, "java.exe"),
+      ["-classpath", `${packagedCallerDir};${packagedClasspath}`, "viewpoint.interact.ForagingArrowFieldAccessContract"],
+      { cwd: path.dirname(jars.game), encoding: "utf8" },
+    );
+    assert.match(packagedResult, /cross-package field helper access passed/);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
