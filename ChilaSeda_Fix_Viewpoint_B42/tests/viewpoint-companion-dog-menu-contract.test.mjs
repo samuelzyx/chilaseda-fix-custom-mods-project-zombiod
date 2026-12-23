@@ -81,7 +81,7 @@ assert(ViewpointInteract.ChilaSedaCompanionDogMenuInstalled, "retry must leave t
 });
 
 test("the local patch loads after Viewpoint and Companion Dogs with a bounded opt-in trace", () => {
-  assert.match(modInfo, /^modversion=2\.0\.282$/m);
+  assert.match(modInfo, /^modversion=2\.0\.283$/m);
   const loadAfter = modInfo.match(/^loadModAfter=(.+)$/m)?.[1] ?? "";
   assert.match(loadAfter, /(?:^|,)Viewpoint(?:,|$)/);
   assert.match(loadAfter, /(?:^|,)CompanionDogs(?:,|$)/);

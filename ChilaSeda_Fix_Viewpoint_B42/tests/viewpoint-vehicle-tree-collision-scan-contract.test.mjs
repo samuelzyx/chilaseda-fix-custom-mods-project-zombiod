@@ -62,7 +62,9 @@ local player = { getPlayerNum = function() return 0 end, getVehicle = function()
   getInventory = function() return inventory end }
 local menu = { visible = false, slices = {}, isReallyVisible = function(self) return self.visible end,
   clear = function(self) self.slices = {} end,
-  addSlice = function(self, label, icon, fn, arg) self.slices[#self.slices + 1] = { label, icon, fn, arg } end }
+  addSlice = function(self, label, icon, fn, arg)
+    self.slices[#self.slices + 1] = { label, icon, fn, arg, text = label, command = { fn, arg } }
+  end }
 getPlayerRadialMenu = function() return menu end
 getTexture = function(path) return path end
 getText = function(key) return key end
@@ -90,9 +92,16 @@ end } end
 ${lua}
 assert(handlers.render ~= nil, "world renderer is registered")
 assert(handlers.tick ~= nil, "cached tile scan is refreshed from OnTick")
+local previousRadialHook = ISVehicleMenu.showRadialMenu
+local lateVanillaOverwrite = function(player, ...)
+  return previousRadialHook(player, ...)
+end
+ISVehicleMenu.showRadialMenu = lateVanillaOverwrite
+handlers.tick()
+assert(ISVehicleMenu.showRadialMenu ~= lateVanillaOverwrite, "tick restores hook after a late mod overwrite")
 ISVehicleMenu.showRadialMenu(player)
 assert(#menu.slices == 1 and menu.slices[1][1] == "UI_ChilaSeda_ViewpointTreeScan_Blocked",
-  "the radial always exposes a visibly blocked action without an axe")
+  "the radial exposes exactly one visibly blocked action after a late wrapper overwrite")
 local noAxe, noAxeReason = menu.slices[1][3](menu.slices[1][4])
 assert(noAxe == false and noAxeReason == "axe-unavailable", "a blocked attempt cannot activate without an axe")
 assert(haloMessages[#haloMessages] == "UI_ChilaSeda_ViewpointTreeScan_BlockedNoAxe",

@@ -250,22 +250,33 @@ local function addRadialOption(player)
         or eligible and "UI_ChilaSeda_ViewpointTreeScan_Enable"
         or "UI_ChilaSeda_ViewpointTreeScan_Blocked"
     local label = getText(labelKey)
+    if type(menu.slices) == "table" then
+        for _, slice in ipairs(menu.slices) do
+            local command = slice and slice.command
+            if slice and slice.text == label and type(command) == "table" and command[1] == Scan.toggle then
+                trace("result=radial-option-skip reason=already-added player=" .. tostring(playerNum))
+                return
+            end
+        end
+    end
     menu:addSlice(label, getTexture("media/ui/chop_tree.png"), Scan.toggle, player)
     trace("result=radial-option player=" .. tostring(playerNum) .. " active=" .. tostring(active)
         .. " eligible=" .. tostring(eligible) .. " label=" .. tostring(labelKey))
 end
 
-local function installRadialHook()
+local wrappedRadialMethod
+local function installRadialHook(reason)
     if not (ISVehicleMenu and type(ISVehicleMenu.showRadialMenu) == "function") then return false end
-    if ISVehicleMenu.chilaSedaTreeScanHooked then return true end
+    if ISVehicleMenu.showRadialMenu == wrappedRadialMethod then return true end
     local original = ISVehicleMenu.showRadialMenu
-    ISVehicleMenu.showRadialMenu = function(player, ...)
+    local wrapped = function(player, ...)
         local result = original(player, ...)
         addRadialOption(player)
         return result
     end
-    ISVehicleMenu.chilaSedaTreeScanHooked = true
-    trace("result=radial-hook-installed")
+    wrappedRadialMethod = wrapped
+    ISVehicleMenu.showRadialMenu = wrapped
+    trace("result=radial-hook-installed reason=" .. tostring(reason or "initial"))
     return true
 end
 
@@ -283,4 +294,7 @@ end
 
 if not installRadialHook() and Events and Events.OnGameStart then
     Events.OnGameStart.Add(installRadialHook)
+end
+if Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
+    Events.OnTick.Add(function() installRadialHook("tick-reinstall") end)
 end

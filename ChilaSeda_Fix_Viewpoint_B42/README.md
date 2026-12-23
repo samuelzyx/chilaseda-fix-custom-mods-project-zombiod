@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.282
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.283
+
+## Version 2.0.283
+
+- Reinstalls the vehicle radial tree-scan hook if a later mod replaces `ISVehicleMenu.showRadialMenu`. The bounded `[ChilaSeda_ViewpointTreeCollisionScan]` trace includes the hook installation reason, and the contract simulates a late replacement and checks that the radial contains the option once after the next tick.
 
 ## Version 2.0.282
 
