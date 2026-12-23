@@ -1,4 +1,8 @@
-# ChilaSeda - Acciones Accesibles (Build 42) 1.0.75
+# ChilaSeda - Acciones Accesibles (Build 42) 1.0.76
+
+## Version 1.0.76
+
+- Keeps unsupported trap bait choices visible in the vanilla/Viewpoint trap menu as disabled red options. Preserves each vanilla bait callback and keeps the Add Bait submenu available. Bounded `[ChilaSeda_TrapBaitMenuFilter] event=filter result=disabled` traces report affected options.
 
 ## Version 1.0.75
 

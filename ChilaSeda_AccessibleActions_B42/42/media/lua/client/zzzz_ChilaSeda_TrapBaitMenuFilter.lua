@@ -26,9 +26,9 @@ local function safeBaitFullType(bait)
     return getter(bait)
 end
 
-local function removeUnsupportedFatBaits(context)
+local function disableUnsupportedFatBaits(context)
     if not context or type(context.options) ~= "table" then return 0 end
-    local removed = 0
+    local disabled = 0
     local visited = {}
     local function walk(menu)
         if not menu or visited[menu] or type(menu.options) ~= "table" then return end
@@ -39,9 +39,8 @@ local function removeUnsupportedFatBaits(context)
             local fullType = safeBaitFullType(bait)
             if option and option.onSelect and option.param2
                     and rejected[fullType] then
-                table.remove(menu.options, index)
-                menu.numOptions = math.max(1, (menu.numOptions or 1) - 1)
-                removed = removed + 1
+                option.notAvailable = true
+                disabled = disabled + 1
             elseif option and option.subOption and context.getSubMenu then
                 local submenu = context:getSubMenu(option.subOption)
                 walk(submenu)
@@ -54,19 +53,19 @@ local function removeUnsupportedFatBaits(context)
                 end
             end
         end
-        if removed > 0 then
+        if disabled > 0 then
             pcall(function() menu:calcHeight(); menu:setWidth(menu:calcWidth()) end)
         end
     end
     walk(context)
-    return removed
+    return disabled
 end
 
 Events.OnFillWorldObjectContextMenu.Add(function(_, context, _, test)
     if test then return end
-    local removed = removeUnsupportedFatBaits(context)
-    if removed > 0 then
-        print(TAG .. "event=filter result=removed count=" .. removed
+    local disabled = disableUnsupportedFatBaits(context)
+    if disabled > 0 then
+        print(TAG .. "event=filter result=disabled count=" .. disabled
             .. " types=Base.Fat,Base.Tallow,Base.Lard,Base.Salt")
     end
 end)

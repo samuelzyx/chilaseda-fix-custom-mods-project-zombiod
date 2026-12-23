@@ -1,7 +1,7 @@
 name=ChilaSeda - Acciones Accesibles (B42)
 id=ChilaSeda_AccessibleActions_B42
 authors=ChilaSeda
-description=Reune fabricacion accesible y cantidades correctas para recetas por lote; muestra requisitos de recetas con iconos y colores; incluye borrado confirmado de contenedores cercanos; destinos priorizados, llaves, consolidacion y lavado; agrupa por frescura el borrado confirmado; protege menus y filtros; permite cortar pavos podridos; localiza LTPE, agrega reduccion de sebo, conserva la ropa de rasgar en su fuente, permite comer, beber y tomar pastillas desde contenedores accesibles, y secar prendas en su fuente. Permite aplicar vendajes desde fuentes accesibles en singleplayer, con fallback vanilla para piso y multiplayer. Incluye diagnosticos acotados de acciones interrumpidas.
+description=Reune fabricacion accesible y cantidades correctas para recetas por lote; muestra requisitos de recetas con iconos y colores; incluye borrado confirmado de contenedores cercanos; destinos priorizados, llaves, consolidacion y lavado; agrupa por frescura el borrado confirmado; protege menus y filtros; permite cortar pavos podridos; localiza LTPE, agrega reduccion de sebo, conserva la ropa de rasgar en su fuente, permite comer, beber y tomar pastillas desde contenedores accesibles, y secar prendas en su fuente. Permite aplicar vendajes desde fuentes accesibles en singleplayer, con fallback vanilla para piso y multiplayer. Incluye diagnosticos acotados de acciones interrumpidas. Mantiene visibles en rojo los cebos no admitidos de trampas, conservando sus callbacks vanilla.
 versionMin=42.20
-modversion=1.0.75
+modversion=1.0.76
 loadModAfter=ConsolidatedAllFixB42,ChilaSeda_Fix_Water_Pipes_ModData_B42_3546314080,LongTermPreservationExtended,DismantleAllAtOnce,Viewpoint,ProjectViewpointQOL,ViewpointUI,INVENTORY_TETRIS,ChilaSeda_AutoCook_B42
