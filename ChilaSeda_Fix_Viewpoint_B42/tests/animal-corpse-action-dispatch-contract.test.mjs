@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -17,7 +18,7 @@ const vanillaPath =
 const vanilla = fs.readFileSync(vanillaPath, "utf8");
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("corpse shortcut traces modifier, target search, walkAdj and action queue with bounded logging", () => {
   assert.match(script, /MAX_ACTION_TRACE_LINES = 256/);

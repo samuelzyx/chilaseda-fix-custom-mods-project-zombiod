@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -28,7 +29,7 @@ const viewpointSource = fs.readFileSync(
   "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/lua/client/Viewpoint_Interact.lua",
   "utf8",
 );
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Viewpoint passes the complete vanilla tent grid into its native menu builder", () => {
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);

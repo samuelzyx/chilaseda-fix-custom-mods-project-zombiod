@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -40,7 +41,7 @@ test("Viewpoint Java bridge reads and updates the installed native pin tuning sa
     assert.ok(fs.existsSync(file), `${name} archive not found: ${file}`);
   }
 
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-forage-tuning-"));
   try {
     const harness = path.join(modRoot, "tests/ForageTuningBridgeContract.java");
@@ -62,7 +63,7 @@ test("Viewpoint Java bridge reads and updates the installed native pin tuning sa
 
 test("Viewpoint injected ForageFinds can call the projection field helper across packages", () => {
   const jars = configuredJars();
-  const archivePath = path.join(
+  const archivePath = resolveModArtifact(
     modRoot,
     path.join("42", modInfo.match(/^javaJarFile=(.+)$/m)?.[1] ?? ""),
   );
@@ -76,7 +77,7 @@ test("Viewpoint injected ForageFinds can call the projection field helper across
   assert.ok(fs.existsSync(archivePath), `selected Java archive not found: ${archivePath}`);
   assert.match(projection, /public static Field field\(String name\)/);
 
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-forage-field-access-"));
   try {
     const classpath = `${jars.game};${jars.viewpoint};${jars.buddy}`;
@@ -136,7 +137,7 @@ test("native calibration adapter uses the bridge and reports one bounded failure
 
 test("Kahlua adapter connects, writes each changed calibration once, and retries when unavailable", () => {
   const jars = configuredJars();
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-forage-kahlua-"));
   try {
     const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");

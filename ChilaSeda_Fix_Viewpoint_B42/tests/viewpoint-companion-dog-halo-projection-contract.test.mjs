@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -22,7 +23,7 @@ const drawLua = lua.slice(drawStart, drawEnd);
 const installLua = lua.slice(installStart, installEnd);
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("the complete Halo notification module compiles with the B42.23 Kahlua compiler", () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-dog-halo-lua-compile-"));

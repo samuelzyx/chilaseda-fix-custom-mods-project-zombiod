@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -104,7 +105,7 @@ const descriptions = [
 ];
 
 function compileAndRunKahlua(fixture, prefix) {
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
   assert.ok(fs.existsSync(gameJar), `Project Zomboid archive not found: ${gameJar}`);
@@ -259,7 +260,7 @@ assert(#logs == logsBeforeDisabledTrace, "native inventory diagnostics must be r
 });
 
 test("Java bridge reads, saves and restores Viewpoint's native UI setting", () => {
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const zombieBuddyJar = process.env.ZOMBIE_BUDDY_JAR
     ?? "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";
   assert.ok(fs.existsSync(zombieBuddyJar), `ZombieBuddy archive not found: ${zombieBuddyJar}`);

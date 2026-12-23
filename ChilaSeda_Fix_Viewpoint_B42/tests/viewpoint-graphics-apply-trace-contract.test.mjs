@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -12,7 +13,7 @@ const sourcePath = path.join(
 );
 const harnessPath = path.join(modRoot, "tests/ViewpointGraphicsApplyTraceContract.java");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const buddyJar =

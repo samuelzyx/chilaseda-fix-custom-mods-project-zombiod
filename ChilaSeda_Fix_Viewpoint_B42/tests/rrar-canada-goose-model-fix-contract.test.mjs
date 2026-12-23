@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -18,7 +19,7 @@ const modelsPath = path.join(
 );
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Canada goose live models use complete RRAR goose meshes, Canadian textures, and matching rigs", () => {
   const lua = fs.readFileSync(luaPath, "utf8");

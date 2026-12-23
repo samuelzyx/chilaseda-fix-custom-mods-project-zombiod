@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -44,7 +45,7 @@ assert(translateViewpointHaloMessage("Other Halo notice") == "Other Halo notice"
 assert(translateViewpointHaloMessage(nil) == nil)
 `;
   const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-halo-kinetics-"));
   try {
     const luaFile = path.join(tempDir, "halo-kinetics-translation.lua");

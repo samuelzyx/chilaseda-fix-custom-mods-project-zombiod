@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -49,7 +50,7 @@ test("Viewpoint keeps grouped stacks for native batch context-menu callbacks", (
 
   const gameJar = path.join(gameRoot, "projectzomboid.jar");
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-inventory-batch-"));
   try {
     const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");

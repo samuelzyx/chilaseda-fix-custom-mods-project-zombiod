@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -16,7 +17,8 @@ const vanillaRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid/media/lua";
 const vanillaBuild = fs.readFileSync(path.join(vanillaRoot, "server/BuildingObjects/ISBuildingObject.lua"), "utf8");
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const viewpointJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
+assert.ok(jdkBin, "JDK 25.0.5 is available from the workspace or isolated worktree root");
 const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");
 
 function compileAndRun(lua) {

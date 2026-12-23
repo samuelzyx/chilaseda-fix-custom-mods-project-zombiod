@@ -1,3 +1,4 @@
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -24,8 +25,8 @@ const javaPatch = fs.readFileSync(patchPath, "utf8");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
 const buddyJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";
-const packagedJar = path.resolve(modRoot, "42", javaJarRelativePath);
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const packagedJar = resolveModArtifact(modRoot, path.join("42", javaJarRelativePath));
+const jdkBin = resolveJdkBin(modRoot);
 
 test("combined fridge appliances expose and persist independent compartment power", () => {
   assert.match(modInfo, /^modversion=2\.0\.\d+$/m);

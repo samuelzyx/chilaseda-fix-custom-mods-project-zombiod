@@ -74,6 +74,7 @@ local function currentHint()
     if not okCursor or not cursor then return nil end
 
     local textKey
+    local is3DItemCursor = false
     if cursor.Type == "ISMoveableCursor" then
         if not ISMoveableCursor or not ISMoveableCursor.mode or ISMoveableCursor.mode[0] ~= "place" then return nil end
         local props = cursor.currentMoveProps
@@ -83,13 +84,23 @@ local function currentHint()
         textKey = "IGUI_ChilaSeda_ViewpointRotatePlacement"
     elseif type(cursor.rotateKey) == "function" and type(cursor.nSprite) == "number" then
         textKey = "IGUI_ChilaSeda_ViewpointRotateBuildingPlacement"
+    elseif cursor.Type == "ISPlace3DItemCursor" then
+        textKey = "IGUI_Place3DItem_Rotate"
+        is3DItemCursor = true
     else
         return nil
     end
 
     local key = getCore():getKey(KeybindId.ROTATE_BUILDING)
     local name = keyName(key)
-    local text = getText(textKey, name)
+    local text
+    if is3DItemCursor then
+        local shiftCode = Keyboard and Keyboard.KEY_LSHIFT
+        local shiftName = shiftCode ~= nil and keyName(shiftCode) or "Shift"
+        text = getText(textKey, name, shiftName)
+    else
+        text = getText(textKey, name)
+    end
     if text == textKey then
         text = textKey == "IGUI_ChilaSeda_ViewpointRotatePlacement"
             and ("Rotate: " .. name .. " | Reverse: Shift + " .. name)
@@ -99,6 +110,14 @@ local function currentHint()
         lastTraceKey = name
         traceCount = traceCount + 1
         print("[ChilaSeda_ViewpointPlacementRotateHint] shown key=" .. name .. " cursor=" .. cursor.Type)
+    end
+    if is3DItemCursor and type(cursor.surfacesPossible) == "table"
+        and #cursor.surfacesPossible > 1 and KeybindId.TOGGLE_MODE then
+        local surfaceKey = keyName(getCore():getKey(KeybindId.TOGGLE_MODE))
+        local surfaceText = getText("IGUI_Place3DItem_Surface", surfaceKey)
+        if surfaceText and surfaceText ~= "IGUI_Place3DItem_Surface" then
+            text = text .. "  |  " .. surfaceText
+        end
     end
     return text
 end

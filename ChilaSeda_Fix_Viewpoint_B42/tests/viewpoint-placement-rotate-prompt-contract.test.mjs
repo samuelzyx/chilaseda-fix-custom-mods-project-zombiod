@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -23,13 +24,17 @@ const translations = ["EN", "ES", "ES_MX"].map((locale) => {
 });
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
+assert.ok(jdkBin, "JDK 25.0.5 is available from the workspace or isolated worktree root");
 
 test("Viewpoint moveable placement prompt shows the live rotate key only for rotatable place cursors", () => {
   assert.match(promptLua, /ISMoveableCursor\.mode\[0\] ~= "place"/);
   assert.match(promptLua, /props\.canRotateDirection/);
   assert.match(promptLua, /IGUI_ChilaSeda_ViewpointRotateBuildingPlacement/);
   assert.match(promptLua, /type\(cursor\.rotateKey\) == "function" and type\(cursor\.nSprite\) == "number"/);
+  assert.match(promptLua, /cursor\.Type == "ISPlace3DItemCursor"/);
+  assert.match(promptLua, /IGUI_Place3DItem_Rotate/);
+  assert.match(promptLua, /IGUI_Place3DItem_Surface/);
   assert.match(promptLua, /getCore\(\):getKey\(KeybindId\.ROTATE_BUILDING\)/);
   assert.match(promptLua, /Shift \+ /);
   assert.match(translations[0].IGUI_ChilaSeda_ViewpointRotatePlacement, /%1/);
@@ -59,18 +64,23 @@ function ISUIElement:drawRect(...) table.insert(drawn, "rect") end
 function ISUIElement:drawTextCentre(text) table.insert(drawn, tostring(text)) end
 require = function() return true end
 Viewpoint = { Loot = { viewOn = function() return true end } }
-KeybindId = { ROTATE_BUILDING = "rotate-building" }
-Keyboard = { getKeyName = function() return activeKeyName end }
-getKeyName = function() return activeKeyName end
+KeybindId = { ROTATE_BUILDING = "rotate-building", TOGGLE_MODE = "toggle-mode" }
+Keyboard = { KEY_LSHIFT = 42, getKeyName = function(key) return key == 42 and "Left Shift" or activeKeyName end }
+getKeyName = function(key) return key == 42 and "Left Shift" or activeKeyName end
 getCore = function()
     return {
-        getKey = function(_, keybind) assert(keybind == "rotate-building"); return 82 end,
+        getKey = function(_, keybind)
+            assert(keybind == "rotate-building" or keybind == "toggle-mode")
+            return keybind == "rotate-building" and 82 or 84
+        end,
         getScreenWidth = function() return 1280 end,
         getScreenHeight = function() return 720 end,
     }
 end
-getText = function(key, name)
+getText = function(key, name, modifier)
     if key == "IGUI_ChilaSeda_ViewpointRotateBuildingPlacement" then return "Girar: " .. name end
+    if key == "IGUI_Place3DItem_Rotate" then return name .. "/" .. modifier .. "-" .. name end
+    if key == "IGUI_Place3DItem_Surface" then return "Superficie: " .. name end
     return "Girar: " .. name .. " | Girar al otro lado: Shift + " .. name
 end
 getTextManager = function()
@@ -106,6 +116,13 @@ assert(createdPrompt.text == "Girar: F", "building placement shows its rotate ke
 activeCursor = { Type = "ISBuildingObject", nSprite = 1 }
 handlers[1]()
 assert(createdPrompt.text == nil, "non-rotatable cursors do not show a rotation hint")
+activeCursor = { Type = "ISPlace3DItemCursor", surfacesPossible = { 0, 0.5 } }
+handlers[1]()
+assert(createdPrompt.text == "F/Left Shift-F  |  Superficie: F",
+  "3D item placement shows vanilla rotation and available surface controls: " .. tostring(createdPrompt.text))
+activeCursor.surfacesPossible = { 0 }
+handlers[1]()
+assert(createdPrompt.text == "F/Left Shift-F", "surface hint is omitted when no alternate surface exists: " .. tostring(createdPrompt.text))
 `;
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-rotate-prompt-"));
   try {

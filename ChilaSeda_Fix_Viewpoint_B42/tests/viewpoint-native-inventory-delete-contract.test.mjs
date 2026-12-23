@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -98,7 +99,7 @@ test("the native footer adds a selected-item delete button and safely routes con
     process.env.PZ_PROJECT_ZOMBOID_JAR ??
     "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-native-delete-"));
   try {
     const harness = path.resolve(

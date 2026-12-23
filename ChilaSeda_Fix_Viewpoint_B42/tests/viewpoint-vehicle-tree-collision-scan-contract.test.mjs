@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,7 +10,7 @@ const modRoot = path.resolve(import.meta.dirname, "..");
 const luaPath = path.join(modRoot, "42/media/lua/client/zzzzzzzzzzzz_ChilaSeda_ViewpointVehicleTreeCollisionScan.lua");
 const lua = fs.readFileSync(luaPath, "utf8");
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.join(path.resolve(modRoot, "../.tools/jdk-25.0.5"), "bin");
+const jdkBin = resolveJdkBin(modRoot);
 const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");
 
 test("tree scan uses vanilla chop tags, window eligibility, and magenta tree tiles", () => {

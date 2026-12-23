@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -14,7 +15,7 @@ const woodenWall = fs.readFileSync(
   "utf8",
 );
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const harness = path.join(modRoot, "tests/ForageCalibrationKahluaContract.java");
 
 test("Viewpoint refreshes building validity before input and preview, including missing materials", () => {

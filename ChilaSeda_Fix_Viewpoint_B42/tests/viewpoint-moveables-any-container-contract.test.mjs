@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ const luaPath = path.join(
 );
 const lua = fs.readFileSync(luaPath, "utf8");
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("placement translations parse and contain no duplicate keys in all shipped languages", () => {
   for (const locale of ["EN", "ES", "ES_MX"]) {

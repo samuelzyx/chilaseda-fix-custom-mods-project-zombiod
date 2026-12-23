@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -19,7 +20,7 @@ const haloLua = fs.readFileSync(haloPath, "utf8");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Rune Exp Halo routing preserves its tracked skill progress bar", () => {
   assert.match(modInfo, /^modversion=2\.0\.\d+$/m);

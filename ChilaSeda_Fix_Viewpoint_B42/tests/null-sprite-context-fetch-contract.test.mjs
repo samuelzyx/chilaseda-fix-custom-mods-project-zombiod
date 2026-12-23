@@ -1,3 +1,4 @@
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -15,12 +16,12 @@ const source = fs.readFileSync(sourcePath, "utf8");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const jarRelativePath = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
 assert.ok(jarRelativePath, "mod.info must select the active Java archive");
-const modJar = path.resolve(modRoot, "42", jarRelativePath);
+const modJar = resolveModArtifact(modRoot, path.join("42", jarRelativePath));
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const zombieBuddyJar =
   "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("freshly placed sprite-less chargers still reach native context-menu fetch", () => {
   assert.match(source, /IsoCarBatteryCharger\.class\.isAssignableFrom\(objectClass\)/);

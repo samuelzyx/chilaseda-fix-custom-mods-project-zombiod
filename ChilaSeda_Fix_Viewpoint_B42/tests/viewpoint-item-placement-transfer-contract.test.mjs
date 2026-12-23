@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -22,7 +23,7 @@ const placementFix = fs.readFileSync(
 const accessibleRoot = path.resolve(modRoot, "../ChilaSeda_AccessibleActions_B42/42/media/lua/client");
 const resumeWork = fs.readFileSync(path.join(accessibleRoot, "zzzzz_ChilaSeda_ResumeInventoryWork_B42.lua"), "utf8");
 const accessibleTrace = fs.readFileSync(path.join(accessibleRoot, "zzzz_ChilaSeda_AccessibleActionFlowTrace.lua"), "utf8");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 
 test("vanilla and Viewpoint share the same placement queue; selected-container routing caused the root check to fail", () => {

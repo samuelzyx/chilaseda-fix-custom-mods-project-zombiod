@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -25,7 +26,7 @@ const campingSource = fs.readFileSync(
 const moveableSource = fs.readFileSync(path.join(gameRoot, "media/scripts/generated/items/moveable.txt"), "utf8");
 const bbqSource = fs.readFileSync(path.join(gameRoot, "media/lua/client/ISUI/ISBBQMenu.lua"), "utf8");
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Viewpoint routes campfire, fireplace and BBQ menus through native fire builders", () => {
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);

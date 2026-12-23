@@ -1,3 +1,4 @@
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -13,7 +14,7 @@ const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.
 const zombieBuddyJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/ZombieBuddy.jar";
 const viewpointRoot = "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint";
 const viewpointJar = path.join(viewpointRoot, "42/media/java/client/Viewpoint.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const classpath = [gameJar, zombieBuddyJar, viewpointJar].join(";");
 
 test("right-click combat fallback respects Viewpoint cursor capture and preserves its native input contract", () => {
@@ -62,7 +63,7 @@ test("right-click combat fallback respects Viewpoint cursor capture and preserve
 
     const jarLine = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
     assert.match(jarLine ?? "", /^media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar$/);
-    const selectedJar = path.join(modRoot, "42", jarLine);
+    const selectedJar = resolveModArtifact(modRoot, path.join("42", jarLine));
     assert.ok(fs.existsSync(selectedJar), `selected Viewpoint archive not found: ${selectedJar}`);
     const entries = execFileSync(path.join(jdkBin, "jar.exe"), ["tf", selectedJar], { encoding: "utf8" });
     assert.ok(entries.split(/\r?\n/).includes(

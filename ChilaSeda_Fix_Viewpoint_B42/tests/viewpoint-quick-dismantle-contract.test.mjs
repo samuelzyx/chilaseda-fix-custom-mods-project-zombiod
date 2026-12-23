@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -9,7 +10,7 @@ const modRoot = path.resolve(import.meta.dirname, "..");
 const luaPath = path.join(modRoot, "42/media/lua/client/ChilaSeda_ViewpointQuickDismantle_B42.lua");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Viewpoint keeps the vanilla disassembly handler available for its target actions", () => {
   const lua = fs.readFileSync(luaPath, "utf8");

@@ -1,3 +1,4 @@
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -27,8 +28,8 @@ const zombieBuddyJar =
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const javaJarRelativePath = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
 assert.ok(javaJarRelativePath, "mod.info must select the active Java archive");
-const modJar = path.resolve(modRoot, "42", javaJarRelativePath);
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const modJar = resolveModArtifact(modRoot, path.join("42", javaJarRelativePath));
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Viewpoint target picking follows model and sprite-grid footprints", () => {
   assert.match(targetSource, /methodName = "find"/);

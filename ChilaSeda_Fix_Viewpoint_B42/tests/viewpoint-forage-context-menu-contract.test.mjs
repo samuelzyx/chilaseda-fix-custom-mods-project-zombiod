@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -13,7 +14,7 @@ const vanillaPath = "J:/SteamLibrary/steamapps/common/ProjectZomboid/media/lua/c
 const vanilla = fs.readFileSync(vanillaPath, "utf8");
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("forage destinations use container labels/icons and suppress Alt+G prompt over vanilla menu", () => {
   assert.match(vanilla, /backPackOption = subMenu:addOption\([\s\S]*?backPackOption\.itemForTexture = bpItem/);

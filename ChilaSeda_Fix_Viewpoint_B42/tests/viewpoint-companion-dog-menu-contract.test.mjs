@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ const luaPath = path.join(
 );
 const lua = fs.readFileSync(luaPath, "utf8");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? path.join(process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid", "projectzomboid.jar");
 
@@ -81,7 +82,7 @@ assert(ViewpointInteract.ChilaSedaCompanionDogMenuInstalled, "retry must leave t
 });
 
 test("the local patch loads after Viewpoint and Companion Dogs with a bounded opt-in trace", () => {
-  assert.match(modInfo, /^modversion=2\.0\.287$/m);
+  assert.match(modInfo, /^modversion=2\.0\.289$/m);
   const loadAfter = modInfo.match(/^loadModAfter=(.+)$/m)?.[1] ?? "";
   assert.match(loadAfter, /(?:^|,)Viewpoint(?:,|$)/);
   assert.match(loadAfter, /(?:^|,)CompanionDogs(?:,|$)/);

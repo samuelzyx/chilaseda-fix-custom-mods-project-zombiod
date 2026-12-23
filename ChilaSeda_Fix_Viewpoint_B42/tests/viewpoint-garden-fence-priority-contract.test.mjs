@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const viewpointJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Viewpoint puts the reticle-picked fence action first when fence and ground squares differ", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_Viewpoint_B42$/m);

@@ -1,8 +1,13 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.288
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.289
+
+## Version 2.0.289
+
+- Restores the vanilla 3D floor placement action for any vanilla eligible static item, hand weapon, or 3D-renderable clothing when the inventory context menu omitted it. Keeps the vanilla favorite and vehicle restrictions and invokes the original `onPlaceItemOnGround` cursor callback. In Viewpoint, the placement overlay shows Vanilla's rotate and alternate-surface controls for `ISPlace3DItemCursor`; trace `[ChilaSeda_Viewpoint3DPlacement]` is enabled for validation and capped at eight lines.
 
 ## Version 2.0.288
 
-- Restores the vanilla 3D floor placement option for Spiffo headwear only when the inventory menu omits it. The original placement callback, favorite restriction, and vehicle restriction remain in effect. Bounded `[ChilaSeda_ViewpointSpiffoHatPlacement]` traces report whether the native option already exists or the fallback was added.
+- Restored the vanilla 3D floor placement option for Spiffo headwear when the inventory menu omitted it. Version 2.0.289 broadens the fallback to all vanilla eligible 3D items.
+
 
 ## Version 2.0.287
 

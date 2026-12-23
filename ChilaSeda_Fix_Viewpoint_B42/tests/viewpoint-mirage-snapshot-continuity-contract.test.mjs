@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -14,7 +15,7 @@ const mirageCorePath =
   "J:/SteamLibrary/steamapps/workshop/content/108600/3770186452/mods/MirageWardrobe/42.0/media/lua/client/MirageWardrobeCore.lua";
 const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("normal Viewpoint render retains the last Mirage snapshot until replacement capture", () => {
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");

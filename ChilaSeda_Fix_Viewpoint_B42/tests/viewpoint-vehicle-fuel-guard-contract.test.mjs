@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -10,7 +11,7 @@ const script = path.join(modRoot, "42/media/lua/client/zzzzzzzzzzzzz_ChilaSeda_V
 const lua = fs.readFileSync(script, "utf8");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("no-fuel Halo translation exists once in each supported locale and mod version is current", () => {
   const locales = ["EN", "ES", "ES_MX"];
@@ -25,7 +26,7 @@ test("no-fuel Halo translation exists once in each supported locale and mod vers
     assert.ok(parsed[key].length > 0, `${locale} no-fuel translation must not be blank`);
   }
   const info = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
-  assert.match(info, /^modversion=2\.0\.287$/m);
+  assert.match(info, /^modversion=2\.0\.289$/m);
 });
 
 test("fuel guard blocks stale siphon actions and explains confirmed no-fuel starts", () => {

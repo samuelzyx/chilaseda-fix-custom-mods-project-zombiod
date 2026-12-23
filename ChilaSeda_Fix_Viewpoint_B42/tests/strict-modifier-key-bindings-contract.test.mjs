@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -28,10 +29,10 @@ test("the current mod selects its Java archive and exposes the arrow fallback fl
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   assert.match(javaArchiveLine ?? "", /^media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar$/);
 
-  const archivePath = path.join(modRoot, "42", javaArchiveLine);
+  const archivePath = resolveModArtifact(modRoot, path.join("42", javaArchiveLine));
   assert.ok(fs.existsSync(archivePath), `missing selected Java archive: ${archivePath}`);
 
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const extractionDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-contract-"));
   try {
     execFileSync(
@@ -105,7 +106,7 @@ test("modifier runtime diagnostics include transitions and suppressed-key values
 });
 
 test("modifier diagnostics log once per transition and once per physical key press", () => {
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
   const buddyJar = "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";

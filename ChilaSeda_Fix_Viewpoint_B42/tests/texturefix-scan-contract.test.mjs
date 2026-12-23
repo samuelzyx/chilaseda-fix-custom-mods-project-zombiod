@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -35,7 +36,7 @@ test("local F10 replacement avoids the Kahlua getSimpleName failure and is bound
 });
 
 test("Kahlua removes only the Workshop callback and safely scans capped object details", () => {
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
@@ -170,7 +171,7 @@ assert(#logs <= 70, "chord-triggered scan output should stay bounded")
 });
 
 test("Java bridge removes only the Workshop scanner from the real PZ event registry", () => {
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
   const zombieBuddyJar = process.env.PZ_ZOMBIE_BUDDY_JAR

@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -24,7 +25,7 @@ function zombieBuddyJarPath() {
 }
 
 test("camera gestures classify deliberate strokes, reject short strokes and accept slow input", () => {
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const gameJar = gameJarPath();
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
 
@@ -44,7 +45,7 @@ test("camera gestures classify deliberate strokes, reject short strokes and acce
 });
 
 test("Java gesture bridge selects one vanilla attack and restores its original list", () => {
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const gameJar = gameJarPath();
   const buddyJar = zombieBuddyJarPath();
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
@@ -72,10 +73,10 @@ test("selected Viewpoint archive contains the exposed combat gesture bridge", ()
   assert.match(modInfo, /^modversion=\d+\.\d+\.\d+$/m);
   const jarLine = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
   assert.match(jarLine ?? "", /^media\/java\/client\/ChilaSedaViewpointHalo-\d+\.\d+\.\d+\.jar$/);
-  const archive = path.join(modRoot, "42", jarLine);
+  const archive = resolveModArtifact(modRoot, path.join("42", jarLine));
   assert.ok(fs.existsSync(archive), `selected Java archive not found: ${archive}`);
 
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const listing = execFileSync(path.join(jdkBin, "jar.exe"), ["tf", archive], { encoding: "utf8" });
   assert.ok(listing.split(/\r?\n/).includes("chilaseda/viewpointhalo/CombatGesturesBridge.class"));
 });

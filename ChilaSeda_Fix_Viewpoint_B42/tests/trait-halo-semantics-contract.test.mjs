@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -250,7 +251,7 @@ assert(labelSource == "fallback")
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? path.join(process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid", "projectzomboid.jar");
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-trait-halo-"));
   try {
     const harness = path.join(modRoot, "tests/TraitHaloSemanticsKahluaContract.java");
@@ -314,7 +315,7 @@ test("Halo notice diagnostics include bounded source, RGB, and text", () => {
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? path.join(process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid", "projectzomboid.jar");
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-halo-trace-"));
   try {
     const fixture = `
@@ -383,7 +384,7 @@ assert(printed[3]:find("Soltado (x3)", 1, true), "group trace must stop at its o
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? path.join(process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid", "projectzomboid.jar");
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-halo-group-trace-"));
   try {
     const harness = path.join(modRoot, "tests/TraitHaloSemanticsKahluaContract.java");
@@ -420,7 +421,7 @@ test("recognized trait effects set arrow direction and vanilla text colors", () 
 test("trait notice RGB values match the installed vanilla HaloTextHelper palette", () => {
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? path.join(process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid", "projectzomboid.jar");
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const bytecode = execFileSync(
     path.join(jdkBin, "javap.exe"),
     ["-classpath", gameJar, "-c", "-p", "zombie.characters.HaloTextHelper"],
@@ -516,7 +517,7 @@ assert(groupedPriority == nil,
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? path.join(process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid", "projectzomboid.jar");
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-halo-repeat-"));
   try {
     const harness = path.join(modRoot, "tests/TraitHaloSemanticsKahluaContract.java");
@@ -607,7 +608,7 @@ assert(#notifications == 2 and notifications[1] == level and notifications[2] ==
   const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
     ?? path.join(process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid", "projectzomboid.jar");
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-halo-priority-"));
   try {
     const harness = path.join(modRoot, "tests/TraitHaloSemanticsKahluaContract.java");

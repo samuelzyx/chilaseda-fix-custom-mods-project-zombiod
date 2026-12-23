@@ -1,3 +1,4 @@
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -18,8 +19,8 @@ assert.ok(javaJarRelativePath, "mod.info must select the active Java archive");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
 const buddyJar = path.join(gameRoot, "ZombieBuddy.jar");
-const modJar = path.resolve(modRoot, "42", javaJarRelativePath);
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const modJar = resolveModArtifact(modRoot, path.join("42", javaJarRelativePath));
+const jdkBin = resolveJdkBin(modRoot);
 
 test("keyboard steering patch compiles against B42 and halves only keyboard steering", () => {
   assert.match(source, /methodName = "updateControls"/);

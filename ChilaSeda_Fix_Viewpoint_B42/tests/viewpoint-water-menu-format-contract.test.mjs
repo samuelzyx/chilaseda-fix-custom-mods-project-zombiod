@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -26,7 +27,7 @@ const vanillaContext = fs.readFileSync(
   path.join(gameRoot, "media/lua/client/ISUI/ISWorldObjectContextMenu.lua"),
   "utf8",
 );
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 function assertNoDuplicateJsonKeys(json, file) {
   const keys = [...json.matchAll(/^\s*"((?:\\.|[^"\\])+)"\s*:/gm)].map(

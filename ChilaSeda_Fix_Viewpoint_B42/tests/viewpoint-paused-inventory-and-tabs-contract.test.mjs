@@ -1,3 +1,4 @@
+import { resolveJdkBin, resolveModArtifact, resolveSiblingMod } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -15,11 +16,11 @@ const translationPatch = fs.readFileSync(path.join(sourceRoot, "ViewpointSetting
 const gate = path.join(sourceRoot, "ViewpointInventoryPauseGate.java");
 const layout = path.join(sourceRoot, "ViewpointSettingsTabLayout.java");
 const harness = path.join(modRoot, "tests/ViewpointNativePauseAndTabsContract.java");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const viewpointRoot = process.env.PZ_VIEWPOINT_ROOT
   ?? "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint";
 const viewpointJar = path.join(viewpointRoot, "42/media/java/client/Viewpoint.jar");
-const carrierRoot = path.resolve(modRoot, "../ChilaSeda_ViewpointJava_B42_23");
+const carrierRoot = resolveSiblingMod(modRoot, "ChilaSeda_ViewpointJava_B42_23");
 const carrierJar = path.join(carrierRoot, "42/media/java/client/Viewpoint.jar");
 const carrierInfo = fs.readFileSync(path.join(carrierRoot, "42/mod.info"), "utf8");
 const workshopInfo = fs.readFileSync(path.join(viewpointRoot, "common/mod.info"), "utf8");
@@ -54,7 +55,7 @@ test("paused inventory injected trace helper is public in the selected mod bytec
   assert.match(pausePatch, /public static void trace\(String message\)/);
   const javaArchiveLine = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
   assert.ok(javaArchiveLine, "missing selected Java archive in mod.info");
-  const archivePath = path.join(modRoot, "42", javaArchiveLine);
+  const archivePath = resolveModArtifact(modRoot, path.join("42", javaArchiveLine));
   assert.ok(fs.existsSync(archivePath), `missing selected Java archive: ${archivePath}`);
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-paused-bytecode-"));

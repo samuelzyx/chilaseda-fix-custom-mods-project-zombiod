@@ -1,3 +1,4 @@
+import { resolveJdkBin } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -8,7 +9,7 @@ import test from "node:test";
 const modRoot = path.resolve(import.meta.dirname, "..");
 const gameRoot = process.env.PZ_GAME_ROOT ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const luaPath = path.join(
   modRoot,
   "42/media/lua/client/zzzzzzzzzzzz_ChilaSeda_ViewpointInventoryLabelFallback.lua",

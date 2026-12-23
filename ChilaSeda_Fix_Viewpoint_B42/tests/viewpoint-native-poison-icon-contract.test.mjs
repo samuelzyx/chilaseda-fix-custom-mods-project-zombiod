@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -17,7 +18,7 @@ const vanillaInventoryPath =
 
 function compileAndRun(fixture) {
   assert.ok(fs.existsSync(javaJar), `Project Zomboid archive not found: ${javaJar}`);
-  const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+  const jdkBin = resolveJdkBin(modRoot);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "viewpoint-poison-icon-"));
   try {
     const fixtureFile = path.join(tempDir, "viewpoint-poison-icon-contract.lua");

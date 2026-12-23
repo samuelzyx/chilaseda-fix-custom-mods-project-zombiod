@@ -1,3 +1,4 @@
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -32,14 +33,14 @@ const manifestPath = path.join(packRoot, "models/manifest.txt");
 const manifest = fs.readFileSync(manifestPath, "utf8");
 const javaJarRelativePath = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
 assert.ok(javaJarRelativePath, "mod.info must select the active Java archive");
-const javaJarPath = path.resolve(modRoot, "42", javaJarRelativePath);
+const javaJarPath = resolveModArtifact(modRoot, path.join("42", javaJarRelativePath));
 const viewpointJar =
   "J:/SteamLibrary/steamapps/workshop/content/108600/3809306528/mods/Viewpoint/42/media/java/client/Viewpoint.jar";
 const zombieBuddyJar =
   "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 const vanillaContextMenuPath = path.join(
   path.dirname(gameJar),
   "media/lua/client/ISUI/ISWorldObjectContextMenu.lua",

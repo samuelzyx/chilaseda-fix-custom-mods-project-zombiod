@@ -1,4 +1,5 @@
-﻿import assert from "node:assert/strict";
+import { resolveJdkBin, resolveModArtifact } from "./contract-paths.mjs";
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -12,7 +13,7 @@ const luaPath = path.join(
 );
 const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = resolveJdkBin(modRoot);
 
 test("Mirage render bridge preserves physical weight without mutating clothing", () => {
   const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
@@ -99,7 +100,7 @@ test("Mirage render bridge preserves physical weight without mutating clothing",
     const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
     const archiveRelative = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
     assert.ok(archiveRelative, "the mod must select its Java archive");
-    const archive = path.join(modRoot, "42", archiveRelative);
+    const archive = resolveModArtifact(modRoot, path.join("42", archiveRelative));
     assert.ok(fs.existsSync(archive), `missing selected Java archive: ${archive}`);
     const archiveEntries = execFileSync(path.join(jdkBin, "jar.exe"), ["tf", archive], {
       encoding: "utf8",
