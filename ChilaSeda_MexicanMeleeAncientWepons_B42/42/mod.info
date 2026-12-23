@@ -7,4 +7,4 @@ loadModAfter=ZombieBuddy,Viewpoint
 loadModBefore=MexicanMeleeAncientWepons
 versionMin=42.22
 versionMax=42.23
-modversion=0.1.15
+modversion=0.1.16

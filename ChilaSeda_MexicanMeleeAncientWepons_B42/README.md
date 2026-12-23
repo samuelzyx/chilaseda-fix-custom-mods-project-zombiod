@@ -1,5 +1,10 @@
 # Mexican Ancient Armory - B42 and Viewpoint compatibility
 
+## Version 0.1.16
+
+- Gives the Tecpal knife Build 42's namespaced cut-plant, sharp-knife, butcher-animal, and sharpenable tags so vanilla plant cutting, carving recipes, butchering, and sharpening recognize it.
+- Adds vanilla belt and webbing attachment transforms to the Tecpal model. Its existing floor and hand transforms stay unchanged; the model retains the original Workshop mesh and texture.
+
 ## Version 0.1.15
 
 - Matches melee hit-bone collision lengths to their Build 42 vanilla equivalents: the two stone bats use the Baseball Bat length, and the Cuauhololli uses the large-club length. The test checks all 16 weapon lengths against vanilla peers and preserves the original B41 ranges, hit arcs, hit counts, animations, and hand/back attachment categories. B42 `CombatManager.DoSwingCollisionBoneCheck` samples the weapon path using `weaponLength + 0.5`.

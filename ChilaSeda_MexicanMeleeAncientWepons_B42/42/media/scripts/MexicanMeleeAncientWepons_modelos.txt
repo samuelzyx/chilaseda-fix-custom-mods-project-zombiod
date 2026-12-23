@@ -169,6 +169,26 @@ module Base
 			offset = -0.0166 -0.0017 0.0064,
 			rotate = 0.0 -82.5857 2.9014,
 		}
+		attachment belt_left_upside
+		{
+			offset = -0.0075 0.04 0.0,
+			rotate = 0.0 120.0 90.0,
+		}
+		attachment belt_right_upside
+		{
+			offset = 0.0075 0.04 0.0,
+			rotate = 0.0 0.0 90.0,
+		}
+		attachment webbing_left_knife
+		{
+			offset = 0.0075 0.04 0.0,
+			rotate = 0.0 0.0 90.0,
+		}
+		attachment webbing_right_knife
+		{
+			offset = 0.0075 0.04 0.0,
+			rotate = 0.0 0.0 90.0,
+		}
 	}
 
 	model macuahitultdemano

@@ -195,11 +195,11 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
   assert.match(modInfo, /^loadModBefore=MexicanMeleeAncientWepons$/m);
   assert.match(modInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(modInfo, /^versionMax=42\.23$/m);
-  assert.match(modInfo, /^modversion=0\.1\.15$/m);
+  assert.match(modInfo, /^modversion=0\.1\.16$/m);
   assert.match(shimInfo, /^id=MexicanMeleeAncientWepons$/m);
   assert.match(shimInfo, /^versionMin=42.22$/m);
   assert.match(shimInfo, /^versionMax=42\.23$/m);
-  assert.match(shimInfo, /^modversion=0\.1\.7$/m);
+  assert.match(shimInfo, /^modversion=0\.1\.8$/m);
   assert.match(shimInfo, /^loadModAfter=ZombieBuddy,Viewpoint$/m);
   assert.match(lua, /ChilaSedaMexicanArmoryB42TraceEnabled = true/);
   assert.match(lua, /weapon audit result=ready itemType=base:weapon/);
@@ -388,6 +388,11 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     assert.ok(block, `sharpenable weapon exists: ${id}`);
     assert.match(block, /Tags\s*=\s*[^,]*base:sharpenable/i, `${id} uses B42's sharpenable tag`);
     assert.match(block, /Sharpness\s*=\s*1\.0\b/i, `${id} has vanilla-equivalent starting sharpness`);
+  }
+  const tecpalBlock = scriptBlock(weaponOverride, "item", "cuchillotecpal");
+  for (const tag of ["base:cutplant", "base:sharpknife", "base:butcheranimal", "base:sharpenable"]) {
+    assert.match(tecpalBlock, new RegExp(`Tags\\s*=\\s*[^,]*\\b${tag}\\b`, "i"),
+      `Tecpatl supports vanilla cutting, carving, butchering, and sharpening tag ${tag}`);
   }
   for (const id of bluntWeaponIds) {
     const block = weaponOverride.match(new RegExp(`item\\s+${id}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`))?.[1];
@@ -594,6 +599,13 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     assert.ok(textureBytes.readUInt32BE(16) > 0 && textureBytes.readUInt32BE(20) > 0,
       `${id} texture has nonzero dimensions`);
   }
+  const tecpalModel = scriptBlock(modelOverride, "model", "cuchillotecpal");
+  for (const attachmentId of [
+    "belt_left_upside", "belt_right_upside", "webbing_left_knife", "webbing_right_knife",
+  ]) {
+    assert.match(tecpalModel, new RegExp(`attachment\\s+${attachmentId}\\s*\\{[\\s\\S]*?offset\\s*=[^,]+,[\\s\\S]*?rotate\\s*=[^,]+,`),
+      `Tecpatl has a display transform for vanilla belt/webbing slot ${attachmentId}`);
+  }
   const axisFlipIds = [
     "armamaya", "cuchillotecpal", "hachadesilex", "hachaobsidiana",
     "macuahitultdemano", "bateconobsidiana", "bateconsilex",
@@ -785,7 +797,8 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     path.join(copiedMedia, "lua/server/items/MexicanMeleeAncientWepons_Distributions.lua"),
     "utf8",
   );
-  assert.equal(workshopDistributions.trimEnd(), expectedInstalledMexicanWeaponDistributions.trimEnd(),
+  assert.equal(workshopDistributions.replace(/\r\n/g, "\n").trimEnd(),
+    expectedInstalledMexicanWeaponDistributions.replace(/\r\n/g, "\n").trimEnd(),
     "active local media contains the exact checked distribution patches applied to Workshop source");
   assert.doesNotMatch(workshopDistributions, /MexicanMeleeAncientWepons\.mazoquahololli/,
     "loot no longer references the undefined stale weapon ID");

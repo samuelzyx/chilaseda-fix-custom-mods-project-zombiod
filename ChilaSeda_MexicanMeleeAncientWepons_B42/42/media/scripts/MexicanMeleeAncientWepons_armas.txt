@@ -286,7 +286,7 @@ module MexicanMeleeAncientWepons
                 HitSound	=	StoneKnifeHit,
                 SwingSound = StoneKnifeSwing,
                 AttachmentType = Knife,
-                Tags = CutPlant;SharpKnife;base:sharpenable,
+                Tags = base:cutplant;base:sharpknife;base:butcheranimal;base:sharpenable,
             }
 
              item lanzateputzopilli

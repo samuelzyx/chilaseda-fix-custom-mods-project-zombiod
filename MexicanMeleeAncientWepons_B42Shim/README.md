@@ -1,5 +1,9 @@
 # Mexican Ancient Armory B42 layout shim
 
+## Version 0.1.8
+
+- Carries the Tecpal knife's B42 plant-cutting, sharp-knife, butchering, and sharpening tags, plus vanilla belt/webbing display transforms. Refresh with `Install-MediaCopy.ps1` after updating the local armory files.
+
 ## Version 0.1.7
 
 - Adds explicit Build 42 hit-bone collision lengths to the two stone bats and Cuauhololli, matched to vanilla Baseball Bat and large-club equivalents. Refresh with `Install-MediaCopy.ps1` after updating the local armory files.
