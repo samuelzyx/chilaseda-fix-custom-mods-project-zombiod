@@ -37,7 +37,7 @@ test("Viewpoint animal pickup plus full eating and drinking blockers are local, 
   assert.match(lua, /category_ranching\.png/);
   assert.match(lua, /category_food_and_water\.png/);
 
-  for (const locale of ["EN", "ES", "ES_MX"]) {
+  for (const locale of ["EN", "ES", "ES_CL", "ES_MX"]) {
     const file = path.join(modRoot, `42/media/lua/shared/Translate/${locale}/UI.json`);
     const text = fs.readFileSync(file, "utf8");
     assert.ok(!text.startsWith("\uFEFF"), `${locale} UI catalog must be UTF-8 without a BOM`);

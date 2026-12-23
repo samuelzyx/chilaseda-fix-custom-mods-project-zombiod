@@ -1,4 +1,8 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.289
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.290
+
+## Version 2.0.290
+
+- Adds the blocked drinking Halo note translation to Chilean Spanish (ES_CL) and includes ES_CL in the translation contract.
 
 ## Version 2.0.289
 
