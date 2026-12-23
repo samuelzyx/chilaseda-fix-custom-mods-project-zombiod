@@ -31,6 +31,12 @@ const propertiesPath = path.join(packRoot, "pack.properties");
 const properties = fs.readFileSync(propertiesPath, "utf8");
 const manifestPath = path.join(packRoot, "models/manifest.txt");
 const manifest = fs.readFileSync(manifestPath, "utf8");
+const modelRoot = path.join(packRoot, "models/battery_charger");
+const vanillaTextureRoot = path.join(modelRoot, "vanilla");
+const chargerModelPath = path.join(modelRoot, "charger_empty/model.obj");
+const connectedModelPath = path.join(modelRoot, "charger_connected/model.obj");
+const chargerMtlPath = path.join(modelRoot, "charger_empty/model.mtl");
+const connectedMtlPath = path.join(modelRoot, "charger_connected/model.mtl");
 const javaJarRelativePath = modInfo.match(/^javaJarFile=(.+)$/m)?.[1];
 assert.ok(javaJarRelativePath, "mod.info must select the active Java archive");
 const javaJarPath = resolveModArtifact(modRoot, path.join("42", javaJarRelativePath));
@@ -40,6 +46,7 @@ const zombieBuddyJar =
   "J:/SteamLibrary/steamapps/workshop/content/108600/3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar";
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
+const vanillaAssetRoot = path.join(path.dirname(gameJar), "media");
 const jdkBin = resolveJdkBin(modRoot);
 const vanillaContextMenuPath = path.join(
   path.dirname(gameJar),
@@ -426,6 +433,35 @@ test("charger models resolve through the registered Viewpoint resource pack id",
   assert.match(viewpointApi, /public static viewpoint\.render\.PackModel model\(java\.lang\.String, java\.lang\.String\)/);
   assert.match(viewpointApi, /public static boolean register\(java\.lang\.String, java\.lang\.String\)/);
   assert.match(viewpointApi, /public static viewpoint\.packs\.PackBind bind\(zombie\.iso\.IsoObject, zombie\.iso\.sprite\.IsoSprite\)/);
+});
+
+test("empty and connected charger models preserve the vanilla model and texture", () => {
+  const chargerObj = fs.readFileSync(chargerModelPath, "utf8");
+  const connectedObj = fs.readFileSync(connectedModelPath, "utf8");
+  const chargerMtl = fs.readFileSync(chargerMtlPath, "utf8");
+  const connectedMtl = fs.readFileSync(connectedMtlPath, "utf8");
+  const count = (source, prefix) => (source.match(new RegExp(`^${prefix} `, "gm")) ?? []).length;
+  const vanillaMesh = (obj) => ({ vertices: count(obj, "v"), faces: count(obj, "f") });
+
+  assert.deepEqual(vanillaMesh(chargerObj), { vertices: 1272, faces: 424 },
+    "empty model must contain the complete vanilla CarBatteryCharger mesh");
+  assert.deepEqual(vanillaMesh(connectedObj), { vertices: 1416, faces: 472 },
+    "connected model must add the complete vanilla CarBattery mesh to the charger");
+  assert.match(chargerMtl, /map_Kd \.\.\/vanilla\/CarBatteryCharger\.png/);
+  assert.match(connectedMtl, /map_Kd \.\.\/vanilla\/CarBatteryCharger\.png/);
+  assert.match(connectedMtl, /map_Kd \.\.\/vanilla\/CarBattery\.png/);
+  assert.equal(count(connectedObj, "usemtl"), 2, "connected model must keep charger and battery materials separate");
+
+  for (const [assetName, vanillaPath] of [
+    ["CarBatteryCharger.png", path.join(vanillaAssetRoot, "textures/WorldItems/CarBatteryCharger.png")],
+    ["CarBattery.png", path.join(vanillaAssetRoot, "textures/WorldItems/CarBattery.png")],
+  ]) {
+    assert.deepEqual(
+      fs.readFileSync(path.join(vanillaTextureRoot, assetName)),
+      fs.readFileSync(vanillaPath),
+      `${assetName} must match the installed vanilla asset`,
+    );
+  }
 });
 
 test("sprite-less chargers bind through PackGather's private object-aware path", () => {

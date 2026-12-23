@@ -1,4 +1,10 @@
-# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.290
+# ChilaSeda Fix - Viewpoint Workshop Fixes (B42) 2.0.291
+
+## Version 2.0.291
+
+- Uses the vanilla `CarBatteryCharger.fbx` model and texture for the empty charger in Viewpoint. The connected state adds the vanilla `CarBattery.fbx` mesh and its texture on top, so both states match the original game assets.
+- Keeps the Workshop mod `Wolf's Craftable Car Battery Charger` as the recipe provider; it has no model or texture assets of its own.
+- The charger contract checks vanilla mesh counts, materials, and exact texture bytes for both states.
 
 ## Version 2.0.290
 
