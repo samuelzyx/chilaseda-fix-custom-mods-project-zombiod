@@ -32,7 +32,7 @@ local VANILLA_TENT_SPRITES = {
     camping_01_2 = true,
     camping_01_0 = true,
     camping_01_1 = true,
-    -- Build 42's placed Blue Tent is a single moveable, not a two-part tarp tent.
+    -- Build 42's Blue Tent is a separate multi-tile moveable, not a tarp tent.
     camping_04_32 = true,
 }
 
@@ -91,6 +91,39 @@ local function includeTentGridObjects(worldobjects)
         end
     else
         fallbackReason = fallbackReason or "vanilla-tent-grid-api-unavailable"
+    end
+
+    -- The vanilla camping helpers only know the older two-piece tarp tents.
+    -- Build 42's Blue Tent is an eight-object IsoSpriteGrid, so add its complete
+    -- native grid even when camping.getTentObjects() returns an empty table.
+    local arrayListClass = ArrayList
+    if arrayListClass and type(arrayListClass.new) == "function" then
+        local okList, gridBuffer = pcall(arrayListClass.new)
+        if okList and gridBuffer then
+            local okGrid, gridObjects = pcall(function()
+                return target:getSpriteGridObjectsIncludingSelf(gridBuffer)
+            end)
+			if okGrid and gridObjects then
+                local okSize, count = pcall(function() return gridObjects:size() end)
+                if okSize and type(count) == "number" then
+                    for index = 0, count - 1 do
+                        local okPart, part = pcall(function() return gridObjects:get(index) end)
+                        if okPart and part and not seen[part] then
+                            seen[part] = true
+                            tentObjects[#tentObjects + 1] = part
+                        end
+                    end
+                else
+                    fallbackReason = fallbackReason or "tent-sprite-grid-size-failed"
+                end
+            else
+                fallbackReason = fallbackReason or "tent-sprite-grid-lookup-failed"
+            end
+        else
+            fallbackReason = fallbackReason or "tent-sprite-grid-buffer-unavailable"
+        end
+    else
+        fallbackReason = fallbackReason or "tent-sprite-grid-api-unavailable"
     end
 
     -- Keep the selected tent group only: the original square list can also
