@@ -15,7 +15,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
 const jdkBin = resolveJdkBin(modRoot);
 
 test("Undead Wildlife server attacks cannot hit vehicle occupants or targets on another floor", () => {
-  assert.match(modInfo, /^modversion=2\.3\.18$/m);
+  assert.match(modInfo, /^modversion=2\.3\.19$/m);
   const guard = source.match(/isVehicleProtectedOccupant = function\(player\)[\s\S]*?\nend/)?.[0];
   assert.ok(guard, "vehicle occupancy guard must exist");
   assert.match(guard, /pcall\(function\(\)[\s\S]*?player:getVehicle\(\)/);

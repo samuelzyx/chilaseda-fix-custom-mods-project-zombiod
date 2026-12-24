@@ -27,7 +27,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const jdkBin = resolveJdkBin(modRoot);
 
-test("adult Companion Dogs wolves become Undead Wildlife prey and retaliate without fake reanimation", () => {
+test("all Companion Dogs wolves become Undead Wildlife prey and carry defensive attack settings", () => {
   assert.match(workshopWolfDefinitions, /applyDogBehaviour\(wolffemale\)/);
   assert.match(workshopWolfDefinitions, /applyDogBehaviour\(wolfmale\)/);
   assert.match(workshopWolfDefinitions, /applyDogBehaviour\(wolfpup\)/);
@@ -38,9 +38,11 @@ test("adult Companion Dogs wolves become Undead Wildlife prey and retaliate with
   assert.match(dogDefinitions, /function CompanionDogs\.applyDogBehaviour\(a\)[\s\S]*?a\.fleeZombies = false[\s\S]*?a\.attackBack = false/);
   assert.match(lua, /definition\.attackBack = true/);
   assert.match(lua, /wolf\.fleeZombies = false[\s\S]*?wolf\.attackIfStressed = true/);
+  assert.match(lua, /wolfDefenseTraceLines >= 12/);
+  assert.match(predationVisuals, /wolfTraceLines >= 12/);
   assert.match(lua, /WOLF_TYPES = \{ "wolfpup", "wolfmale", "wolffemale" \}/);
   assert.match(lua, /noReanimationTypes|NO_WOLF_REANIMATION/);
-  assert.match(modInfo, /^modversion=2\.3\.18$/m);
+  assert.match(modInfo, /^modversion=2\.3\.19$/m);
   assert.match(modInfo, /^loadModAfter=.*UndeadWildlife.*CompanionDogs/m);
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);
 
@@ -60,7 +62,11 @@ UndeadWildlife = {
 }
 function require(_) return true end
 function print(_) end
-Events = { OnGameBoot = { Add = function(callback) onGameBoot = callback end } }
+local onTick
+Events = {
+  OnGameBoot = { Add = function(callback) onGameBoot = callback end },
+  OnTick = { Add = function(callback) onTick = callback end },
+}
 ` + lua + String.raw`
 onGameBoot()
 assert(AnimalDefinitions.animals.wolfmale.attackBack == true)
@@ -81,6 +87,7 @@ assert(UndeadWildlife.pickUndeadType("wolffemale") == nil)
 assert(UndeadWildlife.pickUndeadType("wolfpup") == nil)
 assert(UndeadWildlife.pickUndeadType("hen") == "infectedchicken")
 assert(UndeadWildlife.LivingToUndead.infectedwolf == "infectedwolf")
+assert(type(onTick) == "function")
 `;
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "wolf-zombie-hostility-"));
@@ -101,6 +108,111 @@ assert(UndeadWildlife.LivingToUndead.infectedwolf == "infectedwolf")
       { cwd: path.dirname(gameJar), encoding: "utf8" },
     );
     assert.match(syntax, /compiled|success|passed/i);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("single-player wolf defense requests the nearest same-floor zombie without replacing active combat", () => {
+  const isoAnimalBytecode = execFileSync(
+    path.join(jdkBin, "javap.exe"),
+    ["-classpath", gameJar, "-p", "-c", "zombie.characters.animals.IsoAnimal"],
+    { encoding: "utf8" },
+  );
+  const behaviorApi = execFileSync(
+    path.join(jdkBin, "javap.exe"),
+    ["-classpath", gameJar, "-p", "zombie.characters.animals.behavior.BaseAnimalBehavior"],
+    { encoding: "utf8" },
+  );
+  const cellApi = execFileSync(
+    path.join(jdkBin, "javap.exe"),
+    ["-classpath", gameJar, "-p", "zombie.iso.IsoCell"],
+    { encoding: "utf8" },
+  );
+  assert.match(isoAnimalBytecode, /public zombie\.characters\.animals\.behavior\.BaseAnimalBehavior getBehavior\(\);/);
+  assert.match(isoAnimalBytecode, /public boolean isAnimalAttacking\(\);/);
+  assert.match(isoAnimalBytecode, /GameServer\.server[\s\S]*AnimalDefinitions\.attackBack[\s\S]*BaseAnimalBehavior\.goAttack/);
+  assert.match(behaviorApi, /public void goAttack\(zombie\.characters\.IsoGameCharacter\);/);
+  assert.match(cellApi, /public java\.util\.List<zombie\.characters\.animals\.IsoAnimal> getAnimals\(\);/);
+  assert.match(cellApi, /public java\.util\.ArrayList<zombie\.characters\.IsoZombie> getZombieList\(\);/);
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "wolf-defense-sp-"));
+  try {
+    const harness = path.resolve(modRoot, "../ChilaSeda_AccessibleActions_B42/tests/LuaCompileContract.java");
+    execFileSync(path.join(jdkBin, "javac.exe"), ["-classpath", gameJar, "-d", tempDir, harness]);
+    const fixturePath = path.join(tempDir, "wolf-defense-sp.lua");
+    fs.writeFileSync(fixturePath, String.raw`
+local onBoot, onTick
+local function list(values)
+  function values:size() return #self end
+  function values:get(index) return self[index + 1] end
+  return values
+end
+local function wolf(kind, x, z, alreadyAttacking)
+  local animal = { kind = kind, x = x, z = z, attacking = alreadyAttacking, requested = nil }
+  function animal:getAnimalType() return self.kind end
+  function animal:isDead() return false end
+  function animal:getZ() return self.z end
+  function animal:isAnimalAttacking() return self.attacking end
+  local behavior = {}
+  function behavior:goAttack(target)
+    animal.requested = target
+    animal.attacking = true
+  end
+  function animal:getBehavior() return behavior end
+  return animal
+end
+local function zombie(x, z)
+  local target = { x = x, z = z }
+  function target:isDead() return false end
+  function target:getZ() return self.z end
+  function target:DistTo(animal)
+    local dx = self.x - animal.x
+    local dy = 0 - (animal.y or 0)
+    return math.sqrt(dx * dx + dy * dy)
+  end
+  return target
+end
+local pup = wolf("wolfpup", 0, 0, false)
+local female = wolf("wolffemale", 20, 0, false)
+local busyMale = wolf("wolfmale", 40, 0, true)
+local distantMale = wolf("wolfmale", 60, 0, false)
+local hen = wolf("hen", 0, 0, false)
+local z1, z2, wrongFloor = zombie(2.5, 0), zombie(21, 0), zombie(0.5, 1)
+local cell = { animals = list({ pup, female, busyMale, distantMale, hen }), zombies = list({ z1, z2, wrongFloor }) }
+function cell:getAnimals() return self.animals end
+function cell:getZombieList() return self.zombies end
+function getCell() return cell end
+function require(_) return true end
+function print(_) end
+AnimalDefinitions = { animals = {
+  wolfpup = { maxWeight = 9, attackDist = 1, baseDmg = 0.1 },
+  wolfmale = { maxWeight = 20, attackDist = 1, baseDmg = 0.1 },
+  wolffemale = { maxWeight = 18, attackDist = 1, baseDmg = 0.1 },
+} }
+UndeadWildlife = { HostileTypes = {}, LivingToUndead = {}, pickUndeadType = function() return nil end }
+Events = {
+  OnGameBoot = { Add = function(callback) onBoot = callback end },
+  OnTick = { Add = function(callback) onTick = callback end },
+}
+` + lua + String.raw`
+onBoot()
+for _ = 1, 14 do onTick() end
+assert(pup.requested == nil)
+onTick()
+assert(pup.requested == z1)
+assert(female.requested == z2)
+assert(busyMale.requested == nil)
+assert(distantMale.requested == nil)
+assert(hen.requested == nil)
+print("Wolf single-player defense Kahlua contract passed")
+`, "utf8");
+    const result = execFileSync(
+      path.join(jdkBin, "java.exe"),
+      ["-classpath", `${gameJar};${tempDir}`, "LuaCompileContract", fixturePath],
+      { cwd: path.dirname(gameJar), encoding: "utf8" },
+    );
+    assert.match(result, /Kahlua contract passed:.*wolf-defense-sp\.lua/);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

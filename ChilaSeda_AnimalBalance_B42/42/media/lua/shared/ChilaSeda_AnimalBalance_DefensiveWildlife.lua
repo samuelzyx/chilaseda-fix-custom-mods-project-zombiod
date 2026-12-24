@@ -1,8 +1,70 @@
 local WOLF_TYPES = { "wolfpup", "wolfmale", "wolffemale" }
+local WOLF_TYPE_SET = { wolfpup = true, wolfmale = true, wolffemale = true }
 local NO_WOLF_REANIMATION = {}
+local WOLF_ZOMBIE_ACQUIRE_RANGE = 3.5
+local WOLF_DEFENSE_SCAN_INTERVAL = 15
+local wolfDefenseTicks = 0
+local wolfDefenseTraceLines = 0
 
 if ChilaSedaAnimalBalanceWolfCombatTraceEnabled == nil then
     ChilaSedaAnimalBalanceWolfCombatTraceEnabled = true
+end
+
+local function wolfDefenseTrace(message)
+    if ChilaSedaAnimalBalanceWolfCombatTraceEnabled ~= true or wolfDefenseTraceLines >= 12 then return end
+    wolfDefenseTraceLines = wolfDefenseTraceLines + 1
+    print("[ChilaSeda_AnimalBalance][WolfCombatTrace] " .. tostring(message))
+end
+
+local function scanWolfDefense()
+    wolfDefenseTicks = wolfDefenseTicks + 1
+    if wolfDefenseTicks < WOLF_DEFENSE_SCAN_INTERVAL then return end
+    wolfDefenseTicks = 0
+
+    local cell = type(getCell) == "function" and getCell() or nil
+    if not cell or type(cell.getAnimals) ~= "function" or type(cell.getZombieList) ~= "function" then
+        wolfDefenseTrace("defense result=fallback reason=cell-animal-or-zombie-list-unavailable")
+        return
+    end
+
+    local animals, zombies = cell:getAnimals(), cell:getZombieList()
+    if not animals or not zombies or type(animals.size) ~= "function" or type(zombies.size) ~= "function" then
+        wolfDefenseTrace("defense result=fallback reason=invalid-cell-entity-lists")
+        return
+    end
+
+    for animalIndex = 0, animals:size() - 1 do
+        local animal = animals:get(animalIndex)
+        local animalType = animal and animal:getAnimalType() or nil
+        if animal and WOLF_TYPE_SET[animalType] and not animal:isDead() and not animal:isAnimalAttacking() then
+            local nearestZombie
+            local nearestDistance = WOLF_ZOMBIE_ACQUIRE_RANGE
+            for zombieIndex = 0, zombies:size() - 1 do
+                local zombie = zombies:get(zombieIndex)
+                if zombie and not zombie:isDead() and zombie:getZ() == animal:getZ() then
+                    local distance = zombie:DistTo(animal)
+                    if distance <= nearestDistance then
+                        nearestZombie = zombie
+                        nearestDistance = distance
+                    end
+                end
+            end
+
+            if nearestZombie then
+                local behavior = animal:getBehavior()
+                if behavior then
+                    local ok, err = pcall(function() behavior:goAttack(nearestZombie) end)
+                    wolfDefenseTrace("defense type=" .. tostring(animalType)
+                        .. " distance=" .. string.format("%.2f", nearestDistance)
+                        .. " result=" .. (ok and "attack-requested" or "fallback")
+                        .. (ok and "" or " reason=goAttack-error:" .. tostring(err)))
+                else
+                    wolfDefenseTrace("defense type=" .. tostring(animalType)
+                        .. " result=fallback reason=animal-behavior-unavailable")
+                end
+            end
+        end
+    end
 end
 
 local function applyDefensiveWildlife()
@@ -43,7 +105,8 @@ local function applyDefensiveWildlife()
         local wolf = definitions[animalType]
         if wolf then
             -- Companion Dogs defines pups and adults as dog-behaviour animals. Keep the whole
-            -- wolf family from fleeing zombies and let stress trigger defensive attacks.
+            -- wolf family from fleeing zombies. The tick bridge below initiates attacks in
+            -- single player because vanilla's attackBack callback is GameServer.server-only.
             wolf.fleeZombies = false
             wolf.attackIfStressed = true
         end
@@ -94,6 +157,11 @@ local function applyDefensiveWildlife()
                 .. ","
                 .. tostring(definitions.wolfmale and definitions.wolfmale.attackBack == true)
                 .. "," .. tostring(definitions.wolffemale and definitions.wolffemale.attackBack == true)
+                .. " fleeZombies="
+                .. tostring(definitions.wolfpup and definitions.wolfpup.fleeZombies == false)
+                .. ","
+                .. tostring(definitions.wolfmale and definitions.wolfmale.fleeZombies == false)
+                .. "," .. tostring(definitions.wolffemale and definitions.wolffemale.fleeZombies == false)
                 .. " attackIfStressed="
                 .. tostring(definitions.wolfpup and definitions.wolfpup.attackIfStressed == true)
                 .. ","
@@ -109,3 +177,4 @@ local function applyDefensiveWildlife()
 end
 
 Events.OnGameBoot.Add(applyDefensiveWildlife)
+Events.OnTick.Add(scanWolfDefense)

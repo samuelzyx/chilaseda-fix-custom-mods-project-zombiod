@@ -22,7 +22,7 @@ test("hostile animal damage requires unobstructed line of sight in both attack b
   const upstreamHash = crypto.createHash("sha256").update(upstream).digest("hex").toUpperCase();
   assert.equal(upstreamHash, "4690F04EF90920497F2F66E7E20BD78502FD0ABBFB356C6CDC24B2A5A573785D");
   assert.match(modInfo, /loadModAfter=[^\r\n]*UndeadWildlife/);
-  assert.match(modInfo, /^modversion=2\.3\.18$/m);
+  assert.match(modInfo, /^modversion=2\.3\.19$/m);
 
   const helperMatch = local.match(/local function hasClearAnimalAttackPath\(animal, player\)[\s\S]*?\nend/);
   assert.ok(helperMatch, "the fence guard helper must exist");

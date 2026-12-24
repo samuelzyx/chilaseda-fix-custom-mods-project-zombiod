@@ -54,7 +54,7 @@ local function debugLog(message)
 end
 
 local function wolfTrace(message)
-    if ChilaSedaAnimalBalanceWolfCombatTraceEnabled ~= true or wolfTraceLines >= 24 then return end
+    if ChilaSedaAnimalBalanceWolfCombatTraceEnabled ~= true or wolfTraceLines >= 12 then return end
     wolfTraceLines = wolfTraceLines + 1
     print("[ChilaSeda_AnimalBalance][WolfCombatTrace] " .. tostring(message))
 end
