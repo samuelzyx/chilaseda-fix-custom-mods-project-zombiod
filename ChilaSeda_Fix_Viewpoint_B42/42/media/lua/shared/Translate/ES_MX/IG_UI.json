@@ -1,4 +1,5 @@
 {
   "IGUI_ChilaSeda_ViewpointRotatePlacement": "Girar: %1 | Girar al otro lado: Shift + %1",
+  "IGUI_ChilaSeda_ViewpointRotateBuildingPlacement": "Girar: %1",
   "IGUI_ChilaSeda_ViewpointTooHeavyToClimb": "No puedes escalar porque cargas demasiado peso."
 }

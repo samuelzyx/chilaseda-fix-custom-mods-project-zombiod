@@ -36,6 +36,9 @@ test("Viewpoint moveable placement prompt shows the live rotate key only for rot
   assert.match(translations[0].IGUI_ChilaSeda_ViewpointRotatePlacement, /%1/);
   assert.match(translations[1].IGUI_ChilaSeda_ViewpointRotatePlacement, /%1/);
   assert.match(translations[2].IGUI_ChilaSeda_ViewpointRotatePlacement, /%1/);
+  assert.equal(translations[0].IGUI_ChilaSeda_ViewpointRotateBuildingPlacement, "Rotate: %1");
+  assert.equal(translations[1].IGUI_ChilaSeda_ViewpointRotateBuildingPlacement, "Girar: %1");
+  assert.equal(translations[2].IGUI_ChilaSeda_ViewpointRotateBuildingPlacement, "Girar: %1");
 
   const fixture = String.raw`
 local handlers, drawn = {}, {}
