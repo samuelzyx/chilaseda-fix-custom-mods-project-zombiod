@@ -74,7 +74,6 @@ local function currentHint()
     if not okCursor or not cursor then return nil end
 
     local textKey
-    local is3DItemCursor = false
     if cursor.Type == "ISMoveableCursor" then
         if not ISMoveableCursor or not ISMoveableCursor.mode or ISMoveableCursor.mode[0] ~= "place" then return nil end
         local props = cursor.currentMoveProps
@@ -86,7 +85,6 @@ local function currentHint()
         textKey = "IGUI_ChilaSeda_ViewpointRotateBuildingPlacement"
     elseif cursor.Type == "ISPlace3DItemCursor" then
         textKey = "IGUI_Place3DItem_Rotate"
-        is3DItemCursor = true
     else
         return nil
     end
@@ -94,7 +92,7 @@ local function currentHint()
     local key = getCore():getKey(KeybindId.ROTATE_BUILDING)
     local name = keyName(key)
     local text
-    if is3DItemCursor then
+    if cursor.Type == "ISPlace3DItemCursor" then
         local shiftCode = Keyboard and Keyboard.KEY_LSHIFT
         local shiftName = shiftCode ~= nil and keyName(shiftCode) or "Shift"
         text = getText(textKey, name, shiftName)
@@ -111,7 +109,7 @@ local function currentHint()
         traceCount = traceCount + 1
         print("[ChilaSeda_ViewpointPlacementRotateHint] shown key=" .. name .. " cursor=" .. cursor.Type)
     end
-    if is3DItemCursor and type(cursor.surfacesPossible) == "table"
+    if cursor.Type == "ISPlace3DItemCursor" and type(cursor.surfacesPossible) == "table"
         and #cursor.surfacesPossible > 1 and KeybindId.TOGGLE_MODE then
         local surfaceKey = keyName(getCore():getKey(KeybindId.TOGGLE_MODE))
         local surfaceText = getText("IGUI_Place3DItem_Surface", surfaceKey)
