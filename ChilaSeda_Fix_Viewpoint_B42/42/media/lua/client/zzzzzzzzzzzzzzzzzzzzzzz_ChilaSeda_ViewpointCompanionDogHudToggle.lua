@@ -31,6 +31,11 @@ local function shouldPrioritizeHudToggle(key)
     local deadOk, dead = safeCall(player, "isDead")
     if deadOk and dead == true then return false end
 
+    -- Toggle UI remains available while driving, even though vehicle interaction
+    -- detection normally owns this key path.
+    local vehicleStateOk, currentVehicle = safeCall(player, "getVehicle")
+    if vehicleStateOk and currentVehicle then return true end
+
     local vehicleMenu = ISVehicleMenu
     if type(vehicleMenu) ~= "table" or type(vehicleMenu.getVehicleToInteractWith) ~= "function" then
         return false

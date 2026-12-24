@@ -24,8 +24,8 @@ test("Toggle UI overrides the animal radial only for a nearby Companion Dogs tar
   const fixture = `
 local startCallbacks, pressedCallbacks, gameStartCallbacks = {}, {}, {}
 local startCalls, pressedCalls, toggleCalls = 0, 0, 0
-local currentAnimal, currentVehicle
-local player = { isDead = function() return false end }
+local currentAnimal, currentVehicle, drivingVehicle
+local player = { isDead = function() return false end, getVehicle = function() return drivingVehicle end }
 local function event(callbacks)
     return {
         Add = function(callback) callbacks[#callbacks + 1] = callback end,
@@ -86,6 +86,11 @@ currentVehicle = {}
 pressToggle()
 assert(startCalls == 3 and pressedCalls == 3 and toggleCalls == 2,
     "vehicle interactions must retain vanilla key handling")
+currentVehicle = nil
+drivingVehicle = {}
+pressToggle()
+assert(startCalls == 3 and pressedCalls == 3 and toggleCalls == 3,
+    "Toggle UI must work while driving and must suppress the dog radial")
 assert(ISUIHandler.ChilaSedaCompanionDogHudToggleInstalled, "key handlers must be re-registered")
 `;
 
@@ -110,7 +115,7 @@ assert(ISUIHandler.ChilaSedaCompanionDogHudToggleInstalled, "key handlers must b
 });
 
 test("the local Viewpoint patch keeps the Toggle UI override bounded and after Companion Dogs", () => {
-  assert.match(modInfo, /^modversion=2\.0\.293$/m);
+  assert.match(modInfo, /^modversion=2.0.293$/m);
   assert.match(modInfo, /^loadModAfter=.+CompanionDogs/m);
   assert.match(lua, /local animalMenu = AnimalContextMenu[\s\S]*getAnimalToInteractWith/);
   assert.match(lua, /local vehicleMenu = ISVehicleMenu[\s\S]*getVehicleToInteractWith/);
