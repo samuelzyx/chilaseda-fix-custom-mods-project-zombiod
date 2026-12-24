@@ -2,14 +2,15 @@
 
 Fecha de instalacion: 2026-12-22
 
-## Parche local 1.0.1
+## Parche local 1.0.3
 
 - Build objetivo: Project Zomboid B42.23.
-- El parche `ChilaSeda_Fix_HorseboxParking_B42` refresca `BaseVehicle.setForceBrake()` cada cuatro ticks al `Base.Trailer_Horsebox` cuando esta suelto o cuando su vehiculo de remolque tiene el motor apagado. B42.23 establece que ese control vence en un segundo; cuando arranca el motor, el parche deja de refrescarlo y vence la ultima aplicacion. Otros remolques quedan intactos.
-- Requiere `VanillaVehiclesAnimated` y carga despues. VVA copia el template visual `VVA_HorseTrailer`; el parche local agrega solo el control del freno de estacionamiento.
-- Contrato Kahlua local 1/1; suite local Viewpoint + Horsebox 127/127. `javap` confirma que `getScriptName`, `getTowingPartner` y `setForceBrake` son publicos en el JAR B42.23. El estado serializado del vehiculo no se inspecciono fuera del runtime del juego; `vehicles.db` no se modifico.
-- Trazas acotadas: `[ChilaSeda_HorseboxParkingBrake] result=applied reason=unattached`, `reason=tow-engine-off`, y `result=unbraked reason=tow-engine-running`. El contrato Kahlua comprueba que cambia de aplicado a no renovado al arrancar y vuelve a refrescar cuando se apaga el motor. `TRACE_ENABLED` empieza en `true`; cuando Chila confirme el resultado, apagarlo en `42/media/lua/client/ChilaSeda_HorseboxParkingBrake.lua`.
-- Falta confirmar en una carga nueva de Jill que el Horsebox deje de rodar suelto y que el remolcador no sea empujado al estar apagado, y que remolque con normalidad al encenderlo.
+- En Horsebox suelto, `getController():park()` aplica directamente al fisico Bullet el freno de estacionamiento y limpia controles viejos. Si el controller falta o `park()` falla, usa `setForceBrake()` como fallback.
+- Con Horsebox remolcado y motor apagado, sube temporalmente `brakingForce` de 1 a 25 y refresca `setForceBrake()` cada cuatro ticks. Al encender el motor restaura el valor original y deja de refrescarlo. Si otro mod cambio la fuerza mientras estaba estacionado, preserva ese valor nuevo al salir del estado.
+- Otros remolques quedan intactos. Requiere `VanillaVehiclesAnimated` y carga despues; VVA copia el template visual `VVA_HorseTrailer`.
+- El contrato Kahlua enfocado pasa 1/1. Comprueba `CarController.park()` solo para Horsebox suelto, fallback `setForceBrake()`, fuerza reforzada/restaurada para Horsebox remolcado, y que otros trailers no cambien. El API publico se verifico con `javap` contra el JAR B42.23. La fisica Bullet no se simula en el contrato.
+- Trazas acotadas: `[ChilaSeda_HorseboxParkingBrake] result=applied reason=unattached-controller-park`, `reason=tow-engine-off`, `result=unbraked reason=tow-engine-running`, y `reason=unattached-force-brake-fallback`. `TRACE_ENABLED` empieza en `true`; cuando Chila confirme el resultado, apagarlo en `42/media/lua/client/ChilaSeda_HorseboxParkingBrake.lua`.
+- Falta confirmar en una carga nueva de Jill que el Horsebox deje de rodar suelto, que el remolcador no sea empujado al estar apagado y que remolque normalmente al encenderlo.
 
 ## Activacion en los perfiles Jill
 
