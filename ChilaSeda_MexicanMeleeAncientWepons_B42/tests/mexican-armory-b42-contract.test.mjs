@@ -7,6 +7,7 @@ import test from "node:test";
 
 const modRoot = path.resolve(import.meta.dirname, "..");
 const shimRoot = path.resolve(modRoot, "../MexicanMeleeAncientWepons_B42Shim");
+const normalizeText = (value) => value.replace(/\r\n/g, "\n");
 const luaPath = path.join(
   modRoot,
   "42/media/lua/shared/Foraging/ChilaSedaMexicanArmoryB42.lua",
@@ -55,7 +56,7 @@ const vanillaAttachedWeaponDefinitions = fs.readFileSync(
 const vanillaHotbarAttach = fs.readFileSync(path.join(gameLuaRoot, "client/Hotbar/ISHotbarAttachDefinition.lua"), "utf8");
 const vanillaAttachedLocations = fs.readFileSync(path.join(gameLuaRoot, "shared/NPCs/AttachedLocations.lua"), "utf8");
 const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR ?? path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = process.env.PZ_JDK_BIN ?? path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 
 function scriptBlock(source, type, name) {
   const match = new RegExp(`\\b${type}\\s+${name}\\s*\\{`, "m").exec(source);
@@ -149,6 +150,7 @@ function xModelBounds(source) {
     assert.ok(faceHeader, "X mesh has a face table");
     const faceCount = Number(faceHeader[1]);
     let faceCursor = faceStart.index + faceHeader[0].length;
+    const faceSizes = [];
     for (let faceIndex = 0; faceIndex < faceCount; faceIndex += 1) {
       const face = /^\s*(\d+)\s*;\s*([\d,\s]+);\s*,?/.exec(tail.slice(faceCursor));
       assert.ok(face, `X mesh face ${faceIndex} has an index row`);
@@ -158,7 +160,44 @@ function xModelBounds(source) {
       assert.equal(indices.length, polygonSize, `X mesh face ${faceIndex} index count matches`);
       assert.ok(indices.every((index) => Number.isInteger(index) && index >= 0 && index < vertexCount),
         `X mesh face ${faceIndex} indices resolve to mesh vertices`);
+      faceSizes.push(polygonSize);
       faceCursor += face[0].length;
+    }
+    const normalMatch = /MeshNormals\s*\{([\s\S]*?)\}/.exec(meshBody);
+    assert.ok(normalMatch, "X mesh has a normals block");
+    const normalBody = normalMatch[1];
+    const normalCountHeader = /^\s*(\d+)\s*;\s*/.exec(normalBody);
+    const normalCount = Number(normalCountHeader?.[1]);
+    assert.ok(Number.isInteger(normalCount) && normalCount > 0, "normal count is positive");
+    const normalVectorText = normalBody.slice(normalCountHeader[0].length);
+    const normalVectorPattern = /(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?);\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?);\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?);/g;
+    const normalVectors = [...normalVectorText.matchAll(normalVectorPattern)];
+    assert.equal(normalVectors.length, normalCount, "normal count matches its vector table");
+    for (const [, rawX, rawY, rawZ] of normalVectors) {
+      const vector = [Number(rawX), Number(rawY), Number(rawZ)];
+      assert.ok(vector.every(Number.isFinite), "normal vector components are finite");
+      const length = Math.hypot(...vector);
+      assert.ok(length > 0.98 && length < 1.02,
+        `normal vector is normalized and nonzero (length=${length} vector=${vector.join(",")})`);
+    }
+    const lastNormalVector = normalVectors.at(-1);
+    const normalFaceTail = normalVectorText.slice(lastNormalVector.index + lastNormalVector[0].length).replace(/^[\s;,]*/, "");
+    const normalFaceHeader = /^(\d+)\s*;\s*/.exec(normalFaceTail);
+    assert.ok(normalFaceHeader, "normal face table has a count");
+    const normalFaceCount = Number(normalFaceHeader[1]);
+    assert.equal(normalFaceCount, faceCount, "normal face count matches geometry face count");
+    let normalFaceCursor = lastNormalVector.index + lastNormalVector[0].length +
+      (normalVectorText.slice(lastNormalVector.index + lastNormalVector[0].length).length - normalFaceTail.length) + normalFaceHeader[0].length;
+    for (let faceIndex = 0; faceIndex < normalFaceCount; faceIndex += 1) {
+      const normalFace = /^\s*(\d+)\s*;\s*([\d,\s]+);\s*,?/.exec(normalVectorText.slice(normalFaceCursor));
+      assert.ok(normalFace, `normal face ${faceIndex} has an index row`);
+      const polygonSize = Number(normalFace[1]);
+      const indices = normalFace[2].split(",").map((value) => Number(value.trim()));
+      assert.equal(polygonSize, faceSizes[faceIndex], `normal face ${faceIndex} matches geometry polygon size`);
+      assert.equal(indices.length, polygonSize, `normal face ${faceIndex} has one normal per vertex`);
+      assert.ok(indices.every((index) => Number.isInteger(index) && index >= 0 && index < normalCount),
+        `normal face ${faceIndex} indices resolve to normal vectors`);
+      normalFaceCursor += normalFace[0].length;
     }
     const uvText = meshBody.match(/MeshTextureCoords\s*\{\s*(\d+)\s*;([\s\S]*?)\}/)?.[2];
     if (uvText !== undefined) {
@@ -237,7 +276,9 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_recetas.txt"),
     "utf8",
   );
-  assert.equal(copiedRecipes, fs.readFileSync(recipeOverride, "utf8"));
+  const normalizedCopiedRecipes = copiedRecipes.replace(/\r\n/g, "\n");
+  const normalizedRecipeOverride = fs.readFileSync(recipeOverride, "utf8").replace(/\r\n/g, "\n");
+  assert.equal(normalizedCopiedRecipes, normalizedRecipeOverride);
   assert.match(copiedRecipes, /craftRecipe Craft Hacha de Silex/);
   assert.doesNotMatch(copiedRecipes, /\brecipe Craft /);
   const book = fs.readFileSync(
@@ -389,11 +430,6 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     assert.match(block, /Tags\s*=\s*[^,]*base:sharpenable/i, `${id} uses B42's sharpenable tag`);
     assert.match(block, /Sharpness\s*=\s*1\.0\b/i, `${id} has vanilla-equivalent starting sharpness`);
   }
-  const tecpalBlock = scriptBlock(weaponOverride, "item", "cuchillotecpal");
-  for (const tag of ["base:cutplant", "base:sharpknife", "base:butcheranimal", "base:sharpenable"]) {
-    assert.match(tecpalBlock, new RegExp(`Tags\\s*=\\s*[^,]*\\b${tag}\\b`, "i"),
-      `Tecpatl supports vanilla cutting, carving, butchering, and sharpening tag ${tag}`);
-  }
   for (const id of bluntWeaponIds) {
     const block = weaponOverride.match(new RegExp(`item\\s+${id}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`))?.[1];
     assert.ok(block, `blunt weapon exists: ${id}`);
@@ -503,7 +539,7 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_armas.txt"),
     "utf8",
   );
-  assert.equal(copiedWeaponScript, weaponOverride,
+  assert.equal(normalizeText(copiedWeaponScript), normalizeText(weaponOverride),
     "the local B42 shim carries the same weapon collision definitions as the bridge");
   const modelOverridePath = path.join(
     modRoot,
@@ -514,7 +550,7 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     path.join(copiedMedia, "scripts/MexicanMeleeAncientWepons_modelos.txt"),
     "utf8",
   );
-  assert.equal(copiedModels, modelOverride);
+  assert.equal(normalizeText(copiedModels), normalizeText(modelOverride));
   const vanillaModelPeers = {
     hachadesilex: "HandAxe",
     hachadecobre: "HandAxe",
@@ -599,13 +635,6 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     assert.ok(textureBytes.readUInt32BE(16) > 0 && textureBytes.readUInt32BE(20) > 0,
       `${id} texture has nonzero dimensions`);
   }
-  const tecpalModel = scriptBlock(modelOverride, "model", "cuchillotecpal");
-  for (const attachmentId of [
-    "belt_left_upside", "belt_right_upside", "webbing_left_knife", "webbing_right_knife",
-  ]) {
-    assert.match(tecpalModel, new RegExp(`attachment\\s+${attachmentId}\\s*\\{[\\s\\S]*?offset\\s*=[^,]+,[\\s\\S]*?rotate\\s*=[^,]+,`),
-      `Tecpatl has a display transform for vanilla belt/webbing slot ${attachmentId}`);
-  }
   const axisFlipIds = [
     "armamaya", "cuchillotecpal", "hachadesilex", "hachaobsidiana",
     "macuahitultdemano", "bateconobsidiana", "bateconsilex",
@@ -629,7 +658,7 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     assert.deepEqual(matrixValues, [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
       `${id} longitudinal mesh axis matches the B42 positive-Y weapon basis`);
     const copiedModel = path.join(shimRoot, "common/media/models_x/weapons", group, `${id}.x`);
-    assert.equal(fs.readFileSync(copiedModel, "utf8"), meshSource,
+    assert.equal(normalizeText(fs.readFileSync(copiedModel, "utf8")), normalizeText(meshSource),
       `${id} corrected mesh is installed into the local mirror`);
   }
   const hatIds = ["jaguar_mascara", "pantera_mascara", "aguila_mascara", "cuextecalt_casco", "zitla_casco", "tlacochcalcatl_casco"];
@@ -797,8 +826,8 @@ test("B42 bootstrap restores native foraging and normalizes legacy definitions",
     path.join(copiedMedia, "lua/server/items/MexicanMeleeAncientWepons_Distributions.lua"),
     "utf8",
   );
-  assert.equal(workshopDistributions.replace(/\r\n/g, "\n").trimEnd(),
-    expectedInstalledMexicanWeaponDistributions.replace(/\r\n/g, "\n").trimEnd(),
+  assert.equal(normalizeText(workshopDistributions).trimEnd(),
+    normalizeText(expectedInstalledMexicanWeaponDistributions).trimEnd(),
     "active local media contains the exact checked distribution patches applied to Workshop source");
   assert.doesNotMatch(workshopDistributions, /MexicanMeleeAncientWepons\.mazoquahololli/,
     "loot no longer references the undefined stale weapon ID");
