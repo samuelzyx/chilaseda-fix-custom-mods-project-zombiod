@@ -132,8 +132,13 @@ local function promoteNativeClimb(list)
 	local climb = ISWorldObjectContextMenu
 		and ISWorldObjectContextMenu.onClimbOverFence or nil
 	if type(climb) ~= "function" or type(list) ~= "table" then return false, nil end
+	local climbLabel = nil
+	if type(getText) == "function" then
+		local okLabel, label = pcall(getText, "ContextMenu_Climb_over")
+		if okLabel and type(label) == "string" and label ~= "" then climbLabel = label end
+	end
 	for index, action in ipairs(list) do
-		if action and action.fn == climb then
+		if action and (action.fn == climb or climbLabel and action.name == climbLabel) then
 			action.first = true
 			action.chilaSedaFencePrimary = true
 			if index > 1 then
