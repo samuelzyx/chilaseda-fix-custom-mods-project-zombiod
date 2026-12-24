@@ -11,13 +11,14 @@ const lua = fs.readFileSync(luaPath, "utf8");
 const modInfo = fs.readFileSync(path.join(modRoot, "42/mod.info"), "utf8");
 const gameRoot = "J:/SteamLibrary/steamapps/common/ProjectZomboid";
 const gameJar = path.join(gameRoot, "projectzomboid.jar");
-const jdkBin = path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
+const jdkBin = process.env.PZ_JDK_BIN ?? path.resolve(modRoot, "../.tools/jdk-25.0.5/bin");
 const viewpointRoot = path.resolve(modRoot, "../ChilaSeda_Fix_Viewpoint_B42");
 
 test("Combat Text tracks damage without a player hit when a zombie touches a Cheval", () => {
   assert.match(modInfo, /^id=ChilaSeda_Fix_CombatText_ChevalDamage_B42$/m);
   assert.match(modInfo, /^require=CombatText,ChevalDeFriseFix$/m);
   assert.match(modInfo, /^loadModAfter=CombatText,ChevalDeFriseFix$/m);
+  assert.match(modInfo, /^modversion=1\.0\.0$/m);
   assert.match(lua, /result=ready target=CombatText source=ChevalType/);
   assert.ok(fs.existsSync(gameJar));
 
