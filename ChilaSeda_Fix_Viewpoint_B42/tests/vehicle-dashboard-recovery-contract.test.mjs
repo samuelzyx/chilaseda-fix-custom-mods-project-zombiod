@@ -15,7 +15,7 @@ const gameJar = process.env.PZ_PROJECT_ZOMBOID_JAR
   ?? "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
 const jdkBin = resolveJdkBin(modRoot);
 
-test("driver-seat dashboard recovery waits for UI, then binds once and respects passenger state", () => {
+test("driver-seat dashboard recovery binds while HUD is hidden and respects passenger state", () => {
   const lua = fs.readFileSync(luaPath, "utf8");
   const prelude = String.raw`
 local logs, tickCallbacks = {}, {}
@@ -49,12 +49,8 @@ ISVehicleDashboard = {
 assert(#tickCallbacks == 1, "one bounded tick observer is installed")
 local tick = tickCallbacks[1]
 tick()
-assert(dashboard.setCalls == 0 and dashboard.vehicle == nil,
-    "the recovery does not show the dashboard while the global UI is hidden")
-ISUIHandler.allUIVisible = true
-tick()
 assert(dashboard.setCalls == 1 and dashboard.vehicle == vehicle and dashboard.visible,
-    "a local driver gets a visible dashboard when vanilla left it unbound")
+    "a local driver gets a visible dashboard even while the global HUD is hidden")
 tick()
 assert(dashboard.setCalls == 1, "a ready dashboard is not rebound each tick")
 
@@ -68,11 +64,11 @@ assert(dashboard.setCalls == 1,
 assert(logs[1]:find("hook-waiting", 1, true) and logs[2]:find("hook-ready", 1, true),
     "startup and hook installation are traceable")
 assert(logs[3]:find("driver-seated", 1, true)
-    and logs[4]:find("recovery-waiting", 1, true)
+    and logs[4]:find("dashboard-independent-of-hud", 1, true)
     and logs[5]:find("rebind-attempt", 1, true)
     and logs[6]:find("rebind-result", 1, true)
     and logs[7]:find("dashboard-ready", 1, true),
-    "the result and hidden-UI fallback are traceable")
+    "dashboard recovery and HUD independence are traceable")
 `;
 
   assert.ok(fs.existsSync(gameJar), `Project Zomboid Java archive not found: ${gameJar}`);

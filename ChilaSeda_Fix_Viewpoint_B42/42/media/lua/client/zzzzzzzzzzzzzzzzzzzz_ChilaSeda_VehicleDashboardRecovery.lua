@@ -42,17 +42,11 @@ end
 
 local function recoverDriverDashboard(player, vehicle)
 	local playerNum = player:getPlayerNum()
-	local uiVisible = ISUIHandler and ISUIHandler.allUIVisible == true
 	local dashboardGetter = getPlayerVehicleDashboard
 	if type(dashboardGetter) ~= "function" then
 		trace("dashboard-unavailable", "reason=getPlayerVehicleDashboard-missing vehicle=" .. vehicleName(vehicle))
 		return false
 	end
-	if not uiVisible then
-		trace("recovery-skipped", "reason=global-ui-hidden vehicle=" .. vehicleName(vehicle))
-		return false
-	end
-
 	local ok, dashboard = pcall(dashboardGetter, playerNum)
 	if not ok or not dashboard then
 		trace("dashboard-unavailable", "reason=getPlayerVehicleDashboard-failed vehicle=" .. vehicleName(vehicle)
@@ -134,11 +128,11 @@ local function tick()
 	if not ISUIHandler or ISUIHandler.allUIVisible ~= true then
 		if not hiddenUiWaitLogged then
 			hiddenUiWaitLogged = true
-			trace("recovery-waiting", "reason=global-ui-hidden vehicle=" .. vehicleName(vehicle))
+			trace("dashboard-independent-of-hud", "ui=hidden vehicle=" .. vehicleName(vehicle))
 		end
-		return
+	else
+		hiddenUiWaitLogged = false
 	end
-	hiddenUiWaitLogged = false
 
 	if bindAttempts >= BIND_ATTEMPT_LIMIT then return end
 	bindAttempts = bindAttempts + 1
