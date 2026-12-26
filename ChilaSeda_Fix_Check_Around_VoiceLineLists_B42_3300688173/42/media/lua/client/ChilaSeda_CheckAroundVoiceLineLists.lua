@@ -117,9 +117,10 @@ ISCheckBehindObject.rollCreek = function(self, object)
     local crouching = character:isSneaking() and 20 or 0
 
     local stats = character:getStats()
-    local panic = stats:getPanic() / 2
-    local stress = stats:getStress() * 100 / 2
-    local pain = stats:getPain() / 2
+    local panic = stats:get(CharacterStat.PANIC) / 2
+    local stress = stats:get(CharacterStat.STRESS) * 100 / 2
+    local pain = stats:get(CharacterStat.PAIN) / 2
+    print("[ChilaSeda CheckAroundVoiceLineLists] rollCreek stats=CharacterStat result=ready")
     local doorHealth = object:getHealth() / object:getMaxHealth() * 100
     local successChance = doorHealth + lightfoot + nimble + sneak + graceful + inconspicuous
         + crouching - conspicuous - clumsy - panic - stress - pain
@@ -159,4 +160,4 @@ if type(originalPerform) == "function" then
     end
 end
 
-print("[ChilaSeda CheckAroundVoiceLineLists] Loaded v0.1.1")
+print("[ChilaSeda CheckAroundVoiceLineLists] Loaded v0.1.3")

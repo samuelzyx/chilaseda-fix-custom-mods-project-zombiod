@@ -1,5 +1,9 @@
 # Check Around · reparación de listas de voces
 
+## Version 0.1.3
+
+- Corrige rollCreek para leer PANIC, STRESS y PAIN con Stats:get(CharacterStat) en Build 42.23. Evita que start() aborte antes de inicializar el beam.
+
 ## Version 0.1.2
 
 - Corrige el error al iniciar Check Around desde una puerta en Build 42.22. `rollCreek` llamaba la API retirada `HasTrait("nombre")`; el parche usa `hasTrait(CharacterTrait)` y conserva compatibilidad con la API anterior. La barra puede completar el inicio de la accion y su vector de barrido queda inicializado.
