@@ -15,8 +15,12 @@ local function trace(message)
 end
 
 local function call(object, method, ...)
-    local fn = object and object[method]
-    if type(fn) ~= "function" then return false, nil end
+    if object == nil then return false, nil end
+    -- Kahlua can throw while indexing an unexposed Java method on userdata,
+    -- before the method invocation itself reaches pcall. Keep that lookup safe
+    -- so optional controller methods can fall through to BaseVehicle methods.
+    local okLookup, fn = pcall(function() return object[method] end)
+    if not okLookup or type(fn) ~= "function" then return false, nil end
     local ok, value = pcall(fn, object, ...)
     return ok, value
 end

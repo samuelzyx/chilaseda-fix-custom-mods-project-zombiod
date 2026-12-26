@@ -9,7 +9,9 @@ const modRoot = path.resolve(import.meta.dirname, "..");
 const luaPath = path.join(modRoot, "42/media/lua/client/ChilaSeda_HorseboxParkingBrake.lua");
 const lua = fs.readFileSync(luaPath, "utf8");
 const gameJar = "J:/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid.jar";
-const jdkCandidates = ["../.tools/jdk-25.0.5/bin", "../../.tools/jdk-25.0.5/bin",
+const configuredJdk = process.env.PZ_JDK_HOME;
+const configuredJdkCandidates = configuredJdk ? [path.join(configuredJdk, "bin"), configuredJdk] : [];
+const jdkCandidates = [...configuredJdkCandidates, "../.tools/jdk-25.0.5/bin", "../../.tools/jdk-25.0.5/bin",
   "../../../.tools/jdk-25.0.5/bin"].map((candidate) => path.resolve(modRoot, candidate));
 const jdkBin = jdkCandidates.find((candidate) => fs.existsSync(path.join(candidate, "javap.exe")))
   ?? jdkCandidates[0];
@@ -86,6 +88,11 @@ test("parks only an idle Horsebox and preserves ordinary towing", () => {
     "stopped.partner.running = false",
     "local brakeAgain, stoppedReason = HorseboxParkingBrake.updateVehicle(stopped)",
     "assert(brakeAgain == true and stoppedReason == 'tow-engine-off' and stopped.brakes == 2 and stopped.brakingForce == 25, 'parking brake strength is restored when the tow engine stops')",
+    "local inaccessibleController = setmetatable({}, { __index = function(_, key) if key == 'park' then error('attempted index: park of non-table: CarController') end end })",
+    "local inaccessible = vehicle('Base.Trailer_Horsebox', nil)",
+    "inaccessible.getController = function() return inaccessibleController end",
+    "local protectedFallback, protectedReason = HorseboxParkingBrake.updateVehicle(inaccessible)",
+    "assert(protectedFallback == true and protectedReason == 'unattached-force-brake-fallback' and inaccessible.brakes == 1 and inaccessible.brakingForce == 25, 'an unavailable Kahlua controller method falls back to the vehicle brake')",    "assert(logs[#logs]:find('result=applied reason=unattached-force-brake-fallback', 1, true), 'fallback result trace is emitted')",
     "local noController = vehicle('Base.Trailer_Horsebox', nil)",
     "noController.getController = function() return nil end",
     "local fallbackBrake, fallbackReason = HorseboxParkingBrake.updateVehicle(noController)",

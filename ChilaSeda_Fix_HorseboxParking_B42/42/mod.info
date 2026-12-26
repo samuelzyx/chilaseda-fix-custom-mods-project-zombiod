@@ -5,4 +5,4 @@ description=Applies stronger temporary braking to the vanilla Horsebox when it i
 require=VanillaVehiclesAnimated
 loadModAfter=VanillaVehiclesAnimated
 versionMin=42.23
-modversion=1.0.3
+modversion=1.0.4

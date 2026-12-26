@@ -1,5 +1,9 @@
 # ChilaSeda Fix Horsebox Parking (B42)
 
+## 1.0.4
+
+Protects Kahlua lookup of optional controller methods. The runtime trace showed that accessing the public Java CarController.park() through userdata throws before the previous fallback can run. The helper now catches lookup failures and uses BaseVehicle:setForceBrake(); the focused contract covers that fallback. It does not simulate Bullet movement, so Jill still needs to confirm the trailer stops.
+
 ## 1.0.3
 
 Use B42.23's `CarController.park()` for an unattached Horsebox. That method sends the configured braking force directly to Bullet and clears stale controls; if the controller is unavailable or the call fails, the patch falls back to `setForceBrake()`. Attached Horseboxes keep the previous behavior: they use `setForceBrake()` only while the tow vehicle's engine is off, and restore their original braking force when it runs. The focused contract verifies the public vanilla APIs and that `park()` is limited to the detached Horsebox. It does not simulate Bullet movement; Jill validation must confirm that the trailer actually stops.
